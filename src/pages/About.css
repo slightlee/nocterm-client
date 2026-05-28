@@ -1,0 +1,21 @@
+.about h1 {
+  color: #333;
+  margin-bottom: 1.5rem;
+}
+
+.info-card {
+  background: white;
+  padding: 1.5rem;
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 10%);
+}
+
+.info-card h2 {
+  color: #1a1a2e;
+  margin-bottom: 1rem;
+}
+
+.info-card p {
+  color: #666;
+  margin-bottom: 0.5rem;
+}

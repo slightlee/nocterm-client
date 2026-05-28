@@ -1,0 +1,9 @@
+.home h1 {
+  color: #333;
+  margin-bottom: 1rem;
+}
+
+.home p {
+  color: #666;
+  line-height: 1.6;
+}
