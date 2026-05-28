@@ -1,0 +1,33 @@
+{
+  "$schema": "https://raw.githubusercontent.com/nickelpack/tauri-apps-tauri/v2/crates/tauri-utils/schema.json",
+  "productName": "Nocterm Client",
+  "version": "0.1.0",
+  "identifier": "com.nochterm.client",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1420",
+    "beforeDevCommand": "pnpm dev",
+    "beforeBuildCommand": "pnpm build"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Nocterm Client",
+        "width": 800,
+        "height": 600
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png"
+    ]
+  }
+}
