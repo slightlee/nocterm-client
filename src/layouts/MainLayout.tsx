@@ -19,6 +19,11 @@ function MainLayout() {
               关于
             </Link>
           </li>
+          <li>
+            <Link to="/settings" className={location.pathname === '/settings' ? 'active' : ''}>
+              设置
+            </Link>
+          </li>
         </ul>
       </nav>
       <main className="content">
