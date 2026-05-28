@@ -1,5 +1,4 @@
 function App() {
-
   return (
     <main className="container">
       <h1>Nocterm Client</h1>
