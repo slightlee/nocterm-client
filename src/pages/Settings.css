@@ -1,10 +1,10 @@
 .settings h1 {
-  color: #333;
+  color: var(--text-primary);
   margin-bottom: 2rem;
 }
 
 .info-section {
-  background: white;
+  background: var(--bg-card);
   padding: 1.5rem;
   border-radius: 8px;
   box-shadow: 0 2px 4px rgb(0 0 0 / 10%);
@@ -12,9 +12,34 @@
 }
 
 .info-section h2 {
-  color: #1a1a2e;
+  color: var(--text-primary);
   margin-bottom: 1rem;
   font-size: 1.2rem;
+}
+
+.theme-options {
+  display: flex;
+  gap: 1rem;
+}
+
+.theme-button {
+  padding: 0.75rem 1.5rem;
+  border: 2px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.theme-button:hover {
+  border-color: var(--primary-color);
+}
+
+.theme-button.active {
+  background: var(--primary-color);
+  color: white;
+  border-color: var(--primary-color);
 }
 
 .info-grid {
@@ -31,12 +56,12 @@
 
 .info-item .label {
   font-size: 0.875rem;
-  color: #666;
+  color: var(--text-secondary);
 }
 
 .info-item .value {
   font-weight: 500;
-  color: #333;
+  color: var(--text-primary);
   word-break: break-all;
 }
 

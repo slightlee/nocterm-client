@@ -1,8 +1,11 @@
 import { useState, useEffect } from 'react';
 import { getAppInfo, getSystemInfo, greet, type AppInfo, type SystemInfo } from '../lib/commands';
+import { useTheme } from '../hooks';
+import type { Theme } from '../stores';
 import './Settings.css';
 
 function Settings() {
+  const { theme, setTheme } = useTheme();
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
   const [greeting, setGreeting] = useState('');
@@ -43,6 +46,21 @@ function Settings() {
   return (
     <div className="page settings">
       <h1>设置</h1>
+
+      <section className="info-section">
+        <h2>主题</h2>
+        <div className="theme-options">
+          {(['light', 'dark', 'system'] as Theme[]).map((t) => (
+            <button
+              key={t}
+              className={`theme-button ${theme === t ? 'active' : ''}`}
+              onClick={() => setTheme(t)}
+            >
+              {t === 'light' ? '浅色' : t === 'dark' ? '深色' : '跟随系统'}
+            </button>
+          ))}
+        </div>
+      </section>
 
       <section className="info-section">
         <h2>应用信息</h2>
