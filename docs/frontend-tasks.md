@@ -48,7 +48,7 @@
   - 通用拖拽调整大小组件，Sidebar 和 AIPanel 复用
 - [x] **1.9 ErrorBoundary** — `shared/components/ErrorBoundary.tsx`
   - AppShell 级别兜底，局部降级不影响其他区域
-- [ ] **1.10 键盘快捷键** — `shared/hooks/useKeyboard.ts`
+- [x] **1.10 键盘快捷键** — `shared/hooks/useKeyboard.ts`
   - `⌘B` 切换 Sidebar、`⌘⇧A` 切换 AI Panel、`⌘1~5` 切换 Activity Bar 项
 - [ ] **1.11 路由重写** — `router/index.tsx`
   - AppShell 为 Layout，子路由：`/connections`、`/sftp`、`/monitor`、`/snippets`
