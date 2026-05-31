@@ -4,6 +4,7 @@ import TopBar from './TopBar';
 import ActivityBar from './ActivityBar';
 import Sidebar from './Sidebar';
 import AIPanel from './AIPanel';
+import StatusBar from './StatusBar';
 import styles from './AppShell.module.css';
 
 /** 需要显示 Sidebar 的路由 */
@@ -41,7 +42,7 @@ function AppShell() {
         {!aiPanelCollapsed && <AIPanel />}
       </div>
 
-      <footer className={styles.statusbar}>{/* Status items — 1.7 StatusBar 实现 */}</footer>
+      <StatusBar />
     </div>
   );
 }

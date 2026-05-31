@@ -1,0 +1,46 @@
+/* ========================================
+ * StatusBar — 底部状态栏
+ * 连接状态 + 编码 + 版本号
+ * ======================================== */
+
+.statusbar {
+  height: var(--statusbar-height);
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--border-primary);
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.statusItem {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.statusDot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+.green {
+  background: var(--accent-green);
+}
+
+.orange {
+  background: var(--accent-orange);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.statusRight {
+  display: flex;
+  gap: 10px;
+}

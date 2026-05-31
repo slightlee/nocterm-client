@@ -42,7 +42,7 @@
 - [x] **1.6 AIPanel** — `layouts/AIPanel.tsx` + `.module.css`
   - 右侧可折叠（`⌘⇧A`），默认 400px，可拖拽 300~600px
   - Header + Messages + Input 三段式布局
-- [ ] **1.7 StatusBar** — `layouts/StatusBar.tsx` + `.module.css`
+- [x] **1.7 StatusBar** — `layouts/StatusBar.tsx` + `.module.css`
   - 连接数、编码格式、版本号
 - [ ] **1.8 ResizeHandle** — `shared/components/ResizeHandle.tsx`
   - 通用拖拽调整大小组件，Sidebar 和 AIPanel 复用
