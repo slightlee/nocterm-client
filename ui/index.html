@@ -1,0 +1,3049 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="cropped-a4699b01c9f9ac862727f49ecef0fddc.png">
+<title>Nocterm</title>
+<style>
+:root, [data-theme="dark"] {
+  --bg-primary: #0d1117;
+  --bg-secondary: #161b22;
+  --bg-tertiary: #1c2128;
+  --bg-elevated: #21262d;
+  --bg-hover: #292e36;
+  --bg-active: #2d333b;
+  --border-primary: #30363d;
+  --border-secondary: #21262d;
+  --border-focus: #58a6ff;
+  --text-primary: #e6edf3;
+  --text-secondary: #8b949e;
+  --text-tertiary: #6e7681;
+  --accent-blue: #58a6ff;
+  --accent-green: #3fb950;
+  --accent-orange: #d29922;
+  --accent-red: #f85149;
+  --accent-purple: #bc8cff;
+  --accent-cyan: #39d2c0;
+  --ai-start: #7c3aed;
+  --ai-end: #2563eb;
+  --icon-bg-green: #1a3a2a;
+  --icon-bg-blue: #1a2a3a;
+}
+
+[data-theme="light"] {
+  --bg-primary: #ffffff;
+  --bg-secondary: #f6f8fa;
+  --bg-tertiary: #eaeef2;
+  --bg-elevated: #ffffff;
+  --bg-hover: #eaeef2;
+  --bg-active: #d0d7de;
+  --border-primary: #d0d7de;
+  --border-secondary: #e1e4e8;
+  --border-focus: #0969da;
+  --text-primary: #1f2328;
+  --text-secondary: #656d76;
+  --text-tertiary: #8b949e;
+  --accent-blue: #0969da;
+  --accent-green: #1a7f37;
+  --accent-orange: #bf8700;
+  --accent-red: #d1242f;
+  --accent-purple: #8250df;
+  --accent-cyan: #0891b2;
+  --ai-start: #7c3aed;
+  --ai-end: #2563eb;
+  --icon-bg-green: #dafbe1;
+  --icon-bg-blue: #ddf4ff;
+}
+
+:root {
+  --sidebar-width: 240px;
+  --ai-panel-width: 400px;
+  --topbar-height: 40px;
+  --statusbar-height: 26px;
+  --tab-height: 34px;
+  --ai-panel-min: 340px;
+  --ai-panel-max: 600px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-mono: "SF Mono", "Fira Code", "JetBrains Mono", monospace;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  height: 100%; font-family: var(--font-sans); background: var(--bg-primary);
+  color: var(--text-primary); overflow: hidden; font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ========== App Shell ========== */
+.app { display: flex; flex-direction: column; height: 100vh; min-width: 1100px; min-height: 560px; }
+
+/* ========== Top Bar — Minimal ========== */
+.topbar {
+  height: var(--topbar-height); background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-primary);
+  display: flex; align-items: center; padding: 0 10px; gap: 10px;
+  flex-shrink: 0; -webkit-app-region: drag; user-select: none;
+}
+
+.logo {
+  width: 26px; height: 26px; border-radius: var(--radius-sm);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 11px; color: #fff; flex-shrink: 0;
+  -webkit-app-region: no-drag; overflow: hidden;
+}
+.logo img { width: 100%; height: 100%; object-fit: cover; }
+.app-name {
+  font-size: 13px; font-weight: 600; color: var(--text-primary);
+  letter-spacing: -0.3px; margin-right: 8px; -webkit-app-region: no-drag;
+}
+.app-name-sub {
+  font-size: 10px; font-weight: 400; color: var(--text-tertiary);
+  margin-left: 4px;
+}
+
+/* Quick Connect */
+.quick-connect {
+  flex: 1; max-width: 480px; margin: 0 auto; -webkit-app-region: no-drag;
+}
+.quick-connect-input {
+  width: 100%; height: 28px; background: var(--bg-tertiary);
+  border: 1px solid var(--border-primary); border-radius: var(--radius-md);
+  color: var(--text-primary); font-family: var(--font-mono); font-size: 12px;
+  padding: 0 10px 0 30px; outline: none; transition: border-color 0.2s;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%238b949e' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: 9px center;
+}
+.quick-connect-input::placeholder { color: var(--text-tertiary); }
+.quick-connect-input:focus { border-color: var(--border-focus); background-color: var(--bg-primary); }
+
+/* Top bar right */
+.topbar-right {
+  display: flex; align-items: center; gap: 3px; -webkit-app-region: no-drag;
+}
+.topbar-btn {
+  width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-sm); color: var(--text-secondary); cursor: pointer;
+  transition: all 0.15s; border: none; background: none;
+}
+.topbar-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+.topbar-btn svg { width: 15px; height: 15px; }
+.topbar-btn .panel-side { fill: none; transition: fill 0.15s; }
+.topbar-btn.active .panel-side { fill: var(--text-primary); opacity: 0.4; }
+
+
+/* ========== Main ========== */
+.main { flex: 1; display: flex; overflow: hidden; }
+
+/* ========== Activity Bar ========== */
+.activity-bar {
+  width: 48px; background: var(--bg-primary);
+  display: flex; flex-direction: column; align-items: center;
+  padding: 8px 0; flex-shrink: 0; gap: 2px;
+  border-right: 1px solid var(--border-primary);
+}
+.activity-btn {
+  width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-md); cursor: pointer; position: relative;
+  color: var(--text-tertiary); transition: all 0.15s; border: none; background: none;
+}
+.activity-btn:hover { color: var(--text-primary); background: var(--bg-hover); }
+.activity-btn.active { color: var(--text-primary); }
+.activity-btn.active::before {
+  content: ''; position: absolute; left: 0; top: 8px; bottom: 8px;
+  width: 2px; background: var(--accent-blue); border-radius: 1px;
+}
+.activity-btn svg { width: 20px; height: 20px; }
+.activity-spacer { flex: 1; }
+
+/* ========== Left Sidebar ========== */
+.sidebar {
+  width: var(--sidebar-width); background: var(--bg-primary);
+  display: flex; flex-direction: column; flex-shrink: 0;
+}
+.sidebar.collapsed { width: 0; overflow: hidden; }
+
+.sidebar-header {
+  padding: 10px 10px 8px; display: flex; align-items: center; justify-content: space-between;
+  background: var(--bg-secondary);
+}
+.sidebar-title {
+  font-size: 11px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.5px; color: var(--text-secondary);
+}
+.sidebar-actions { display: flex; gap: 2px; }
+.sidebar-action {
+  width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-sm); color: var(--text-secondary); cursor: pointer;
+  border: none; background: none; transition: all 0.15s;
+}
+.sidebar-action:hover { background: var(--bg-hover); color: var(--text-primary); }
+.sidebar-action svg { width: 13px; height: 13px; }
+
+.sidebar-search { padding: 0 10px 8px; }
+.sidebar-search input {
+  width: 100%; height: 26px; background: var(--bg-tertiary);
+  border: 1px solid var(--border-secondary); border-radius: var(--radius-sm);
+  color: var(--text-primary); font-size: 11.5px; padding: 0 8px; outline: none;
+}
+.sidebar-search input::placeholder { color: var(--text-tertiary); }
+.sidebar-search input:focus { border-color: var(--border-focus); }
+
+.sidebar-content { flex: 1; overflow-y: auto; padding: 0 6px 10px; }
+
+/* Connection Groups */
+.conn-group { margin-bottom: 8px; }
+.conn-group-header {
+  display: flex; align-items: center; gap: 4px; padding: 3px 6px;
+  border-radius: var(--radius-sm); cursor: pointer; color: var(--text-secondary);
+  font-size: 11px; font-weight: 500; transition: all 0.15s;
+}
+.conn-group-header:hover { background: var(--bg-hover); color: var(--text-primary); }
+.conn-group-header svg { width: 11px; height: 11px; transition: transform 0.2s; }
+.conn-group-header.collapsed svg { transform: rotate(-90deg); }
+.conn-group-count {
+  margin-left: auto; font-size: 9px; color: var(--text-tertiary);
+  background: var(--bg-tertiary); padding: 0px 5px; border-radius: 8px;
+}
+
+.conn-list { padding-left: 6px; }
+.conn-item {
+  display: flex; align-items: center; gap: 7px; padding: 5px 8px;
+  border-radius: var(--radius-sm); cursor: pointer; transition: all 0.15s; font-size: 12px;
+}
+.conn-item:hover { background: var(--bg-hover); }
+.conn-item.active { background: var(--bg-active); }
+.conn-icon {
+  width: 18px; height: 18px; border-radius: 3px; display: flex;
+  align-items: center; justify-content: center; flex-shrink: 0; font-size: 9px; font-weight: 700;
+}
+.conn-icon.local { background: var(--icon-bg-green); color: var(--accent-green); }
+.conn-icon.ssh { background: var(--icon-bg-blue); color: var(--accent-blue); }
+.conn-info { flex: 1; min-width: 0; }
+.conn-name { font-size: 12px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conn-host { font-size: 10px; color: var(--text-tertiary); font-family: var(--font-mono); }
+.conn-status { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.conn-status.connected { background: var(--accent-green); }
+.conn-status.disconnected { background: var(--text-tertiary); }
+
+/* Sidebar Footer */
+.sidebar-footer {
+  padding: 6px 10px;
+  display: flex; gap: 4px;
+}
+.sidebar-footer-btn {
+  flex: 1; height: 26px; display: flex; align-items: center; justify-content: center;
+  gap: 4px; border-radius: var(--radius-sm); border: none;
+  background: var(--bg-secondary); color: var(--text-secondary); cursor: pointer;
+  font-size: 10.5px; transition: all 0.15s;
+}
+.sidebar-footer-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+.sidebar-footer-btn svg { width: 11px; height: 11px; }
+
+/* ========== Terminal Area ========== */
+.terminal-area { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--bg-primary); }
+
+/* View Mode Tabs (SSH / SFTP) */
+.view-tabs {
+  height: var(--tab-height); background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-primary);
+  display: flex; align-items: stretch; flex-shrink: 0;
+}
+.view-tabs-left {
+  display: flex; align-items: stretch;
+}
+.conn-tab {
+  display: flex; align-items: center; gap: 6px; padding: 0 14px;
+  font-size: 12px; color: var(--text-secondary); cursor: pointer;
+  white-space: nowrap; border-bottom: 2px solid transparent; transition: all 0.15s;
+}
+.conn-tab:hover { color: var(--text-primary); background: var(--bg-hover); }
+.conn-tab.active { color: var(--text-primary); background: var(--bg-primary); border-bottom-color: var(--accent-blue); }
+.conn-tab .tab-icon { width: 14px; height: 14px; border-radius: 2px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 8px; }
+.conn-tab .tab-icon.local { background: var(--icon-bg-green); color: var(--accent-green); }
+.conn-tab .tab-icon.ssh { background: var(--icon-bg-blue); color: var(--accent-blue); }
+.conn-tab .tab-close { width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; border-radius: 2px; opacity: 0; transition: all 0.1s; flex-shrink: 0; font-size: 10px; }
+.conn-tab:hover .tab-close { opacity: 0.5; }
+.conn-tab .tab-close:hover { opacity: 1 !important; background: var(--bg-active); }
+.tab-add {
+  width: 28px; display: flex; align-items: center; justify-content: center;
+  color: var(--text-tertiary); cursor: pointer; border: none; background: none;
+  transition: all 0.15s;
+}
+.tab-add:hover { background: var(--bg-hover); color: var(--text-secondary); }
+.tab-add svg { width: 14px; height: 14px; }
+
+/* View Mode Toggle (SSH / SFTP) */
+.view-mode-toggle {
+  margin-left: auto; display: flex; align-items: center; gap: 0;
+  padding: 5px 8px;
+}
+.view-mode-btn {
+  height: 24px; padding: 0 10px; display: flex; align-items: center; gap: 5px;
+  font-size: 11px; font-weight: 500; cursor: pointer; border: 1px solid var(--border-primary);
+  background: var(--bg-tertiary); color: var(--text-secondary); transition: all 0.15s;
+}
+.view-mode-btn:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+.view-mode-btn:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; border-left: none; }
+.view-mode-btn:hover { color: var(--text-primary); }
+.view-mode-btn.active {
+  background: var(--accent-blue); color: #fff; border-color: var(--accent-blue);
+  position: relative; z-index: 1;
+}
+.view-mode-btn svg { width: 13px; height: 13px; }
+
+/* ========== Terminal Content ========== */
+.terminal-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+.terminal-content.hidden { display: none; }
+
+.terminal-output {
+  flex: 1; background: var(--bg-primary); padding: 10px 12px;
+  overflow-y: auto; font-family: var(--font-mono); font-size: 12.5px;
+  line-height: 1.6; color: var(--text-primary);
+}
+.term-line { white-space: pre-wrap; word-break: break-all; }
+.term-line .prompt { color: var(--accent-green); }
+.term-line .path { color: var(--accent-cyan); }
+.term-line .cmd { color: var(--text-primary); }
+.term-line .output { color: var(--text-secondary); }
+.term-line .error { color: var(--accent-red); }
+.term-line .success { color: var(--accent-green); }
+.term-line .info { color: var(--accent-blue); }
+.term-line .warning { color: var(--accent-orange); }
+.term-line .comment { color: var(--text-tertiary); }
+
+/* ========== SFTP Panel ========== */
+.sftp-panel {
+  flex: 1; display: none; flex-direction: column; background: var(--bg-primary); overflow: hidden;
+}
+.sftp-panel.visible { display: flex; }
+.sftp-toolbar {
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px;
+  border-bottom: 1px solid var(--border-secondary); background: var(--bg-secondary);
+}
+.sftp-path {
+  flex: 1; height: 26px; background: var(--bg-tertiary); border: 1px solid var(--border-primary);
+  border-radius: var(--radius-sm); color: var(--text-primary); font-family: var(--font-mono);
+  font-size: 11.5px; padding: 0 8px; outline: none;
+}
+.sftp-path:focus { border-color: var(--border-focus); }
+.sftp-action-btn {
+  width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-sm); border: 1px solid var(--border-primary);
+  background: var(--bg-tertiary); color: var(--text-secondary); cursor: pointer;
+  transition: all 0.15s;
+}
+.sftp-action-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+.sftp-action-btn svg { width: 13px; height: 13px; }
+
+.sftp-body { flex: 1; display: flex; overflow: hidden; }
+.sftp-pane {
+  flex: 1; display: flex; flex-direction: column; min-width: 0;
+}
+.sftp-pane-header {
+  display: flex; align-items: center; gap: 6px; padding: 6px 12px;
+  background: var(--bg-secondary); border-bottom: 1px solid var(--border-secondary);
+  font-size: 11px; font-weight: 500; color: var(--text-secondary);
+}
+.sftp-pane-header .dot {
+  width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+}
+.sftp-pane-header .dot.local { background: var(--accent-green); }
+.sftp-pane-header .dot.remote { background: var(--accent-blue); }
+.sftp-pane-header .path-text {
+  font-family: var(--font-mono); font-size: 10.5px; color: var(--text-tertiary);
+  margin-left: 4px;
+}
+
+.sftp-list { flex: 1; overflow-y: auto; }
+.sftp-col-header {
+  display: flex; align-items: center; padding: 4px 12px;
+  border-bottom: 1px solid var(--border-secondary);
+  font-size: 10.5px; color: var(--text-tertiary); font-weight: 500;
+  text-transform: uppercase; letter-spacing: 0.3px; background: var(--bg-secondary);
+  position: sticky; top: 0;
+}
+.sftp-col-header span:first-child { flex: 1; }
+.sftp-col-header span { width: 80px; text-align: right; }
+.sftp-col-header span:last-child { width: 120px; text-align: right; }
+
+.sftp-row {
+  display: flex; align-items: center; padding: 4px 12px;
+  border-bottom: 1px solid var(--border-secondary); cursor: pointer;
+  transition: background 0.1s; font-size: 12px;
+}
+.sftp-row:hover { background: var(--bg-hover); }
+.sftp-row.selected { background: rgba(88,166,255,0.12); }
+.sftp-row .file-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sftp-row .file-size { width: 80px; text-align: right; color: var(--text-secondary); font-family: var(--font-mono); font-size: 11px; }
+.sftp-row .file-date { width: 120px; text-align: right; color: var(--text-tertiary); font-size: 11px; }
+
+.sftp-divider {
+  width: 4px; background: var(--border-primary); cursor: col-resize; flex-shrink: 0;
+  transition: background 0.15s;
+}
+.sftp-divider:hover { background: var(--accent-blue); }
+
+/* Transfer queue */
+.sftp-transfer-bar {
+  padding: 6px 12px; border-top: 1px solid var(--border-primary);
+  background: var(--bg-secondary); display: none; align-items: center; gap: 8px;
+  font-size: 11px; color: var(--text-secondary);
+}
+.sftp-transfer-bar.active { display: flex; }
+.transfer-progress {
+  flex: 1; height: 4px; background: var(--bg-tertiary); border-radius: 2px; overflow: hidden;
+}
+.transfer-progress-fill {
+  height: 100%; background: var(--accent-blue); border-radius: 2px;
+  transition: width 0.3s; width: 65%;
+}
+
+/* ========== AI Panel ========== */
+.ai-panel {
+  width: var(--ai-panel-width); background: var(--bg-primary);
+  display: flex; flex-direction: column; flex-shrink: 0;
+}
+.ai-panel.collapsed { width: 0; overflow: hidden; border-left: none; }
+
+/* AI View Toggle */
+.ai-view { display: none; flex-direction: column; flex: 1; overflow: hidden; }
+.ai-view.active { display: flex; }
+
+.ai-panel-header {
+  padding: 8px 14px; background: var(--bg-secondary);
+  display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+}
+.ai-panel-title { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; }
+.ai-badge {
+  background: linear-gradient(135deg, var(--ai-start), var(--ai-end));
+  color: #fff; font-size: 8px; font-weight: 700; padding: 1px 5px;
+  border-radius: 8px; letter-spacing: 0.3px; text-transform: uppercase;
+}
+.ai-panel-actions { display: flex; gap: 2px; }
+
+/* AI Messages */
+.ai-messages {
+  flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 14px;
+}
+.ai-msg { display: flex; gap: 8px; animation: slideUp 0.2s ease; }
+.ai-msg-avatar {
+  width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 600;
+}
+.ai-msg-avatar.ai {
+  overflow: hidden;
+}
+.ai-msg-avatar.ai img { width: 100%; height: 100%; object-fit: cover; }
+.ai-msg-avatar.user { background: var(--bg-elevated); color: var(--text-secondary); }
+.ai-msg-body { flex: 1; min-width: 0; }
+.ai-msg-name {
+  font-size: 11px; font-weight: 600; margin-bottom: 3px;
+  display: flex; align-items: center; gap: 5px;
+}
+.ai-msg-name .time { font-weight: 400; color: var(--text-tertiary); font-size: 10px; }
+.ai-msg-content { font-size: 12px; line-height: 1.6; color: var(--text-primary); }
+.ai-msg-content p { margin-bottom: 6px; }
+.ai-msg-content p:last-child { margin-bottom: 0; }
+.ai-msg-content code {
+  background: var(--bg-tertiary); padding: 1px 4px; border-radius: 3px;
+  font-family: var(--font-mono); font-size: 11px; color: var(--accent-cyan);
+}
+.ai-msg-content pre {
+  background: var(--bg-primary); border: 1px solid var(--border-primary);
+  border-radius: var(--radius-md); padding: 8px 10px; margin: 6px 0;
+  overflow-x: auto; font-family: var(--font-mono); font-size: 11px; line-height: 1.5;
+}
+.ai-msg-content pre code { background: none; padding: 0; color: var(--text-primary); }
+.ai-msg-content .label-tag {
+  display: inline-block; padding: 1px 5px; border-radius: 3px;
+  font-size: 10px; font-weight: 500; margin-right: 3px;
+}
+.label-tag.error { background: rgba(248,81,73,0.15); color: var(--accent-red); }
+.label-tag.warn { background: rgba(210,153,34,0.15); color: var(--accent-orange); }
+.label-tag.info { background: rgba(88,166,255,0.15); color: var(--accent-blue); }
+
+.ai-log-snippet {
+  background: var(--bg-primary); border: 1px solid var(--border-primary);
+  border-radius: var(--radius-md); padding: 7px 9px; margin: 6px 0;
+  font-family: var(--font-mono); font-size: 10.5px; line-height: 1.5;
+  color: var(--text-secondary); max-height: 100px; overflow-y: auto; position: relative;
+}
+.ai-log-snippet::before {
+  content: 'Selected Log'; position: absolute; top: -7px; left: 8px;
+  background: var(--bg-secondary); padding: 0 3px; font-size: 8px;
+  color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px;
+}
+
+.ai-suggestion-actions { display: flex; gap: 5px; margin-top: 8px; }
+.ai-action-btn {
+  display: flex; align-items: center; gap: 4px; padding: 4px 9px;
+  border-radius: var(--radius-sm); font-size: 10.5px; font-weight: 500;
+  cursor: pointer; border: 1px solid var(--border-primary);
+  background: var(--bg-tertiary); color: var(--text-secondary); transition: all 0.15s;
+}
+.ai-action-btn:hover { background: var(--bg-hover); color: var(--text-primary); border-color: var(--accent-blue); }
+.ai-action-btn.primary { background: linear-gradient(135deg, var(--ai-start), var(--ai-end)); color: #fff; border: none; }
+.ai-action-btn.primary:hover { opacity: 0.9; }
+.ai-action-btn svg { width: 11px; height: 11px; }
+
+/* AI Input */
+.ai-input-area { padding: 10px 12px; flex-shrink: 0; }
+.ai-input-box {
+  background: var(--bg-secondary); border: none;
+  border-radius: var(--radius-md); transition: box-shadow 0.2s;
+}
+.ai-input-box:focus-within { box-shadow: 0 0 0 1px var(--border-focus); }
+.ai-input {
+  width: 100%; background: none; border: none; color: var(--text-primary);
+  font-size: 12px; outline: none; resize: none; min-height: 42px;
+  max-height: 200px; line-height: 1.5; font-family: var(--font-sans);
+  overflow-y: auto; padding: 10px 12px 6px;
+  display: block;
+}
+.ai-input::placeholder { color: var(--text-tertiary); }
+.ai-input-controls {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 4px 6px;
+}
+.ai-send-icon {
+  width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+  border-radius: var(--radius-sm); background: var(--accent-blue); opacity: 0.7;
+  color: #fff; cursor: pointer; border: none; flex-shrink: 0; transition: opacity 0.15s;
+}
+.ai-send-icon:hover { opacity: 1; }
+.ai-send-icon svg { width: 13px; height: 13px; }
+
+/* Model Selector */
+.model-selector { position: relative; }
+.model-selector-btn {
+  display: flex; align-items: center; gap: 4px;
+  padding: 2px 6px; border-radius: var(--radius-sm);
+  background: none; border: 1px solid transparent;
+  color: var(--text-tertiary); font-size: 11px; cursor: pointer;
+  transition: all 0.15s; font-family: var(--font-sans);
+}
+.model-selector-btn:hover {
+  color: var(--text-secondary); background: var(--bg-tertiary);
+  border-color: var(--border-primary);
+}
+.model-selector-btn svg:first-child { opacity: 0.5; }
+.model-selector-btn svg:last-child { opacity: 0.4; }
+
+/* Model Dropdown */
+.model-dropdown {
+  position: absolute; bottom: calc(100% + 4px); left: 0;
+  min-width: 200px; background: var(--bg-elevated);
+  border: 1px solid var(--border-primary); border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.3); z-index: 50;
+  display: none; flex-direction: column; padding: 4px;
+}
+.model-dropdown.show { display: flex; }
+.model-dropdown-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 8px; border-radius: var(--radius-sm);
+  cursor: pointer; transition: all 0.1s;
+}
+.model-dropdown-item:hover { background: var(--bg-hover); }
+.model-dropdown-item.active { background: var(--bg-active); }
+.model-dropdown-item .model-name {
+  font-size: 12px; color: var(--text-primary);
+}
+.model-dropdown-item .model-desc {
+  font-size: 10px; color: var(--text-tertiary);
+}
+.model-dropdown-item.active .model-name { color: var(--accent-blue); }
+
+/* ========== Status Bar ========== */
+.statusbar {
+  height: var(--statusbar-height); background: var(--bg-secondary);
+  border-top: 1px solid var(--border-primary);
+  display: flex; align-items: center; padding: 0 10px;
+  font-size: 10.5px; color: var(--text-tertiary); gap: 12px; flex-shrink: 0;
+}
+.status-item { display: flex; align-items: center; gap: 4px; }
+.status-dot { width: 5px; height: 5px; border-radius: 50%; }
+.status-dot.green { background: var(--accent-green); }
+.status-dot.orange { background: var(--accent-orange); }
+.status-spacer { flex: 1; }
+.status-right { display: flex; gap: 10px; }
+
+/* ========== Context Menu ========== */
+.context-menu {
+  position: fixed; background: var(--bg-elevated); border: 1px solid var(--border-primary);
+  border-radius: var(--radius-md); padding: 3px; min-width: 170px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.3); z-index: 200; display: none;
+}
+.context-menu.show { display: block; }
+.ctx-item {
+  display: flex; align-items: center; gap: 7px; padding: 5px 9px;
+  border-radius: var(--radius-sm); font-size: 11.5px; color: var(--text-secondary);
+  cursor: pointer; transition: all 0.1s;
+}
+.ctx-item:hover { background: var(--accent-blue); color: #fff; }
+.ctx-item svg { width: 13px; height: 13px; }
+.ctx-item .shortcut { margin-left: auto; font-size: 10px; opacity: 0.5; }
+.ctx-divider { height: 1px; background: var(--border-primary); margin: 3px 0; }
+.ctx-item.ai-action { color: var(--accent-purple); }
+.ctx-item.ai-action:hover { background: linear-gradient(135deg, var(--ai-start), var(--ai-end)); color: #fff; }
+
+/* ========== Modal ========== */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 100; backdrop-filter: blur(4px);
+}
+.modal {
+  background: var(--bg-secondary); border: 1px solid var(--border-primary);
+  border-radius: var(--radius-lg); width: 460px; max-height: 80vh;
+  overflow-y: auto; box-shadow: 0 24px 48px rgba(0,0,0,0.3);
+}
+.modal-header {
+  padding: 14px 18px; border-bottom: 1px solid var(--border-primary);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.modal-header h3 { font-size: 14px; font-weight: 600; }
+.modal-body { padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.form-group { display: flex; flex-direction: column; gap: 4px; }
+.form-label { font-size: 11.5px; font-weight: 500; color: var(--text-secondary); }
+.form-row { display: flex; gap: 10px; }
+.form-row .form-group { flex: 1; }
+.form-input, .form-select {
+  height: 30px; background: var(--bg-tertiary); border: 1px solid var(--border-primary);
+  border-radius: var(--radius-sm); color: var(--text-primary); font-size: 12px;
+  padding: 0 9px; outline: none; transition: border-color 0.2s; font-family: var(--font-sans);
+}
+.form-input:focus, .form-select:focus { border-color: var(--border-focus); }
+.form-input::placeholder { color: var(--text-tertiary); }
+.form-input.mono { font-family: var(--font-mono); }
+.form-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 24 24' fill='none' stroke='%238b949e' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 8px center; padding-right: 26px;
+}
+.form-file-picker { display: flex; gap: 5px; }
+.form-file-picker input { flex: 1; }
+.form-file-picker button {
+  padding: 0 10px; background: var(--bg-elevated); border: 1px solid var(--border-primary);
+  border-radius: var(--radius-sm); color: var(--text-secondary); cursor: pointer;
+  font-size: 11px; transition: all 0.15s;
+}
+.form-file-picker button:hover { background: var(--bg-hover); color: var(--text-primary); }
+.modal-footer {
+  padding: 12px 18px; border-top: 1px solid var(--border-primary);
+  display: flex; justify-content: flex-end; gap: 7px;
+}
+.btn {
+  height: 30px; padding: 0 14px; border-radius: var(--radius-sm);
+  font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.15s;
+  display: flex; align-items: center; gap: 5px; border: 1px solid var(--border-primary);
+}
+.btn-secondary { background: var(--bg-tertiary); color: var(--text-secondary); }
+.btn-secondary:hover { background: var(--bg-hover); color: var(--text-primary); }
+.btn-primary { background: var(--accent-blue); color: #fff; border-color: var(--accent-blue); }
+.btn-primary:hover { opacity: 0.9; }
+
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--bg-elevated); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border-primary); }
+
+@keyframes slideUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ========== Resize Handle (shared) ========== */
+.resize-handle {
+  width: 5px; cursor: col-resize; flex-shrink: 0; position: relative;
+  background: transparent; z-index: 2;
+}
+.resize-handle::before {
+  content: ''; position: absolute; left: 2px; top: 0; bottom: 0;
+  width: 1px; background: var(--bg-hover); transition: background 0.15s;
+}
+.resize-handle::after {
+  content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  width: 3px; height: 24px; border-radius: 1.5px;
+  background: var(--text-tertiary); opacity: 0; transition: opacity 0.15s;
+}
+.resize-handle:hover::before,
+.resize-handle.dragging::before { background: var(--accent-blue); }
+.resize-handle:hover::after,
+.resize-handle.dragging::after { opacity: 0.6; }
+
+/* ========== Empty States ========== */
+.empty-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 40px 20px; text-align: center; flex: 1;
+}
+.empty-state svg { width: 40px; height: 40px; color: var(--text-tertiary); margin-bottom: 12px; opacity: 0.5; }
+.empty-state-title { font-size: 13px; font-weight: 500; color: var(--text-secondary); margin-bottom: 4px; }
+.empty-state-desc { font-size: 11px; color: var(--text-tertiary); max-width: 200px; line-height: 1.5; }
+.empty-state-action {
+  margin-top: 12px; padding: 5px 12px; border-radius: var(--radius-sm);
+  background: var(--bg-tertiary); border: 1px solid var(--border-primary);
+  color: var(--text-secondary); font-size: 11px; cursor: pointer; transition: all 0.15s;
+}
+.empty-state-action:hover { background: var(--bg-hover); color: var(--text-primary); border-color: var(--accent-blue); }
+
+/* ========== AI Typing Indicator ========== */
+.ai-typing { display: flex; gap: 8px; padding: 0; animation: slideUp 0.2s ease; }
+.ai-typing .ai-msg-avatar {
+  width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0; display: flex;
+  align-items: center; justify-content: center; font-size: 11px; font-weight: 600;
+  overflow: hidden;
+}
+.ai-typing .ai-msg-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.ai-typing-dots { display: flex; align-items: center; gap: 3px; padding: 6px 10px; }
+.ai-typing-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--text-tertiary);
+  animation: typingBounce 1.2s infinite;
+}
+.ai-typing-dot:nth-child(2) { animation-delay: 0.15s; }
+.ai-typing-dot:nth-child(3) { animation-delay: 0.3s; }
+@keyframes typingBounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+
+/* ========== Error/Disconnect States ========== */
+.conn-item.error .conn-status { background: var(--accent-red); }
+.conn-item.reconnecting .conn-status { background: var(--accent-orange); animation: pulse 1.5s infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+.error-banner {
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px;
+  background: rgba(248,81,73,0.1); border-bottom: 1px solid rgba(248,81,73,0.2);
+  font-size: 11px; color: var(--accent-red);
+}
+.error-banner svg { width: 14px; height: 14px; flex-shrink: 0; }
+.error-banner-action {
+  margin-left: auto; padding: 2px 8px; border-radius: var(--radius-sm);
+  background: rgba(248,81,73,0.15); border: 1px solid rgba(248,81,73,0.3);
+  color: var(--accent-red); font-size: 10px; cursor: pointer; transition: all 0.15s;
+}
+.error-banner-action:hover { background: rgba(248,81,73,0.25); }
+
+/* ========== Floating Send to AI Button ========== */
+.ai-floating-btn {
+  position: absolute; display: none; padding: 4px 10px; border-radius: var(--radius-md);
+  background: linear-gradient(135deg, var(--ai-start), var(--ai-end));
+  color: #fff; font-size: 11px; font-weight: 500; cursor: pointer;
+  border: none; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 10;
+  animation: slideUp 0.15s ease; white-space: nowrap;
+  display: none; align-items: center; gap: 4px;
+}
+.ai-floating-btn svg { width: 12px; height: 12px; }
+.ai-floating-btn.show { display: flex; }
+
+/* ========== SFTP SVG Icons ========== */
+.sftp-row .file-icon-svg { width: 16px; height: 16px; margin-right: 8px; flex-shrink: 0; }
+.sftp-row .file-icon-svg.folder { color: var(--accent-blue); }
+.sftp-row .file-icon-svg.file { color: var(--text-tertiary); }
+
+/* ========== AI Panel Collapsed Toggle ========== */
+.ai-panel-toggle {
+  position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+  width: 20px; height: 48px; background: var(--bg-secondary);
+  border: 1px solid var(--border-primary); border-right: none;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; color: var(--text-tertiary); z-index: 5;
+  transition: all 0.15s;
+}
+.ai-panel-toggle:hover { color: var(--text-primary); background: var(--bg-hover); }
+.ai-panel-toggle svg { width: 12px; height: 12px; }
+
+/* ========== Sidebar Panels ========== */
+.sidebar-panel { display: none; flex-direction: column; flex: 1; overflow: hidden; }
+.sidebar-panel.active { display: flex; }
+
+/* Snippets */
+.snippet-group { margin-bottom: 10px; }
+.snippet-group-title {
+  font-size: 10px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.5px; color: var(--text-tertiary);
+  padding: 4px 8px 2px;
+}
+.snippet-item {
+  padding: 6px 8px; border-radius: var(--radius-sm); cursor: pointer;
+  transition: background 0.1s; margin: 1px 4px;
+}
+.snippet-item:hover { background: var(--bg-hover); }
+.snippet-name {
+  font-size: 12px; color: var(--text-primary); margin-bottom: 2px;
+}
+.snippet-cmd {
+  font-size: 11px; font-family: var(--font-mono); color: var(--text-tertiary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.snippet-item:hover .snippet-cmd { color: var(--accent-cyan); }
+
+/* Snippets Floating Panel */
+.snippets-toggle {
+  position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+  width: 20px; height: 48px; background: var(--bg-secondary);
+  border: 1px solid var(--border-primary); border-right: none;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; color: var(--text-tertiary); z-index: 5;
+  transition: all 0.15s;
+}
+.snippets-toggle:hover { color: var(--text-primary); background: var(--bg-hover); }
+.snippets-toggle.open { display: none; }
+
+.snippets-panel {
+  position: absolute; right: 0; top: 0; bottom: 0;
+  width: 260px; background: var(--bg-secondary);
+  border-left: 1px solid var(--border-primary);
+  display: none; flex-direction: column; z-index: 10;
+  box-shadow: -4px 0 12px rgba(0,0,0,0.2);
+}
+.snippets-panel.open { display: flex; }
+
+.snippets-panel-header {
+  padding: 8px 10px; display: flex; align-items: center;
+  justify-content: space-between; flex-shrink: 0;
+}
+.snippets-panel-title {
+  font-size: 12px; font-weight: 600; color: var(--text-primary);
+}
+.snippets-panel-actions { display: flex; gap: 2px; }
+
+.snippets-panel-search {
+  padding: 0 10px 8px; flex-shrink: 0;
+}
+.snippets-panel-search input {
+  width: 100%; height: 26px; background: var(--bg-primary);
+  border: 1px solid var(--border-secondary); border-radius: var(--radius-sm);
+  color: var(--text-primary); font-size: 11px; padding: 0 8px; outline: none;
+}
+.snippets-panel-search input::placeholder { color: var(--text-tertiary); }
+.snippets-panel-search input:focus { border-color: var(--border-focus); }
+
+.snippets-panel-content {
+  flex: 1; overflow-y: auto; padding: 0 6px 10px;
+}
+
+/* Snippets Management View */
+.snippets-view {
+  flex: 1; display: none; background: var(--bg-primary); overflow: hidden;
+}
+.snippets-view.visible { display: flex; }
+
+.sv-groups {
+  width: 260px; display: flex; flex-direction: column;
+  background: var(--bg-primary); border-right: 1px solid var(--border-primary);
+  flex-shrink: 0;
+}
+.sv-divider {
+  width: 4px; background: var(--border-primary); cursor: col-resize; flex-shrink: 0;
+}
+.sv-divider:hover { background: var(--accent-blue); }
+
+.sv-panel-header {
+  padding: 10px 12px 8px; display: flex; align-items: center;
+  justify-content: space-between; flex-shrink: 0;
+}
+.sv-panel-title {
+  font-size: 12px; font-weight: 600; color: var(--text-primary);
+}
+.sv-panel-actions { display: flex; gap: 4px; align-items: center; }
+
+.sv-search {
+  width: 160px; height: 24px; background: var(--bg-secondary);
+  border: 1px solid var(--border-secondary); border-radius: var(--radius-sm);
+  color: var(--text-primary); font-size: 11px; padding: 0 8px; outline: none;
+}
+.sv-search::placeholder { color: var(--text-tertiary); }
+.sv-search:focus { border-color: var(--border-focus); }
+
+.sv-group-list { flex: 1; overflow-y: auto; padding: 0 6px 10px; }
+.sv-group-item {
+  display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+  border-radius: var(--radius-sm); cursor: pointer; transition: all 0.1s;
+  font-size: 12px; color: var(--text-secondary);
+}
+.sv-group-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+.sv-group-item.active { background: var(--bg-active); color: var(--text-primary); }
+.sv-group-item svg { flex-shrink: 0; color: var(--text-tertiary); }
+.sv-group-item span:first-of-type { flex: 1; }
+.sv-group-count {
+  font-size: 10px; color: var(--text-tertiary);
+  background: var(--bg-secondary); padding: 0 5px; border-radius: 8px;
+}
+
+.sv-snippets { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.sv-snippet-list { flex: 1; overflow-y: auto; padding: 0 8px 10px; }
+.sv-snippet-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 12px; border-radius: var(--radius-sm);
+  transition: background 0.1s; gap: 12px;
+}
+.sv-snippet-row:hover { background: var(--bg-hover); }
+.sv-snippet-info { flex: 1; min-width: 0; }
+.sv-snippet-name {
+  font-size: 12.5px; color: var(--text-primary); margin-bottom: 3px;
+}
+.sv-snippet-cmd {
+  font-size: 11px; font-family: var(--font-mono); color: var(--text-tertiary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sv-snippet-row:hover .sv-snippet-cmd { color: var(--accent-cyan); }
+.sv-snippet-actions {
+  display: flex; gap: 2px; opacity: 0; transition: opacity 0.1s;
+}
+.sv-snippet-row:hover .sv-snippet-actions { opacity: 1; }
+
+/* Monitor View */
+.monitor-view {
+  flex: 1; display: none; flex-direction: column; background: var(--bg-primary); overflow: hidden;
+}
+.monitor-view.visible { display: flex; }
+.monitor-header {
+  padding: 10px 16px; display: flex; align-items: center;
+  justify-content: space-between; flex-shrink: 0;
+}
+.monitor-title {
+  font-size: 13px; font-weight: 600; color: var(--text-primary);
+}
+.monitor-header-actions { display: flex; gap: 2px; }
+
+.monitor-grid {
+  flex: 1; overflow-y: auto; padding: 0 16px 16px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px; align-content: start;
+}
+
+.monitor-card {
+  background: var(--bg-secondary); border: 1px solid var(--border-primary);
+  border-radius: var(--radius-lg); padding: 14px; transition: border-color 0.15s;
+}
+.monitor-card:hover { border-color: var(--border-focus); }
+
+.monitor-card-header {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+}
+.monitor-card-icon {
+  width: 32px; height: 32px; border-radius: var(--radius-md);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; flex-shrink: 0;
+}
+.monitor-card-icon.ssh { background: var(--icon-bg-blue); color: var(--accent-blue); }
+.monitor-card-icon.local { background: var(--icon-bg-green); color: var(--accent-green); }
+.monitor-card-info { flex: 1; min-width: 0; }
+.monitor-card-name {
+  font-size: 13px; font-weight: 600; color: var(--text-primary);
+}
+.monitor-card-host {
+  font-size: 11px; font-family: var(--font-mono); color: var(--text-tertiary);
+}
+.monitor-status {
+  font-size: 10px; font-weight: 600; padding: 2px 8px;
+  border-radius: 8px; flex-shrink: 0;
+}
+.monitor-status.online { background: rgba(63,185,80,0.15); color: var(--accent-green); }
+.monitor-status.offline { background: rgba(248,81,73,0.15); color: var(--accent-red); }
+
+.monitor-stats { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.monitor-stat {
+  display: flex; align-items: center; gap: 8px;
+}
+.monitor-stat-label {
+  width: 52px; font-size: 11px; color: var(--text-tertiary); flex-shrink: 0;
+}
+.monitor-stat-bar {
+  flex: 1; height: 6px; background: var(--bg-primary);
+  border-radius: 3px; overflow: hidden;
+}
+.monitor-stat-fill {
+  height: 100%; background: var(--accent-blue); border-radius: 3px;
+  transition: width 0.3s;
+}
+.monitor-stat-fill.warning { background: var(--accent-orange); }
+.monitor-stat-fill.danger { background: var(--accent-red); }
+.monitor-stat-value {
+  width: 48px; font-size: 11px; font-family: var(--font-mono);
+  color: var(--text-secondary); text-align: right; flex-shrink: 0;
+}
+
+.monitor-card-footer {
+  display: flex; gap: 16px; font-size: 10.5px; color: var(--text-tertiary);
+  padding-top: 10px; border-top: 1px solid var(--border-secondary);
+}
+
+/* ========== Settings Dialog ========== */
+.settings-dialog {
+  width: 640px; height: 480px; background: var(--bg-secondary);
+  border: 1px solid var(--border-primary); border-radius: var(--radius-lg);
+  display: flex; flex-direction: column; overflow: hidden;
+  box-shadow: 0 24px 48px rgba(0,0,0,0.3);
+}
+.settings-dialog-header {
+  padding: 14px 18px; border-bottom: 1px solid var(--border-primary);
+  display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+}
+.settings-dialog-header h3 { font-size: 14px; font-weight: 600; }
+.settings-dialog-body {
+  flex: 1; display: flex; overflow: hidden;
+}
+.settings-dialog-nav {
+  width: 160px; background: var(--bg-primary);
+  border-right: 1px solid var(--border-primary);
+  padding: 8px 0; flex-shrink: 0; overflow-y: auto;
+}
+.settings-dialog-nav .settings-nav-item {
+  display: flex; align-items: center; gap: 7px; padding: 7px 14px;
+  font-size: 12px; color: var(--text-secondary); cursor: pointer;
+  transition: all 0.15s;
+}
+.settings-dialog-nav .settings-nav-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+.settings-dialog-nav .settings-nav-item.active {
+  background: var(--bg-active); color: var(--text-primary);
+  border-right: 2px solid var(--accent-blue);
+}
+.settings-dialog-nav .settings-nav-item svg { width: 14px; height: 14px; }
+.settings-dialog-content {
+  flex: 1; overflow-y: auto; padding: 18px;
+}
+.settings-dialog-footer {
+  padding: 12px 18px; border-top: 1px solid var(--border-primary);
+  display: flex; justify-content: flex-end; gap: 7px; flex-shrink: 0;
+}
+
+/* ========== Settings Slider (used in modal) ========== */
+.settings-slider {
+  height: 4px; -webkit-appearance: none; appearance: none;
+  background: var(--bg-tertiary); border-radius: 2px; outline: none;
+}
+.settings-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--accent-blue); cursor: pointer; border: 2px solid var(--bg-secondary);
+}
+.settings-slider-value {
+  font-size: 12px; font-family: var(--font-mono); color: var(--text-primary);
+  min-width: 28px; text-align: right;
+}
+.settings-section { display: none; }
+.settings-section.active { display: block; }
+
+/* ========== AI History Popup ========== */
+.ai-history-popup {
+  position: absolute; top: 44px; right: 12px;
+  width: calc(100% - 24px);
+  max-height: 300px; background: var(--bg-elevated);
+  border: 1px solid var(--border-primary); border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.3); z-index: 50;
+  display: none; flex-direction: column; overflow: hidden;
+}
+.ai-history-popup.show { display: flex; }
+.ai-history-search {
+  padding: 8px; border-bottom: 1px solid var(--border-primary);
+}
+.ai-history-search input {
+  width: 100%; height: 26px; background: var(--bg-tertiary);
+  border: 1px solid var(--border-secondary); border-radius: var(--radius-sm);
+  color: var(--text-primary); font-size: 11px; padding: 0 8px; outline: none;
+}
+.ai-history-search input::placeholder { color: var(--text-tertiary); }
+.ai-history-search input:focus { border-color: var(--border-focus); }
+.ai-history-popup-list {
+  flex: 1; overflow-y: auto; padding: 4px;
+}
+.ai-history-popup-item {
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+  border-radius: var(--radius-sm); cursor: pointer; transition: all 0.15s;
+}
+.ai-history-popup-item:hover { background: var(--bg-hover); }
+.ai-history-popup-item.active { background: var(--bg-active); }
+.ai-history-popup-item .hp-dot {
+  width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+}
+.ai-history-popup-item .hp-info { flex: 1; min-width: 0; }
+.ai-history-popup-item .hp-name {
+  font-size: 12px; color: var(--text-primary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ai-history-popup-item .hp-time {
+  font-size: 10px; color: var(--text-tertiary);
+}
+.ai-history-popup-item .hp-delete {
+  width: 18px; height: 18px; display: flex; align-items: center; justify-content: center;
+  border-radius: 2px; opacity: 0; transition: all 0.1s; flex-shrink: 0;
+  color: var(--text-tertiary); cursor: pointer;
+}
+.ai-history-popup-item:hover .hp-delete { opacity: 0.5; }
+.ai-history-popup-item .hp-delete:hover { opacity: 1 !important; background: var(--bg-active); color: var(--accent-red); }
+.ai-history-popup-item .hp-delete svg { width: 11px; height: 11px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- ====== Top Bar ====== -->
+  <div class="topbar">
+    <div class="logo"><img src="cropped-a4699b01c9f9ac862727f49ecef0fddc.png" alt="Nocterm"></div>
+    <span class="app-name">Nocterm<span class="app-name-sub">AI Terminal</span></span>
+
+    <!-- Quick Connect: 输入 user@host:port 回车快速连接 -->
+    <div class="quick-connect">
+      <input type="text" class="quick-connect-input" placeholder="user@host:port — Quick Connect" spellcheck="false">
+    </div>
+
+    <div class="topbar-right">
+      <button class="topbar-btn active" id="btnToggleSidebar" title="Toggle Sidebar (⌘B)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <rect x="4.5" y="4.5" width="5" height="15" rx="1" stroke="none" class="panel-side"/>
+        </svg>
+      </button>
+      <button class="topbar-btn active" id="btnToggleAI" title="Toggle Nocterm Panel (⌘⇧A)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <rect x="14.5" y="4.5" width="5" height="15" rx="1" stroke="none" class="panel-side"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ====== Main ====== -->
+  <div class="main">
+    <!-- ====== Activity Bar ====== -->
+    <div class="activity-bar">
+      <button class="activity-btn active" data-panel="connections" title="Connections">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      </button>
+      <button class="activity-btn" data-panel="sftp" title="SFTP File Manager">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+      </button>
+      <button class="activity-btn" data-panel="monitor" title="Server Monitor">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+      </button>
+      <button class="activity-btn" data-panel="snippets" title="Command Snippets">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+      </button>
+      <div class="activity-spacer"></div>
+      <button class="activity-btn" data-panel="settings" title="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+
+    <!-- ====== Sidebar ====== -->
+    <div class="sidebar">
+      <!-- Panel: Connections -->
+      <div class="sidebar-panel active" id="panelConnections">
+        <div class="sidebar-header">
+          <span class="sidebar-title">Connections</span>
+          <div class="sidebar-actions">
+            <button class="sidebar-action" title="New Connection" id="btnNewConn2">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="sidebar-content">
+          <!-- Local -->
+          <div class="conn-group">
+            <div class="conn-group-header">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              <span>Local</span>
+              <span class="conn-group-count">1</span>
+            </div>
+            <div class="conn-list">
+              <div class="conn-item active">
+                <div class="conn-icon local">⌘</div>
+                <div class="conn-info">
+                  <div class="conn-name">Local Shell</div>
+                  <div class="conn-host">bash</div>
+                </div>
+                <div class="conn-status connected"></div>
+              </div>
+            </div>
+          </div>
+          <!-- Production -->
+          <div class="conn-group">
+            <div class="conn-group-header">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              <span>Production</span>
+              <span class="conn-group-count">3</span>
+            </div>
+            <div class="conn-list">
+              <div class="conn-item">
+                <div class="conn-icon ssh">⌥</div>
+                <div class="conn-info">
+                  <div class="conn-name">Web Server 01</div>
+                  <div class="conn-host">root@192.168.1.100</div>
+                </div>
+                <div class="conn-status connected"></div>
+              </div>
+              <div class="conn-item">
+                <div class="conn-icon ssh">⌥</div>
+                <div class="conn-info">
+                  <div class="conn-name">Web Server 02</div>
+                  <div class="conn-host">root@192.168.1.101</div>
+                </div>
+                <div class="conn-status disconnected"></div>
+              </div>
+              <div class="conn-item">
+                <div class="conn-icon ssh">⌥</div>
+                <div class="conn-info">
+                  <div class="conn-name">DB Master</div>
+                  <div class="conn-host">admin@192.168.1.200</div>
+                </div>
+                <div class="conn-status disconnected"></div>
+              </div>
+            </div>
+          </div>
+          <!-- Staging -->
+          <div class="conn-group">
+            <div class="conn-group-header collapsed">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              <span>Staging</span>
+              <span class="conn-group-count">2</span>
+            </div>
+          </div>
+        </div>
+        <div class="sidebar-footer">
+          <button class="sidebar-footer-btn" id="btnImport">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Import
+          </button>
+          <button class="sidebar-footer-btn" id="btnExportAll" title="Export All Connections">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Export
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sidebar Resize Handle -->
+    <div class="resize-handle" id="sidebarResizeHandle"></div>
+
+    <!-- ====== Terminal Area ====== -->
+    <div class="terminal-area">
+      <!-- Connection Tabs + View Mode Toggle -->
+      <div class="view-tabs">
+        <div class="view-tabs-left">
+          <div class="conn-tab active">
+            <div class="tab-icon local">⌘</div>
+            <span>Local Shell</span>
+            <div class="tab-close">✕</div>
+          </div>
+          <div class="conn-tab">
+            <div class="tab-icon ssh">⌥</div>
+            <span>Web Server 01</span>
+            <div class="tab-close">✕</div>
+          </div>
+          <button class="tab-add" title="New Tab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- SSH View -->
+      <div class="terminal-content" id="sshView">
+        <!-- Error Banner (shown when connection has issues) -->
+        <div class="error-banner" id="errorBanner" style="display:none;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <span>Connection to Web Server 01 lost</span>
+          <button class="error-banner-action" id="btnReconnect">Reconnect</button>
+        </div>
+        <div class="terminal-output" id="terminalOutput">
+          <div class="term-line"><span class="comment"># Nocterm v1.0 — Select text → Send to Nocterm (⌘⇧A or right-click)</span></div>
+          <div class="term-line">&nbsp;</div>
+          <div class="term-line"><span class="prompt">➜</span> <span class="path">~/projects/myapp</span> <span class="cmd">git status</span></div>
+          <div class="term-line"><span class="output">On branch main</span></div>
+          <div class="term-line"><span class="output">Your branch is up to date with 'origin/main'.</span></div>
+          <div class="term-line"><span class="output">Changes not staged for commit:</span></div>
+          <div class="term-line"><span class="error">        modified:   src/server.ts</span></div>
+          <div class="term-line"><span class="error">        modified:   src/config/db.ts</span></div>
+          <div class="term-line">&nbsp;</div>
+          <div class="term-line"><span class="prompt">➜</span> <span class="path">~/projects/myapp</span> <span class="cmd">npm run dev</span></div>
+          <div class="term-line"><span class="info">[INFO]</span> <span class="output">Starting development server...</span></div>
+          <div class="term-line"><span class="info">[INFO]</span> <span class="output">Listening on port 3000</span></div>
+          <div class="term-line"><span class="info">[INFO]</span> <span class="output">Connected to database</span></div>
+          <div class="term-line">&nbsp;</div>
+          <div class="term-line"><span class="warning">[WARN]</span> <span class="output">Slow query detected: SELECT * FROM users took 2340ms</span></div>
+          <div class="term-line"><span class="warning">[WARN]</span> <span class="output">Memory usage at 85% (680MB / 800MB)</span></div>
+          <div class="term-line">&nbsp;</div>
+          <div class="term-line"><span class="error">[ERROR]</span> <span class="error">Unhandled promise rejection in /api/users</span></div>
+          <div class="term-line"><span class="error">TypeError: Cannot read properties of undefined (reading 'map')</span></div>
+          <div class="term-line"><span class="error">    at UserController.list (src/controllers/user.ts:42:18)</span></div>
+          <div class="term-line"><span class="error">    at Layer.handle [as handle_request] (express/lib/router/layer.js:95:5)</span></div>
+          <div class="term-line">&nbsp;</div>
+          <div class="term-line"><span class="error">[ERROR]</span> <span class="error">Process crashed with exit code 1</span></div>
+          <div class="term-line"><span class="output">Restarting in 3 seconds...</span></div>
+        </div>
+        <!-- Floating Send to AI Button (appears on text selection) -->
+        <button class="ai-floating-btn" id="aiFloatingBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+          Send to Nocterm
+        </button>
+
+        <!-- Snippets Toggle Arrow -->
+        <div class="snippets-toggle" id="snippetsToggle" title="Command Snippets (⌘S)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="15 18 9 12 15 6"/></svg>
+        </div>
+
+        <!-- Snippets Floating Panel -->
+        <div class="snippets-panel" id="snippetsPanel">
+          <div class="snippets-panel-header">
+            <span class="snippets-panel-title">Snippets</span>
+            <div class="snippets-panel-actions">
+              <button class="sidebar-action" title="Close" id="btnCloseSnippets">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="snippets-panel-search">
+            <input type="text" placeholder="Search..." spellcheck="false" id="snippetsSearch">
+          </div>
+          <div class="snippets-panel-content">
+            <div class="snippet-group">
+              <div class="snippet-group-title">Docker</div>
+              <div class="snippet-item">
+                <div class="snippet-name">List containers</div>
+                <div class="snippet-cmd">docker ps -a</div>
+              </div>
+              <div class="snippet-item">
+                <div class="snippet-name">Clean unused</div>
+                <div class="snippet-cmd">docker system prune -af</div>
+              </div>
+              <div class="snippet-item">
+                <div class="snippet-name">Restart service</div>
+                <div class="snippet-cmd">docker compose restart</div>
+              </div>
+            </div>
+            <div class="snippet-group">
+              <div class="snippet-group-title">System</div>
+              <div class="snippet-item">
+                <div class="snippet-name">Disk usage</div>
+                <div class="snippet-cmd">df -h</div>
+              </div>
+              <div class="snippet-item">
+                <div class="snippet-name">Memory check</div>
+                <div class="snippet-cmd">free -m</div>
+              </div>
+              <div class="snippet-item">
+                <div class="snippet-name">Top processes</div>
+                <div class="snippet-cmd">top -b -n 1 | head -20</div>
+              </div>
+              <div class="snippet-item">
+                <div class="snippet-name">Find large files</div>
+                <div class="snippet-cmd">find / -type f -size +100M 2>/dev/null</div>
+              </div>
+            </div>
+            <div class="snippet-group">
+              <div class="snippet-group-title">Git</div>
+              <div class="snippet-item">
+                <div class="snippet-name">Quick push</div>
+                <div class="snippet-cmd">git add . && git commit -m "update" && git push</div>
+              </div>
+              <div class="snippet-item">
+                <div class="snippet-name">Clean branches</div>
+                <div class="snippet-cmd">git branch --merged | grep -v main | xargs git branch -d</div>
+              </div>
+            </div>
+            <div class="snippet-group">
+              <div class="snippet-group-title">Network</div>
+              <div class="snippet-item">
+                <div class="snippet-name">Check port</div>
+                <div class="snippet-cmd">lsof -i :8080</div>
+              </div>
+              <div class="snippet-item">
+                <div class="snippet-name">Test connection</div>
+                <div class="snippet-cmd">curl -sI https://example.com</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SFTP View -->
+      <div class="sftp-panel" id="sftpView">
+        <div class="sftp-toolbar">
+          <button class="sftp-action-btn" title="Go Up">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+          </button>
+          <button class="sftp-action-btn" title="Refresh">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          </button>
+          <input type="text" class="sftp-path" value="/home/user/projects/myapp" spellcheck="false">
+          <button class="sftp-action-btn" title="Upload">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </button>
+          <button class="sftp-action-btn" title="New Folder">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
+          </button>
+        </div>
+        <div class="sftp-body">
+          <!-- Local Pane -->
+          <div class="sftp-pane">
+            <div class="sftp-pane-header">
+              <span class="dot local"></span>
+              <span>Local</span>
+              <span class="path-text">~/projects/myapp</span>
+            </div>
+            <div class="sftp-col-header">
+              <span>Name</span><span>Size</span><span>Modified</span>
+            </div>
+            <div class="sftp-list">
+              <div class="sftp-row">
+                <svg class="file-icon-svg folder" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+                <span class="file-name">src</span>
+                <span class="file-size">—</span>
+                <span class="file-date">2026-05-27 14:30</span>
+              </div>
+              <div class="sftp-row">
+                <svg class="file-icon-svg folder" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+                <span class="file-name">node_modules</span>
+                <span class="file-size">—</span>
+                <span class="file-date">2026-05-25 09:12</span>
+              </div>
+              <div class="sftp-row">
+                <svg class="file-icon-svg folder" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+                <span class="file-name">config</span>
+                <span class="file-size">—</span>
+                <span class="file-date">2026-05-20 18:45</span>
+              </div>
+              <div class="sftp-row selected">
+                <svg class="file-icon-svg file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <span class="file-name">package.json</span>
+                <span class="file-size">1.2 KB</span>
+                <span class="file-date">2026-05-27 14:30</span>
+              </div>
+              <div class="sftp-row">
+                <svg class="file-icon-svg file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <span class="file-name">tsconfig.json</span>
+                <span class="file-size">0.8 KB</span>
+                <span class="file-date">2026-05-20 10:00</span>
+              </div>
+              <div class="sftp-row">
+                <svg class="file-icon-svg file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <span class="file-name">README.md</span>
+                <span class="file-size">3.4 KB</span>
+                <span class="file-date">2026-05-22 16:20</span>
+              </div>
+              <div class="sftp-row">
+                <svg class="file-icon-svg file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <span class="file-name">docker-compose.yml</span>
+                <span class="file-size">2.1 KB</span>
+                <span class="file-date">2026-05-26 11:05</span>
+              </div>
+            </div>
+          </div>
+          <div class="sftp-divider"></div>
+          <!-- Remote Pane -->
+          <div class="sftp-pane">
+            <div class="sftp-pane-header">
+              <span class="dot remote"></span>
+              <span>Remote</span>
+              <span class="path-text">root@192.168.1.100:/opt/app</span>
+            </div>
+            <div class="sftp-col-header">
+              <span>Name</span><span>Size</span><span>Modified</span>
+            </div>
+            <div class="sftp-list">
+              <div class="sftp-row">
+                <svg class="file-icon-svg folder" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+                <span class="file-name">dist</span>
+                <span class="file-size">—</span>
+                <span class="file-date">2026-05-27 15:00</span>
+              </div>
+              <div class="sftp-row">
+                <svg class="file-icon-svg folder" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+                <span class="file-name">logs</span>
+                <span class="file-size">—</span>
+                <span class="file-date">2026-05-28 09:30</span>
+              </div>
+              <div class="sftp-row">
+                <svg class="file-icon-svg folder" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+                <span class="file-name">config</span>
+                <span class="file-size">—</span>
+                <span class="file-date">2026-05-20 18:45</span>
+              </div>
+              <div class="sftp-row">
+                <svg class="file-icon-svg file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <span class="file-name">ecosystem.config.js</span>
+                <span class="file-size">0.6 KB</span>
+                <span class="file-date">2026-05-25 10:30</span>
+              </div>
+              <div class="sftp-row">
+                <svg class="file-icon-svg file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <span class="file-name">package.json</span>
+                <span class="file-size">1.2 KB</span>
+                <span class="file-date">2026-05-27 14:30</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- Transfer Queue -->
+        <div class="sftp-transfer-bar active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span>Uploading package.json...</span>
+          <div class="transfer-progress"><div class="transfer-progress-fill"></div></div>
+          <span>65%</span>
+        </div>
+      </div>
+
+      <!-- Snippets Management View -->
+      <div class="snippets-view" id="snippetsView">
+        <!-- Left: Groups -->
+        <div class="sv-groups">
+          <div class="sv-panel-header">
+            <span class="sv-panel-title">Groups</span>
+            <button class="sidebar-action" title="New Group" id="btnNewGroup">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+          </div>
+          <div class="sv-group-list">
+            <div class="sv-group-item active">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+              <span>Docker</span>
+              <span class="sv-group-count">3</span>
+            </div>
+            <div class="sv-group-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+              <span>System</span>
+              <span class="sv-group-count">4</span>
+            </div>
+            <div class="sv-group-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+              <span>Git</span>
+              <span class="sv-group-count">2</span>
+            </div>
+            <div class="sv-group-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+              <span>Network</span>
+              <span class="sv-group-count">2</span>
+            </div>
+          </div>
+        </div>
+        <div class="sv-divider"></div>
+        <!-- Right: Snippets -->
+        <div class="sv-snippets">
+          <div class="sv-panel-header">
+            <span class="sv-panel-title">Docker</span>
+            <div class="sv-panel-actions">
+              <input type="text" class="sv-search" placeholder="Search..." spellcheck="false">
+              <button class="sidebar-action" title="New Snippet" id="btnNewSnippetView">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="sv-snippet-list">
+            <div class="sv-snippet-row">
+              <div class="sv-snippet-info">
+                <div class="sv-snippet-name">List containers</div>
+                <div class="sv-snippet-cmd">docker ps -a</div>
+              </div>
+              <div class="sv-snippet-actions">
+                <button class="sidebar-action" title="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+                <button class="sidebar-action" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
+                <button class="sidebar-action" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+              </div>
+            </div>
+            <div class="sv-snippet-row">
+              <div class="sv-snippet-info">
+                <div class="sv-snippet-name">Clean unused</div>
+                <div class="sv-snippet-cmd">docker system prune -af</div>
+              </div>
+              <div class="sv-snippet-actions">
+                <button class="sidebar-action" title="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+                <button class="sidebar-action" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
+                <button class="sidebar-action" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+              </div>
+            </div>
+            <div class="sv-snippet-row">
+              <div class="sv-snippet-info">
+                <div class="sv-snippet-name">Restart service</div>
+                <div class="sv-snippet-cmd">docker compose restart</div>
+              </div>
+              <div class="sv-snippet-actions">
+                <button class="sidebar-action" title="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+                <button class="sidebar-action" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
+                <button class="sidebar-action" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Monitor View -->
+      <div class="monitor-view" id="monitorView">
+        <div class="monitor-header">
+          <span class="monitor-title">Server Monitor</span>
+          <div class="monitor-header-actions">
+            <button class="sidebar-action" title="Refresh All">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="monitor-grid">
+          <!-- Server Card 1 -->
+          <div class="monitor-card">
+            <div class="monitor-card-header">
+              <div class="monitor-card-icon ssh">⌥</div>
+              <div class="monitor-card-info">
+                <div class="monitor-card-name">Web Server 01</div>
+                <div class="monitor-card-host">root@192.168.1.100</div>
+              </div>
+              <div class="monitor-status online">Online</div>
+            </div>
+            <div class="monitor-stats">
+              <div class="monitor-stat">
+                <div class="monitor-stat-label">CPU</div>
+                <div class="monitor-stat-bar"><div class="monitor-stat-fill" style="width: 23%;"></div></div>
+                <div class="monitor-stat-value">23%</div>
+              </div>
+              <div class="monitor-stat">
+                <div class="monitor-stat-label">Memory</div>
+                <div class="monitor-stat-bar"><div class="monitor-stat-fill warning" style="width: 78%;"></div></div>
+                <div class="monitor-stat-value">78%</div>
+              </div>
+              <div class="monitor-stat">
+                <div class="monitor-stat-label">Disk</div>
+                <div class="monitor-stat-bar"><div class="monitor-stat-fill" style="width: 45%;"></div></div>
+                <div class="monitor-stat-value">45%</div>
+              </div>
+              <div class="monitor-stat">
+                <div class="monitor-stat-label">Network</div>
+                <div class="monitor-stat-bar"><div class="monitor-stat-fill" style="width: 12%;"></div></div>
+                <div class="monitor-stat-value">1.2 MB/s</div>
+              </div>
+            </div>
+            <div class="monitor-card-footer">
+              <span>Uptime: 42d 6h</span>
+              <span>Load: 1.24</span>
+            </div>
+          </div>
+          <!-- Server Card 2 -->
+          <div class="monitor-card">
+            <div class="monitor-card-header">
+              <div class="monitor-card-icon ssh">⌥</div>
+              <div class="monitor-card-info">
+                <div class="monitor-card-name">Web Server 02</div>
+                <div class="monitor-card-host">root@192.168.1.101</div>
+              </div>
+              <div class="monitor-status online">Online</div>
+            </div>
+            <div class="monitor-stats">
+              <div class="monitor-stat">
+                <div class="monitor-stat-label">CPU</div>
+                <div class="monitor-stat-bar"><div class="monitor-stat-fill" style="width: 8%;"></div></div>
+                <div class="monitor-stat-value">8%</div>
+              </div>
+              <div class="monitor-stat">
+                <div class="monitor-stat-label">Memory</div>
+                <div class="monitor-stat-bar"><div class="monitor-stat-fill" style="width: 34%;"></div></div>
+                <div class="monitor-stat-value">34%</div>
+              </div>
+              <div class="monitor-stat">
+                <div class="monitor-stat-label">Disk</div>
+                <div class="monitor-stat-bar"><div class="monitor-stat-fill" style="width: 62%;"></div></div>
+                <div class="monitor-stat-value">62%</div>
+              </div>
+              <div class="monitor-stat">
+                <div class="monitor-stat-label">Network</div>
+                <div class="monitor-stat-bar"><div class="monitor-stat-fill" style="width: 5%;"></div></div>
+                <div class="monitor-stat-value">0.3 MB/s</div>
+              </div>
+            </div>
+            <div class="monitor-card-footer">
+              <span>Uptime: 15d 12h</span>
+              <span>Load: 0.45</span>
+            </div>
+          </div>
+          <!-- Server Card 3 -->
+          <div class="monitor-card">
+            <div class="monitor-card-header">
+              <div class="monitor-card-icon ssh">⌥</div>
+              <div class="monitor-card-info">
+                <div class="monitor-card-name">DB Master</div>
+                <div class="monitor-card-host">admin@192.168.1.200</div>
+              </div>
+              <div class="monitor-status offline">Offline</div>
+            </div>
+            <div class="monitor-stats">
+              <div class="monitor-stat">
+                <div class="monitor-stat-label">CPU</div>
+                <div class="monitor-stat-bar"><div class="monitor-stat-fill" style="width: 0%;"></div></div>
+                <div class="monitor-stat-value">—</div>
+              </div>
+              <div class="monitor-stat">
+                <div class="monitor-stat-label">Memory</div>
+                <div class="monitor-stat-bar"><div class="monitor-stat-fill" style="width: 0%;"></div></div>
+                <div class="monitor-stat-value">—</div>
+              </div>
+              <div class="monitor-stat">
+                <div class="monitor-stat-label">Disk</div>
+                <div class="monitor-stat-bar"><div class="monitor-stat-fill" style="width: 0%;"></div></div>
+                <div class="monitor-stat-value">—</div>
+              </div>
+              <div class="monitor-stat">
+                <div class="monitor-stat-label">Network</div>
+                <div class="monitor-stat-bar"><div class="monitor-stat-fill" style="width: 0%;"></div></div>
+                <div class="monitor-stat-value">—</div>
+              </div>
+            </div>
+            <div class="monitor-card-footer">
+              <span>Disconnected</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI Panel Resize Handle -->
+    <div class="resize-handle" id="aiResizeHandle"></div>
+
+    <!-- ====== AI Panel ====== -->
+    <div class="ai-panel" id="aiPanel" style="position:relative;">
+      <!-- Header -->
+      <div class="ai-panel-header">
+        <div class="ai-panel-title">
+          <img src="cropped-a4699b01c9f9ac862727f49ecef0fddc.png" alt="Nocterm" style="width:18px;height:18px;border-radius:4px;object-fit:cover;">
+          Nocterm
+          <span class="ai-badge">BETA</span>
+        </div>
+        <div class="ai-panel-actions">
+          <button class="sidebar-action" id="btnAiHistory" title="History">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </button>
+          <button class="sidebar-action" id="btnNewChat" title="New Chat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25z"/><path d="M20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- History Popup (floating) -->
+      <div class="ai-history-popup" id="aiHistoryPopup">
+        <div class="ai-history-search">
+          <input type="text" placeholder="Search sessions..." id="aiHistorySearch" spellcheck="false">
+        </div>
+        <div class="ai-history-popup-list" id="aiHistoryPopupList">
+          <div class="ai-history-popup-item active" data-session="error-analysis">
+            <span class="hp-dot" style="background: var(--accent-blue)"></span>
+            <div class="hp-info">
+              <div class="hp-name">Error Analysis</div>
+              <div class="hp-time">09:34</div>
+            </div>
+            <div class="hp-delete" title="Delete">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </div>
+          </div>
+          <div class="ai-history-popup-item" data-session="db-issues">
+            <span class="hp-dot" style="background: var(--accent-green)"></span>
+            <div class="hp-info">
+              <div class="hp-name">DB Issues</div>
+              <div class="hp-time">09:20</div>
+            </div>
+            <div class="hp-delete" title="Delete">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </div>
+          </div>
+          <div class="ai-history-popup-item" data-session="deploy">
+            <span class="hp-dot" style="background: var(--accent-orange)"></span>
+            <div class="hp-info">
+              <div class="hp-name">Deploy Question</div>
+              <div class="hp-time">Yesterday</div>
+            </div>
+            <div class="hp-delete" title="Delete">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </div>
+          </div>
+          <div class="ai-history-popup-item" data-session="nginx">
+            <span class="hp-dot" style="background: var(--accent-purple)"></span>
+            <div class="hp-info">
+              <div class="hp-name">Nginx Config</div>
+              <div class="hp-time">05-26</div>
+            </div>
+            <div class="hp-delete" title="Delete">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chat View -->
+      <div class="ai-view active" id="aiChatView">
+        <div class="ai-messages">
+          <div class="ai-msg">
+            <div class="ai-msg-avatar user">U</div>
+            <div class="ai-msg-body">
+              <div class="ai-msg-name">You <span class="time">09:34</span></div>
+              <div class="ai-msg-content">
+                <div class="ai-log-snippet">[ERROR] Unhandled promise rejection in /api/users
+TypeError: Cannot read properties of undefined (reading 'map')
+    at UserController.list (src/controllers/user.ts:42:18)</div>
+                <p>请分析这个错误，给出修复建议。</p>
+              </div>
+            </div>
+          </div>
+          <div class="ai-msg">
+            <div class="ai-msg-avatar ai"><img src="cropped-a4699b01c9f9ac862727f49ecef0fddc.png" alt="Nocterm"></div>
+            <div class="ai-msg-body">
+              <div class="ai-msg-name">Nocterm <span class="time">09:34</span></div>
+              <div class="ai-msg-content">
+                <p><span class="label-tag error">ERROR</span> 空值引用错误</p>
+                <p><strong>问题：</strong><code>UserController.list</code> 第 42 行对 <code>undefined</code> 调用 <code>.map()</code>。</p>
+                <pre><code>// 问题 (user.ts:42)
+const users = await User.findAll();
+return users.map(u => u.toJSON());
+
+// 修复
+const users = await User.findAll() || [];
+return res.json({ data: users.map(u =&gt; u.toJSON()) });</code></pre>
+                <p>同时检查数据库连接是否正常（结合慢查询警告）。</p>
+                <div class="ai-suggestion-actions">
+                  <button class="ai-action-btn primary">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                    Apply Fix
+                  </button>
+                  <button class="ai-action-btn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    Copy
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <!-- AI Typing Indicator -->
+          <div class="ai-typing" id="aiTyping">
+            <div class="ai-msg-avatar ai"><img src="cropped-a4699b01c9f9ac862727f49ecef0fddc.png" alt="Nocterm"></div>
+            <div class="ai-typing-dots">
+              <div class="ai-typing-dot"></div>
+              <div class="ai-typing-dot"></div>
+              <div class="ai-typing-dot"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ai-input-area">
+          <div class="ai-input-box">
+            <textarea class="ai-input" placeholder="Ask Nocterm anything..." rows="1"></textarea>
+            <div class="ai-input-controls">
+              <div class="model-selector" id="modelSelector">
+                <button class="model-selector-btn" id="modelSelectorBtn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                  <span id="currentModel">Claude Sonnet 4.6</span>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="10" height="10"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div class="model-dropdown" id="modelDropdown">
+                  <div class="model-dropdown-item active" data-model="claude-sonnet">
+                    <span class="model-name">Claude Sonnet 4.6</span>
+                    <span class="model-desc">Fast, balanced</span>
+                  </div>
+                  <div class="model-dropdown-item" data-model="claude-opus">
+                    <span class="model-name">Claude Opus 4.7</span>
+                    <span class="model-desc">Most capable</span>
+                  </div>
+                  <div class="model-dropdown-item" data-model="gpt-4o">
+                    <span class="model-name">GPT-4o</span>
+                    <span class="model-desc">OpenAI flagship</span>
+                  </div>
+                  <div class="model-dropdown-item" data-model="deepseek">
+                    <span class="model-name">DeepSeek V3</span>
+                    <span class="model-desc">Cost effective</span>
+                  </div>
+                </div>
+              </div>
+              <button class="ai-send-icon" title="Send (Enter)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status Bar -->
+  <div class="statusbar">
+    <div class="status-item"><div class="status-dot green"></div><span>2 Connected</span></div>
+    <div class="status-spacer"></div>
+    <div class="status-right">
+      <span class="status-item">UTF-8</span>
+      <span class="status-item">LF</span>
+      <span class="status-item">v1.0</span>
+    </div>
+  </div>
+</div>
+
+<!-- New Connection Modal -->
+<div class="modal-overlay" id="modalOverlay" style="display:none;">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>New Connection</h3>
+      <button class="sidebar-action" id="btnCloseModal">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Connection Name</label>
+        <input type="text" class="form-input" placeholder="e.g. Web Server 01">
+      </div>
+      <div class="form-row">
+        <div class="form-group" style="flex:3"><label class="form-label">Host</label><input type="text" class="form-input mono" placeholder="192.168.1.100"></div>
+        <div class="form-group" style="flex:1"><label class="form-label">Port</label><input type="text" class="form-input mono" placeholder="22" value="22"></div>
+      </div>
+      <div class="form-group"><label class="form-label">Username</label><input type="text" class="form-input mono" placeholder="root"></div>
+      <div class="form-group"><label class="form-label">Authentication</label><select class="form-select"><option>Key-based</option><option>Password</option></select></div>
+      <div class="form-group"><label class="form-label">Private Key</label><div class="form-file-picker"><input type="text" class="form-input mono" placeholder="~/.ssh/id_rsa" readonly><button>Browse</button></div></div>
+      <div class="form-group"><label class="form-label">Group</label><select class="form-select"><option>Production</option><option>Staging</option><option>Development</option><option value="--new">+ New Group</option></select></div>
+      <div class="form-group"><label class="form-label">Notes (optional)</label><input type="text" class="form-input" placeholder="Optional description..."></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="btnCancelModal">Cancel</button>
+      <button class="btn btn-primary">Save & Connect</button>
+    </div>
+  </div>
+</div>
+
+<!-- Context Menu -->
+<div class="context-menu" id="contextMenu">
+  <div class="ctx-item ai-action">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+    Send to Nocterm
+    <span class="shortcut">⌘⇧A</span>
+  </div>
+  <div class="ctx-divider"></div>
+  <div class="ctx-item">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    Copy<span class="shortcut">⌘C</span>
+  </div>
+  <div class="ctx-item">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    Find<span class="shortcut">⌘F</span>
+  </div>
+  <div class="ctx-item">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+    Clear<span class="shortcut">⌘K</span>
+  </div>
+</div>
+
+<!-- Connection Context Menu -->
+<div class="context-menu" id="connContextMenu">
+  <div class="ctx-item" data-action="connect">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+    Connect
+  </div>
+  <div class="ctx-divider"></div>
+  <div class="ctx-item" data-action="edit">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+    Edit Connection
+  </div>
+  <div class="ctx-item" data-action="duplicate">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    Duplicate
+  </div>
+  <div class="ctx-item" data-action="copy-address">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    Copy Address
+  </div>
+  <div class="ctx-divider"></div>
+  <div class="ctx-item" data-action="sftp">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+    Open SFTP
+  </div>
+  <div class="ctx-item" data-action="export">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    Export
+  </div>
+  <div class="ctx-divider"></div>
+  <div class="ctx-item" data-action="delete" style="color: var(--accent-red);">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+    Delete
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-overlay" id="settingsModal" style="display:none;">
+  <div class="settings-dialog">
+    <div class="settings-dialog-header">
+      <h3>Settings</h3>
+      <button class="sidebar-action" id="btnCloseSettings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="settings-dialog-body">
+      <div class="settings-dialog-nav">
+        <div class="settings-nav-item active" data-stab="general">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          General
+        </div>
+        <div class="settings-nav-item" data-stab="ai-model">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+          Model
+        </div>
+        <div class="settings-nav-item" data-stab="shortcuts">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="6" y1="8" x2="6" y2="8.01"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8.01"/><line x1="6" y1="12" x2="18" y2="12"/><line x1="6" y1="16" x2="10" y2="16"/></svg>
+          Shortcuts
+        </div>
+      </div>
+      <div class="settings-dialog-content">
+        <!-- General -->
+        <div class="settings-section active" id="stabGeneral">
+          <div class="form-group">
+            <label class="form-label">Font Size</label>
+            <select class="form-select">
+              <option>11px</option>
+              <option>12px</option>
+              <option selected>13px (Default)</option>
+              <option>14px</option>
+              <option>15px</option>
+              <option>16px</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Theme</label>
+            <select class="form-select" id="themeSelect">
+              <option value="dark">Dark</option>
+              <option value="light">Light</option>
+              <option value="system">System</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Terminal Font</label>
+            <select class="form-select">
+              <option>SF Mono</option>
+              <option>Fira Code</option>
+              <option>JetBrains Mono</option>
+              <option>Menlo</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Cursor Style</label>
+            <select class="form-select">
+              <option>Block</option>
+              <option>Underline</option>
+              <option>Bar</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Language</label>
+            <select class="form-select">
+              <option>English</option>
+              <option>中文</option>
+            </select>
+          </div>
+        </div>
+        <!-- AI Model -->
+        <div class="settings-section" id="stabAiModel">
+          <div class="form-group">
+            <label class="form-label">Model</label>
+            <select class="form-select">
+              <option>Claude Sonnet 4.6</option>
+              <option>Claude Opus 4.7</option>
+              <option>GPT-4o</option>
+              <option>DeepSeek V3</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">API Key</label>
+            <input type="password" class="form-input mono" placeholder="sk-...">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Temperature</label>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <input type="range" class="settings-slider" id="setTempModal" min="0" max="1" step="0.1" value="0.7" style="flex:1;">
+              <span class="settings-slider-value" id="setTempModalVal">0.7</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Max Context Length</label>
+            <select class="form-select">
+              <option>4K tokens</option>
+              <option>8K tokens</option>
+              <option selected>16K tokens</option>
+              <option>32K tokens</option>
+            </select>
+          </div>
+        </div>
+        <!-- Shortcuts -->
+        <div class="settings-section" id="stabShortcuts">
+          <div class="form-group">
+            <label class="form-label">Toggle Sidebar</label>
+            <input type="text" class="form-input mono" value="Cmd+B" readonly>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Toggle Nocterm Panel</label>
+            <input type="text" class="form-input mono" value="Cmd+Shift+A" readonly>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Send to Nocterm</label>
+            <input type="text" class="form-input mono" value="Cmd+Shift+A" readonly>
+          </div>
+          <div class="form-group">
+            <label class="form-label">New Connection</label>
+            <input type="text" class="form-input mono" value="Cmd+N" readonly>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Switch Tabs</label>
+            <input type="text" class="form-input mono" value="Cmd+1 ~ Cmd+5" readonly>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="settings-dialog-footer">
+      <button class="btn btn-secondary" id="btnCancelSettings">Cancel</button>
+      <button class="btn btn-primary" id="btnSaveSettings">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Snippet Modal -->
+<div class="modal-overlay" id="snippetModal" style="display:none;">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="snippetModalTitle">New Snippet</h3>
+      <button class="sidebar-action" id="btnCloseSnippetModal">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Name</label>
+        <input type="text" class="form-input" id="snippetName" placeholder="e.g. List containers">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Command</label>
+        <input type="text" class="form-input mono" id="snippetCmd" placeholder="e.g. docker ps -a">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Group</label>
+        <select class="form-select" id="snippetGroup">
+          <option>Docker</option>
+          <option>System</option>
+          <option>Git</option>
+          <option>Network</option>
+          <option value="--new">+ New Group</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="btnCancelSnippet">Cancel</button>
+      <button class="btn btn-primary" id="btnSaveSnippet">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Group Modal -->
+<div class="modal-overlay" id="groupModal" style="display:none;">
+  <div class="modal" style="width: 360px;">
+    <div class="modal-header">
+      <h3 id="groupModalTitle">New Group</h3>
+      <button class="sidebar-action" id="btnCloseGroupModal">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Group Name</label>
+        <input type="text" class="form-input" id="groupName" placeholder="e.g. Docker">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="btnCancelGroup">Cancel</button>
+      <button class="btn btn-primary" id="btnSaveGroup">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Snippet Management Context Menu -->
+<div class="context-menu" id="svSnippetContextMenu">
+  <div class="ctx-item" data-action="edit">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+    Edit
+  </div>
+  <div class="ctx-item" data-action="copy">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    Copy Command
+  </div>
+  <div class="ctx-divider"></div>
+  <div class="ctx-item" data-action="delete" style="color: var(--accent-red);">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+    Delete
+  </div>
+</div>
+
+<!-- Snippet Context Menu -->
+<div class="context-menu" id="snippetContextMenu">
+  <div class="ctx-item" data-action="edit">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+    Edit
+  </div>
+  <div class="ctx-item" data-action="duplicate">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    Duplicate
+  </div>
+  <div class="ctx-item" data-action="copy-cmd">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+    Copy Command
+  </div>
+  <div class="ctx-divider"></div>
+  <div class="ctx-item" data-action="delete" style="color: var(--accent-red);">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+    Delete
+  </div>
+</div>
+
+<script>
+// ===== Context Menu =====
+const termOut = document.getElementById('terminalOutput');
+const ctxMenu = document.getElementById('contextMenu');
+termOut.addEventListener('contextmenu', e => { e.preventDefault(); ctxMenu.style.left = e.clientX+'px'; ctxMenu.style.top = e.clientY+'px'; ctxMenu.classList.add('show'); });
+document.addEventListener('click', () => { ctxMenu.classList.remove('show'); connCtxMenu.classList.remove('show'); document.getElementById('snippetContextMenu').classList.remove('show'); });
+
+// ===== Connection Context Menu =====
+const connCtxMenu = document.getElementById('connContextMenu');
+let activeConnItem = null;
+
+document.querySelectorAll('.conn-item').forEach(item => {
+  item.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    e.stopPropagation();
+    document.querySelectorAll('.conn-item').forEach(i => i.classList.remove('active'));
+    item.classList.add('active');
+    activeConnItem = item;
+    const name = item.querySelector('.conn-name').textContent;
+    connCtxMenu.style.left = e.clientX + 'px';
+    connCtxMenu.style.top = e.clientY + 'px';
+    connCtxMenu.classList.add('show');
+  });
+});
+
+connCtxMenu.querySelectorAll('.ctx-item').forEach(menuItem => {
+  menuItem.addEventListener('click', () => {
+    const action = menuItem.dataset.action;
+    const name = activeConnItem ? activeConnItem.querySelector('.conn-name').textContent : '';
+    const host = activeConnItem ? activeConnItem.querySelector('.conn-host').textContent : '';
+    connCtxMenu.classList.remove('show');
+    switch (action) {
+      case 'connect':
+        if (activeConnItem) {
+          const status = activeConnItem.querySelector('.conn-status');
+          status.classList.remove('disconnected');
+          status.classList.add('connected');
+        }
+        break;
+      case 'edit':
+        modal.style.display = 'flex';
+        break;
+      case 'duplicate':
+        if (activeConnItem) {
+          const clone = activeConnItem.cloneNode(true);
+          const cloneName = clone.querySelector('.conn-name');
+          cloneName.textContent = cloneName.textContent + ' (Copy)';
+          clone.querySelector('.conn-status').classList.remove('connected');
+          clone.querySelector('.conn-status').classList.add('disconnected');
+          activeConnItem.parentNode.insertBefore(clone, activeConnItem.nextSibling);
+          clone.addEventListener('click', () => {
+            document.querySelectorAll('.conn-item').forEach(i => i.classList.remove('active'));
+            clone.classList.add('active');
+          });
+          clone.addEventListener('contextmenu', e => {
+            e.preventDefault(); e.stopPropagation();
+            document.querySelectorAll('.conn-item').forEach(i => i.classList.remove('active'));
+            clone.classList.add('active');
+            activeConnItem = clone;
+            connCtxMenu.style.left = e.clientX + 'px';
+            connCtxMenu.style.top = e.clientY + 'px';
+            connCtxMenu.classList.add('show');
+          });
+        }
+        break;
+      case 'copy-address':
+        if (host) navigator.clipboard.writeText(host).catch(() => {});
+        break;
+      case 'sftp':
+        document.querySelectorAll('.view-mode-btn').forEach(b => b.classList.remove('active'));
+        document.querySelector('.view-mode-btn[data-mode="sftp"]').classList.add('active');
+        sshView.classList.add('hidden');
+        sftpView.classList.add('visible');
+        break;
+      case 'export':
+        if (activeConnItem) exportConnections([activeConnItem]);
+        break;
+      case 'delete':
+        if (activeConnItem) activeConnItem.remove();
+        break;
+    }
+  });
+});
+
+// ===== Export Connections =====
+function collectConnData(item) {
+  return {
+    name: item.querySelector('.conn-name').textContent,
+    host: item.querySelector('.conn-host').textContent,
+    type: item.querySelector('.conn-icon').classList.contains('ssh') ? 'ssh' : 'local',
+    connected: item.querySelector('.conn-status').classList.contains('connected'),
+  };
+}
+
+function exportConnections(items) {
+  const data = items.map(collectConnData);
+  const blob = new Blob([JSON.stringify({ nocterm_connections: data, version: '1.0', exported: new Date().toISOString() }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'nocterm-connections-' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+document.getElementById('btnExportAll').addEventListener('click', () => {
+  const items = document.querySelectorAll('.conn-item');
+  if (items.length === 0) return;
+  exportConnections(Array.from(items));
+});
+
+document.getElementById('btnImport').addEventListener('click', () => {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json';
+  input.onchange = e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      try {
+        const json = JSON.parse(ev.target.result);
+        if (json.nocterm_connections) {
+          json.nocterm_connections.forEach(conn => {
+            const connList = document.querySelector('.conn-list');
+            const item = document.createElement('div');
+            item.className = 'conn-item';
+            item.innerHTML = `
+              <div class="conn-icon ${conn.type}">${conn.type === 'ssh' ? '⌥' : '⌘'}</div>
+              <div class="conn-info">
+                <div class="conn-name">${conn.name}</div>
+                <div class="conn-host">${conn.host}</div>
+              </div>
+              <div class="conn-status disconnected"></div>
+            `;
+            connList.appendChild(item);
+          });
+        }
+      } catch (err) { alert('Invalid connection file'); }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+});
+
+// ===== Modal =====
+const modal = document.getElementById('modalOverlay');
+document.getElementById('btnNewConn2').onclick = () => modal.style.display = 'flex';
+document.getElementById('btnCloseModal').onclick = () => modal.style.display = 'none';
+document.getElementById('btnCancelModal').onclick = () => modal.style.display = 'none';
+modal.addEventListener('click', e => { if (e.target === modal) modal.style.display = 'none'; });
+
+// ===== Connection Tabs =====
+document.querySelectorAll('.conn-tab').forEach(tab => {
+  tab.addEventListener('click', () => { document.querySelectorAll('.conn-tab').forEach(t => t.classList.remove('active')); tab.classList.add('active'); });
+});
+document.querySelectorAll('.conn-item').forEach(item => {
+  item.addEventListener('click', () => { document.querySelectorAll('.conn-item').forEach(i => i.classList.remove('active')); item.classList.add('active'); });
+});
+document.querySelectorAll('.conn-group-header').forEach(h => {
+  h.addEventListener('click', () => { h.classList.toggle('collapsed'); const l = h.nextElementSibling; if (l) l.style.display = h.classList.contains('collapsed') ? 'none' : 'block'; });
+});
+
+// ===== SSH / SFTP View =====
+const sshView = document.getElementById('sshView');
+const sftpView = document.getElementById('sftpView');
+
+// ===== AI History Popup =====
+const historyPopup = document.getElementById('aiHistoryPopup');
+const historyPopupList = document.getElementById('aiHistoryPopupList');
+const btnAiHistory = document.getElementById('aiHistorySearch');
+
+document.getElementById('btnAiHistory').addEventListener('click', e => {
+  e.stopPropagation();
+  historyPopup.classList.toggle('show');
+  if (historyPopup.classList.contains('show')) {
+    document.getElementById('aiHistorySearch').focus();
+  }
+});
+
+document.addEventListener('click', e => {
+  if (!historyPopup.contains(e.target) && e.target.id !== 'btnAiHistory') {
+    historyPopup.classList.remove('show');
+  }
+});
+
+// History item click
+historyPopupList.addEventListener('click', e => {
+  const item = e.target.closest('.ai-history-popup-item');
+  const del = e.target.closest('.hp-delete');
+  if (del) {
+    item.remove();
+    return;
+  }
+  if (item) {
+    historyPopupList.querySelectorAll('.ai-history-popup-item').forEach(i => i.classList.remove('active'));
+    item.classList.add('active');
+    historyPopup.classList.remove('show');
+  }
+});
+
+// History search filter
+document.getElementById('aiHistorySearch').addEventListener('input', e => {
+  const q = e.target.value.toLowerCase();
+  historyPopupList.querySelectorAll('.ai-history-popup-item').forEach(item => {
+    const name = item.querySelector('.hp-name').textContent.toLowerCase();
+    item.style.display = name.includes(q) ? '' : 'none';
+  });
+});
+
+// ===== New Chat =====
+document.getElementById('btnNewChat').addEventListener('click', () => {
+  const colors = ['var(--accent-blue)', 'var(--accent-green)', 'var(--accent-orange)', 'var(--accent-purple)', 'var(--accent-cyan)'];
+  const color = colors[Math.floor(Math.random() * colors.length)];
+  const now = new Date();
+  const time = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
+  const item = document.createElement('div');
+  item.className = 'ai-history-popup-item';
+  item.setAttribute('data-session', 'new-' + Date.now());
+  item.innerHTML = `
+    <span class="hp-dot" style="background: ${color}"></span>
+    <div class="hp-info">
+      <div class="hp-name">New Chat</div>
+      <div class="hp-time">${time}</div>
+    </div>
+    <div class="hp-delete" title="Delete">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </div>
+  `;
+  historyPopupList.prepend(item);
+  historyPopupList.querySelectorAll('.ai-history-popup-item').forEach(i => i.classList.remove('active'));
+  item.classList.add('active');
+  document.querySelector('.ai-input').focus();
+});
+
+// ===== AI Input Auto-resize =====
+document.querySelector('.ai-input').addEventListener('input', function() {
+  this.style.height = '18px';
+  this.style.height = Math.min(this.scrollHeight, 200) + 'px';
+});
+
+// ===== Model Selector =====
+const modelSelectorBtn = document.getElementById('modelSelectorBtn');
+const modelDropdown = document.getElementById('modelDropdown');
+const currentModelLabel = document.getElementById('currentModel');
+
+modelSelectorBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  modelDropdown.classList.toggle('show');
+});
+
+document.addEventListener('click', e => {
+  if (!modelDropdown.contains(e.target) && e.target !== modelSelectorBtn) {
+    modelDropdown.classList.remove('show');
+  }
+});
+
+modelDropdown.addEventListener('click', e => {
+  const item = e.target.closest('.model-dropdown-item');
+  if (!item) return;
+  modelDropdown.querySelectorAll('.model-dropdown-item').forEach(i => i.classList.remove('active'));
+  item.classList.add('active');
+  currentModelLabel.textContent = item.querySelector('.model-name').textContent;
+  modelDropdown.classList.remove('show');
+});
+
+// ===== Activity Bar =====
+const settingsModal = document.getElementById('settingsModal');
+const viewTabs = document.querySelector('.view-tabs');
+const snippetsView = document.getElementById('snippetsView');
+const monitorView = document.getElementById('monitorView');
+const sidebarEl = document.querySelector('.sidebar');
+const sidebarResize = document.getElementById('sidebarResizeHandle');
+
+document.querySelectorAll('.activity-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const panel = btn.dataset.panel;
+    if (panel === 'settings') {
+      settingsModal.style.display = 'flex';
+      return;
+    }
+    document.querySelectorAll('.activity-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    // Hide all views
+    sshView.classList.add('hidden');
+    sftpView.classList.remove('visible');
+    snippetsView.classList.remove('visible');
+    monitorView.classList.remove('visible');
+    viewTabs.style.display = 'none';
+    // Show target view + sidebar control
+    if (panel === 'connections') {
+      sshView.classList.remove('hidden');
+      viewTabs.style.display = '';
+      sidebarEl.style.display = '';
+      sidebarResize.style.display = '';
+    } else if (panel === 'sftp') {
+      sftpView.classList.add('visible');
+      sidebarEl.style.display = '';
+      sidebarResize.style.display = '';
+    } else if (panel === 'snippets') {
+      snippetsView.classList.add('visible');
+      sidebarEl.style.display = 'none';
+      sidebarResize.style.display = 'none';
+    } else if (panel === 'monitor') {
+      monitorView.classList.add('visible');
+      sidebarEl.style.display = 'none';
+      sidebarResize.style.display = 'none';
+    }
+  });
+});
+
+// ===== Snippets Floating Panel =====
+const snippetsToggle = document.getElementById('snippetsToggle');
+const snippetsPanel = document.getElementById('snippetsPanel');
+
+snippetsToggle.addEventListener('click', () => {
+  snippetsPanel.classList.add('open');
+  snippetsToggle.classList.add('open');
+  document.getElementById('snippetsSearch').focus();
+});
+
+document.getElementById('btnCloseSnippets').addEventListener('click', () => {
+  snippetsPanel.classList.remove('open');
+  snippetsToggle.classList.remove('open');
+});
+
+// Click outside to close
+document.addEventListener('mousedown', e => {
+  if (snippetsPanel.classList.contains('open') &&
+      !snippetsPanel.contains(e.target) &&
+      !snippetsToggle.contains(e.target)) {
+    snippetsPanel.classList.remove('open');
+    snippetsToggle.classList.remove('open');
+  }
+});
+
+// Keyboard shortcut
+document.addEventListener('keydown', e => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 's' && !e.shiftKey) {
+    e.preventDefault();
+    if (snippetsPanel.classList.contains('open')) {
+      snippetsPanel.classList.remove('open');
+      snippetsToggle.classList.remove('open');
+    } else {
+      snippetsPanel.classList.add('open');
+      snippetsToggle.classList.add('open');
+      document.getElementById('snippetsSearch').focus();
+    }
+  }
+});
+
+// Snippet search
+document.getElementById('snippetsSearch').addEventListener('input', e => {
+  const q = e.target.value.toLowerCase();
+  snippetsPanel.querySelectorAll('.snippet-item').forEach(item => {
+    const name = item.querySelector('.snippet-name').textContent.toLowerCase();
+    const cmd = item.querySelector('.snippet-cmd').textContent.toLowerCase();
+    item.style.display = (name.includes(q) || cmd.includes(q)) ? '' : 'none';
+  });
+});
+
+// Snippet click to copy
+snippetsPanel.querySelectorAll('.snippet-item').forEach(item => {
+  item.addEventListener('click', () => {
+    const cmd = item.querySelector('.snippet-cmd').textContent;
+    navigator.clipboard.writeText(cmd).catch(() => {});
+    const name = item.querySelector('.snippet-name');
+    const orig = name.textContent;
+    name.textContent = 'Copied!';
+    name.style.color = 'var(--accent-green)';
+    setTimeout(() => { name.textContent = orig; name.style.color = ''; }, 1000);
+  });
+});
+
+// Snippets Management View - Group switching
+document.querySelectorAll('.sv-group-item').forEach(item => {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.sv-group-item').forEach(i => i.classList.remove('active'));
+    item.classList.add('active');
+    const groupName = item.querySelector('span:not(.sv-group-count)').textContent;
+    document.querySelector('.sv-snippets .sv-panel-title').textContent = groupName;
+  });
+});
+
+// Snippets Management View - Search
+const svSearch = snippetsView.querySelector('.sv-search');
+if (svSearch) {
+  svSearch.addEventListener('input', e => {
+    const q = e.target.value.toLowerCase();
+    snippetsView.querySelectorAll('.sv-snippet-row').forEach(row => {
+      const name = row.querySelector('.sv-snippet-name').textContent.toLowerCase();
+      const cmd = row.querySelector('.sv-snippet-cmd').textContent.toLowerCase();
+      row.style.display = (name.includes(q) || cmd.includes(q)) ? '' : 'none';
+    });
+  });
+}
+
+// Snippets Management View - Copy button
+snippetsView.querySelectorAll('.sv-snippet-row .sidebar-action[title="Copy"]').forEach(btn => {
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    const row = btn.closest('.sv-snippet-row');
+    const cmd = row.querySelector('.sv-snippet-cmd').textContent;
+    navigator.clipboard.writeText(cmd).catch(() => {});
+    const name = row.querySelector('.sv-snippet-name');
+    const orig = name.textContent;
+    name.textContent = 'Copied!';
+    name.style.color = 'var(--accent-green)';
+    setTimeout(() => { name.textContent = orig; name.style.color = ''; }, 1000);
+  });
+});
+
+// ===== Snippet Modal =====
+const snippetModal = document.getElementById('snippetModal');
+const snippetModalTitle = document.getElementById('snippetModalTitle');
+const snippetNameInput = document.getElementById('snippetName');
+const snippetCmdInput = document.getElementById('snippetCmd');
+const snippetGroupSelect = document.getElementById('snippetGroup');
+let editingSnippet = null;
+
+function openSnippetModal(item) {
+  editingSnippet = item || null;
+  if (item) {
+    snippetModalTitle.textContent = 'Edit Snippet';
+    snippetNameInput.value = item.querySelector('.snippet-name').textContent;
+    snippetCmdInput.value = item.querySelector('.snippet-cmd').textContent;
+  } else {
+    snippetModalTitle.textContent = 'New Snippet';
+    snippetNameInput.value = '';
+    snippetCmdInput.value = '';
+  }
+  snippetModal.style.display = 'flex';
+  snippetNameInput.focus();
+}
+
+document.getElementById('btnNewSnippetView').addEventListener('click', () => openSnippetModal(null));
+document.getElementById('btnCloseSnippetModal').addEventListener('click', () => snippetModal.style.display = 'none');
+document.getElementById('btnCancelSnippet').addEventListener('click', () => snippetModal.style.display = 'none');
+snippetModal.addEventListener('click', e => { if (e.target === snippetModal) snippetModal.style.display = 'none'; });
+
+// ===== Snippet Events =====
+function bindSnippetEvents(item) {
+  item.addEventListener('click', () => {
+    const cmd = item.querySelector('.snippet-cmd').textContent;
+    navigator.clipboard.writeText(cmd).catch(() => {});
+    const name = item.querySelector('.snippet-name');
+    const orig = name.textContent;
+    name.textContent = 'Copied!';
+    name.style.color = 'var(--accent-green)';
+    setTimeout(() => { name.textContent = orig; name.style.color = ''; }, 1000);
+  });
+  item.addEventListener('contextmenu', e => {
+    e.preventDefault(); e.stopPropagation();
+    activeSnippetItem = item;
+    snippetCtxMenu.style.left = e.clientX + 'px';
+    snippetCtxMenu.style.top = e.clientY + 'px';
+    snippetCtxMenu.classList.add('show');
+  });
+}
+
+document.querySelectorAll('.snippet-item').forEach(bindSnippetEvents);
+
+// ===== Snippet Context Menu =====
+const snippetCtxMenu = document.getElementById('snippetContextMenu');
+let activeSnippetItem = null;
+
+document.addEventListener('click', () => { snippetCtxMenu.classList.remove('show'); });
+
+snippetCtxMenu.querySelectorAll('.ctx-item').forEach(menuItem => {
+  menuItem.addEventListener('click', () => {
+    const action = menuItem.dataset.action;
+    snippetCtxMenu.classList.remove('show');
+    if (!activeSnippetItem) return;
+    switch (action) {
+      case 'edit':
+        openSnippetModal(activeSnippetItem);
+        break;
+      case 'duplicate':
+        const clone = activeSnippetItem.cloneNode(true);
+        activeSnippetItem.parentNode.insertBefore(clone, activeSnippetItem.nextSibling);
+        bindSnippetEvents(clone);
+        break;
+      case 'copy-cmd':
+        const cmd = activeSnippetItem.querySelector('.snippet-cmd').textContent;
+        navigator.clipboard.writeText(cmd).catch(() => {});
+        break;
+      case 'delete':
+        activeSnippetItem.remove();
+        break;
+    }
+  });
+});
+
+// ===== Group Modal =====
+const groupModal = document.getElementById('groupModal');
+const groupModalTitle = document.getElementById('groupModalTitle');
+const groupNameInput = document.getElementById('groupName');
+let editingGroup = null;
+
+function openGroupModal(item) {
+  editingGroup = item || null;
+  if (item) {
+    groupModalTitle.textContent = 'Edit Group';
+    groupNameInput.value = item.querySelector('span:not(.sv-group-count)').textContent;
+  } else {
+    groupModalTitle.textContent = 'New Group';
+    groupNameInput.value = '';
+  }
+  groupModal.style.display = 'flex';
+  groupNameInput.focus();
+}
+
+document.getElementById('btnNewGroup').addEventListener('click', () => openGroupModal(null));
+document.getElementById('btnCloseGroupModal').addEventListener('click', () => groupModal.style.display = 'none');
+document.getElementById('btnCancelGroup').addEventListener('click', () => groupModal.style.display = 'none');
+groupModal.addEventListener('click', e => { if (e.target === groupModal) groupModal.style.display = 'none'; });
+
+document.getElementById('btnSaveGroup').addEventListener('click', () => {
+  const name = groupNameInput.value.trim();
+  if (!name) return;
+  if (editingGroup) {
+    editingGroup.querySelector('span:not(.sv-group-count)').textContent = name;
+  } else {
+    const groupList = document.querySelector('.sv-group-list');
+    const item = document.createElement('div');
+    item.className = 'sv-group-item';
+    item.innerHTML = `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+      <span>${name}</span>
+      <span class="sv-group-count">0</span>
+    `;
+    groupList.appendChild(item);
+    bindGroupEvents(item);
+  }
+  groupModal.style.display = 'none';
+});
+
+// Group click + context menu
+function bindGroupEvents(item) {
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.sv-group-item').forEach(i => i.classList.remove('active'));
+    item.classList.add('active');
+    const groupName = item.querySelector('span:not(.sv-group-count)').textContent;
+    document.querySelector('.sv-snippets .sv-panel-title').textContent = groupName;
+  });
+  item.addEventListener('contextmenu', e => {
+    e.preventDefault(); e.stopPropagation();
+    document.querySelectorAll('.sv-group-item').forEach(i => i.classList.remove('active'));
+    item.classList.add('active');
+    editingGroup = item;
+    openGroupModal(item);
+  });
+}
+document.querySelectorAll('.sv-group-item').forEach(bindGroupEvents);
+
+// Snippet management view - Edit button
+snippetsView.querySelectorAll('.sv-snippet-row .sidebar-action[title="Edit"]').forEach(btn => {
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    const row = btn.closest('.sv-snippet-row');
+    snippetModalTitle.textContent = 'Edit Snippet';
+    snippetNameInput.value = row.querySelector('.sv-snippet-name').textContent;
+    snippetCmdInput.value = row.querySelector('.sv-snippet-cmd').textContent;
+    editingSnippet = row;
+    snippetModal.style.display = 'flex';
+    snippetNameInput.focus();
+  });
+});
+
+// Snippet management view - Delete button
+snippetsView.querySelectorAll('.sv-snippet-row .sidebar-action[title="Delete"]').forEach(btn => {
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    btn.closest('.sv-snippet-row').remove();
+  });
+});
+
+// Update save handler to support management view rows
+document.getElementById('btnSaveSnippet').addEventListener('click', () => {
+  const name = snippetNameInput.value.trim();
+  const cmd = snippetCmdInput.value.trim();
+  if (!name || !cmd) return;
+  if (editingSnippet) {
+    // Check if editing a management view row or floating panel item
+    const nameEl = editingSnippet.querySelector('.sv-snippet-name') || editingSnippet.querySelector('.snippet-name');
+    const cmdEl = editingSnippet.querySelector('.sv-snippet-cmd') || editingSnippet.querySelector('.snippet-cmd');
+    if (nameEl) nameEl.textContent = name;
+    if (cmdEl) cmdEl.textContent = cmd;
+  } else {
+    const snippetList = snippetsView.querySelector('.sv-snippet-list');
+    const row = document.createElement('div');
+    row.className = 'sv-snippet-row';
+    row.innerHTML = `
+      <div class="sv-snippet-info">
+        <div class="sv-snippet-name">${name}</div>
+        <div class="sv-snippet-cmd">${cmd}</div>
+      </div>
+      <div class="sv-snippet-actions">
+        <button class="sidebar-action" title="Copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>
+        <button class="sidebar-action" title="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
+        <button class="sidebar-action" title="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+      </div>
+    `;
+    snippetList.appendChild(row);
+    bindSnippetRowEvents(row);
+  }
+  snippetModal.style.display = 'none';
+});
+
+function bindSnippetRowEvents(row) {
+  row.querySelector('.sidebar-action[title="Copy"]').addEventListener('click', e => {
+    e.stopPropagation();
+    const cmd = row.querySelector('.sv-snippet-cmd').textContent;
+    navigator.clipboard.writeText(cmd).catch(() => {});
+    const name = row.querySelector('.sv-snippet-name');
+    const orig = name.textContent;
+    name.textContent = 'Copied!';
+    name.style.color = 'var(--accent-green)';
+    setTimeout(() => { name.textContent = orig; name.style.color = ''; }, 1000);
+  });
+  row.querySelector('.sidebar-action[title="Edit"]').addEventListener('click', e => {
+    e.stopPropagation();
+    snippetModalTitle.textContent = 'Edit Snippet';
+    snippetNameInput.value = row.querySelector('.sv-snippet-name').textContent;
+    snippetCmdInput.value = row.querySelector('.sv-snippet-cmd').textContent;
+    editingSnippet = row;
+    snippetModal.style.display = 'flex';
+  });
+  row.querySelector('.sidebar-action[title="Delete"]').addEventListener('click', e => {
+    e.stopPropagation();
+    row.remove();
+  });
+}
+
+// ===== Settings Modal =====
+document.getElementById('btnCloseSettings').addEventListener('click', () => {
+  settingsModal.style.display = 'none';
+});
+document.getElementById('btnCancelSettings').addEventListener('click', () => {
+  settingsModal.style.display = 'none';
+});
+settingsModal.addEventListener('click', e => {
+  if (e.target === settingsModal) settingsModal.style.display = 'none';
+});
+
+// Settings nav inside modal
+document.querySelectorAll('.settings-dialog-nav .settings-nav-item').forEach(nav => {
+  nav.addEventListener('click', () => {
+    document.querySelectorAll('.settings-dialog-nav .settings-nav-item').forEach(n => n.classList.remove('active'));
+    nav.classList.add('active');
+    const stab = nav.dataset.stab;
+    document.querySelectorAll('.settings-section').forEach(s => s.classList.remove('active'));
+    const target = stab === 'general' ? 'stabGeneral' : stab === 'ai-model' ? 'stabAiModel' : 'stabShortcuts';
+    document.getElementById(target).classList.add('active');
+  });
+});
+
+// Temperature slider in modal
+const setTempModal = document.getElementById('setTempModal');
+const setTempModalVal = document.getElementById('setTempModalVal');
+if (setTempModal) {
+  setTempModal.addEventListener('input', () => {
+    setTempModalVal.textContent = setTempModal.value;
+  });
+}
+
+// ===== Theme Switching =====
+const themeSelect = document.getElementById('themeSelect');
+const systemDarkMQ = window.matchMedia('(prefers-color-scheme: dark)');
+
+function applyTheme(theme) {
+  if (theme === 'system') {
+    document.documentElement.setAttribute('data-theme', systemDarkMQ.matches ? 'dark' : 'light');
+  } else {
+    document.documentElement.setAttribute('data-theme', theme);
+  }
+}
+
+// Init theme from localStorage
+const savedTheme = localStorage.getItem('nocterm-theme') || 'dark';
+applyTheme(savedTheme);
+if (themeSelect) themeSelect.value = savedTheme;
+
+// Live preview on change
+if (themeSelect) {
+  themeSelect.addEventListener('change', () => {
+    applyTheme(themeSelect.value);
+  });
+}
+
+// React to system theme changes when "system" is selected
+systemDarkMQ.addEventListener('change', () => {
+  if (themeSelect && themeSelect.value === 'system') {
+    applyTheme('system');
+  }
+});
+
+// Save button in modal
+document.getElementById('btnSaveSettings').addEventListener('click', () => {
+  const btn = document.getElementById('btnSaveSettings');
+  if (themeSelect) localStorage.setItem('nocterm-theme', themeSelect.value);
+  btn.textContent = 'Saved!';
+  setTimeout(() => { settingsModal.style.display = 'none'; btn.textContent = 'Save'; }, 800);
+});
+
+// ===== SFTP Row Select =====
+document.querySelectorAll('.sftp-row').forEach(row => {
+  row.addEventListener('click', () => {
+    row.closest('.sftp-list').querySelectorAll('.sftp-row').forEach(r => r.classList.remove('selected'));
+    row.classList.add('selected');
+  });
+});
+
+// ===== Floating Send to AI Button =====
+const floatingBtn = document.getElementById('aiFloatingBtn');
+const terminalOutput = document.getElementById('terminalOutput');
+
+terminalOutput.addEventListener('mouseup', e => {
+  const sel = window.getSelection();
+  const text = sel.toString().trim();
+  if (text.length > 0) {
+    const range = sel.getRangeAt(0);
+    const rect = range.getBoundingClientRect();
+    const containerRect = terminalOutput.getBoundingClientRect();
+    floatingBtn.style.left = (rect.left - containerRect.left + rect.width / 2 - 50) + 'px';
+    floatingBtn.style.top = (rect.top - containerRect.top - 36) + 'px';
+    floatingBtn.classList.add('show');
+  } else {
+    floatingBtn.classList.remove('show');
+  }
+});
+
+document.addEventListener('mousedown', e => {
+  if (!floatingBtn.contains(e.target)) floatingBtn.classList.remove('show');
+});
+
+floatingBtn.addEventListener('click', () => {
+  const text = window.getSelection().toString().trim();
+  if (text) {
+    document.getElementById('aiPanel').classList.remove('collapsed');
+    // Pre-fill AI input with selected text context
+    const aiInput = document.querySelector('.ai-input');
+    aiInput.value = 'Analyze this:\n```\n' + text + '\n```';
+    aiInput.focus();
+    floatingBtn.classList.remove('show');
+  }
+});
+
+// ===== Panel Resize (shared) =====
+const sidebar = document.querySelector('.sidebar');
+const aiPanel = document.getElementById('aiPanel');
+
+function initResize(handleId, panel, options) {
+  const handle = document.getElementById(handleId);
+  let resizing = false;
+
+  handle.addEventListener('mousedown', e => {
+    resizing = true;
+    handle.classList.add('dragging');
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove', e => {
+    if (!resizing) return;
+    const mainRect = document.querySelector('.main').getBoundingClientRect();
+    let newWidth;
+    if (options.side === 'left') {
+      newWidth = e.clientX - mainRect.left;
+    } else {
+      newWidth = mainRect.right - e.clientX;
+    }
+    const clamped = Math.max(options.min, Math.min(options.max, newWidth));
+    panel.style.width = clamped + 'px';
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (resizing) {
+      resizing = false;
+      handle.classList.remove('dragging');
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    }
+  });
+}
+
+initResize('sidebarResizeHandle', sidebar, { side: 'left', min: 180, max: 400 });
+initResize('aiResizeHandle', aiPanel, { side: 'right', min: 300, max: 600 });
+
+// ===== Layout Toggles =====
+const btnToggleSidebar = document.getElementById('btnToggleSidebar');
+const btnToggleAI = document.getElementById('btnToggleAI');
+
+btnToggleSidebar.addEventListener('click', () => {
+  sidebar.classList.toggle('collapsed');
+  btnToggleSidebar.classList.toggle('active');
+});
+btnToggleAI.addEventListener('click', () => {
+  aiPanel.classList.toggle('collapsed');
+  btnToggleAI.classList.toggle('active');
+});
+
+// ===== Keyboard Shortcuts =====
+document.addEventListener('keydown', e => {
+  const isMeta = e.metaKey || e.ctrlKey;
+
+  // Cmd+B — Toggle left sidebar
+  if (isMeta && e.key === 'b') {
+    e.preventDefault();
+    sidebar.classList.toggle('collapsed');
+    btnToggleSidebar.classList.toggle('active');
+  }
+
+  // Cmd+Shift+A — Toggle AI panel
+  if (isMeta && e.shiftKey && e.key === 'A') {
+    e.preventDefault();
+    aiPanel.classList.toggle('collapsed');
+    btnToggleAI.classList.toggle('active');
+  }
+
+  // Cmd+1/2/3 — Switch connection tabs
+  if (isMeta && ['1', '2', '3', '4', '5'].includes(e.key)) {
+    e.preventDefault();
+    const tabs = document.querySelectorAll('.conn-tab');
+    const idx = parseInt(e.key) - 1;
+    if (idx < tabs.length) {
+      tabs.forEach(t => t.classList.remove('active'));
+      tabs[idx].classList.add('active');
+    }
+  }
+
+  // Escape — Close modal/context menu
+  if (e.key === 'Escape') {
+    modal.style.display = 'none';
+    ctxMenu.classList.remove('show');
+    floatingBtn.classList.remove('show');
+  }
+});
+
+// ===== Error Banner Reconnect =====
+const errorBanner = document.getElementById('errorBanner');
+document.getElementById('btnReconnect').addEventListener('click', () => {
+  const btn = document.getElementById('btnReconnect');
+  btn.textContent = 'Reconnecting...';
+  btn.disabled = true;
+  setTimeout(() => {
+    errorBanner.style.display = 'none';
+    btn.textContent = 'Reconnect';
+    btn.disabled = false;
+  }, 2000);
+});
+
+// Show error banner for demo
+setTimeout(() => { errorBanner.style.display = 'flex'; }, 500);
+</script>
+</body>
+</html>
