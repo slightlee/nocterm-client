@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import TopBar from './TopBar';
 import styles from './AppShell.module.css';
 
 /** 需要显示 Sidebar 的路由 */
@@ -8,21 +10,22 @@ function AppShell() {
   const location = useLocation();
   const showSidebar = SIDEBAR_ROUTES.some((path) => location.pathname.startsWith(path));
 
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [aiPanelCollapsed, setAIPanelCollapsed] = useState(false);
+
   return (
     <div className={styles.app}>
-      <header className={styles.topbar}>
-        <div className={styles.logo}>N</div>
-        <span className={styles.appName}>
-          Nocterm <span className={styles.appNameSub}>AI Terminal</span>
-        </span>
-        {/* Quick Connect — 1.3 TopBar 实现 */}
-        <div className={styles.topbarRight}>{/* Toggle buttons — 1.3 TopBar 实现 */}</div>
-      </header>
+      <TopBar
+        sidebarCollapsed={sidebarCollapsed}
+        aiPanelCollapsed={aiPanelCollapsed}
+        onToggleSidebar={() => setSidebarCollapsed((v) => !v)}
+        onToggleAIPanel={() => setAIPanelCollapsed((v) => !v)}
+      />
 
       <div className={styles.main}>
         <nav className={styles.activityBar}>{/* Activity buttons — 1.4 ActivityBar 实现 */}</nav>
 
-        {showSidebar && (
+        {showSidebar && !sidebarCollapsed && (
           <>
             <aside className={styles.sidebar}>{/* Sidebar content — 1.5 Sidebar 实现 */}</aside>
             <div className={styles.resizeHandle} />
@@ -35,7 +38,9 @@ function AppShell() {
 
         <div className={styles.resizeHandle} />
 
-        <aside className={styles.aiPanel}>{/* AI Panel content — 1.6 AIPanel 实现 */}</aside>
+        {!aiPanelCollapsed && (
+          <aside className={styles.aiPanel}>{/* AI Panel content — 1.6 AIPanel 实现 */}</aside>
+        )}
       </div>
 
       <footer className={styles.statusbar}>{/* Status items — 1.7 StatusBar 实现 */}</footer>
