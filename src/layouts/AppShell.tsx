@@ -1,5 +1,6 @@
-import { useState, useMemo } from 'react';
+import { useMemo } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useAppStore } from '../shared/store/useAppStore';
 import { useKeyboard } from '../shared/hooks/useKeyboard';
 import TopBar from './TopBar';
 import ActivityBar from './ActivityBar';
@@ -19,29 +20,28 @@ function AppShell() {
   const navigate = useNavigate();
   const showSidebar = SIDEBAR_ROUTES.some((path) => location.pathname.startsWith(path));
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [aiPanelCollapsed, setAIPanelCollapsed] = useState(false);
+  const {
+    sidebarCollapsed,
+    aiPanelCollapsed,
+    sidebarWidth,
+    aiPanelWidth,
+    toggleSidebar,
+    toggleAIPanel,
+    setSidebarWidth,
+    setAIPanelWidth,
+  } = useAppStore();
 
   const shortcuts = useMemo(
     () => [
-      {
-        key: 'b',
-        meta: true,
-        handler: () => setSidebarCollapsed((v) => !v),
-      },
-      {
-        key: 'a',
-        meta: true,
-        shift: true,
-        handler: () => setAIPanelCollapsed((v) => !v),
-      },
+      { key: 'b', meta: true, handler: toggleSidebar },
+      { key: 'a', meta: true, shift: true, handler: toggleAIPanel },
       ...ACTIVITY_ROUTES.map((path, i) => ({
         key: String(i + 1),
         meta: true,
         handler: () => navigate(path),
       })),
     ],
-    [navigate]
+    [navigate, toggleSidebar, toggleAIPanel]
   );
 
   useKeyboard(shortcuts);
@@ -51,15 +51,15 @@ function AppShell() {
       <TopBar
         sidebarCollapsed={sidebarCollapsed}
         aiPanelCollapsed={aiPanelCollapsed}
-        onToggleSidebar={() => setSidebarCollapsed((v) => !v)}
-        onToggleAIPanel={() => setAIPanelCollapsed((v) => !v)}
+        onToggleSidebar={toggleSidebar}
+        onToggleAIPanel={toggleAIPanel}
       />
 
       <div className={styles.main}>
         <ActivityBar />
 
         {showSidebar && !sidebarCollapsed && (
-          <Sidebar>
+          <Sidebar defaultWidth={sidebarWidth} onWidthChange={setSidebarWidth}>
             <div>{/* Sidebar 内容由路由决定，后续在各 View 中实现 */}</div>
           </Sidebar>
         )}
@@ -68,7 +68,9 @@ function AppShell() {
           <Outlet />
         </section>
 
-        {!aiPanelCollapsed && <AIPanel />}
+        {!aiPanelCollapsed && (
+          <AIPanel defaultWidth={aiPanelWidth} onWidthChange={setAIPanelWidth} />
+        )}
       </div>
 
       <StatusBar />

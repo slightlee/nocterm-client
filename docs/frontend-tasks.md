@@ -53,7 +53,7 @@
 - [x] **1.11 路由重写** — `router/index.tsx`
   - AppShell 为 Layout，子路由：`/connections`、`/sftp`、`/monitor`、`/snippets`
   - 默认重定向到 `/connections`
-- [ ] **1.12 全局 Store 扩展** — `shared/store/useAppStore.ts`
+- [x] **1.12 全局 Store 扩展** — `shared/store/useAppStore.ts`
   - 新增：sidebarCollapsed、aiPanelCollapsed、sidebarWidth、aiPanelWidth
   - 持久化到 localStorage
 - [ ] **1.13 清理旧代码**
