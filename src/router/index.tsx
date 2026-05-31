@@ -1,9 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import AppShell from '../layouts/AppShell';
-import Home from '../pages/Home';
-import About from '../pages/About';
-import Settings from '../pages/Settings';
-import NotFound from '../pages/NotFound';
+import { ConnectionsView, SFTPView, MonitorView, SnippetsView } from '../views';
 
 const router = createBrowserRouter([
   {
@@ -16,21 +13,21 @@ const router = createBrowserRouter([
       },
       {
         path: 'connections',
-        element: <Home />,
+        element: <ConnectionsView />,
       },
       {
-        path: 'about',
-        element: <About />,
+        path: 'sftp',
+        element: <SFTPView />,
       },
       {
-        path: 'settings',
-        element: <Settings />,
+        path: 'monitor',
+        element: <MonitorView />,
+      },
+      {
+        path: 'snippets',
+        element: <SnippetsView />,
       },
     ],
-  },
-  {
-    path: '*',
-    element: <NotFound />,
   },
 ]);
 

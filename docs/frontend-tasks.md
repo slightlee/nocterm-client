@@ -50,7 +50,7 @@
   - AppShell 级别兜底，局部降级不影响其他区域
 - [x] **1.10 键盘快捷键** — `shared/hooks/useKeyboard.ts`
   - `⌘B` 切换 Sidebar、`⌘⇧A` 切换 AI Panel、`⌘1~5` 切换 Activity Bar 项
-- [ ] **1.11 路由重写** — `router/index.tsx`
+- [x] **1.11 路由重写** — `router/index.tsx`
   - AppShell 为 Layout，子路由：`/connections`、`/sftp`、`/monitor`、`/snippets`
   - 默认重定向到 `/connections`
 - [ ] **1.12 全局 Store 扩展** — `shared/store/useAppStore.ts`
