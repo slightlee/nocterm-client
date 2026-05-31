@@ -36,7 +36,7 @@
 - [x] **1.4 ActivityBar** — `layouts/ActivityBar.tsx` + `.module.css`
   - 左侧 48px 图标导航：Connections / SFTP / Monitor / Snippets
   - 底部 Settings，选中态左侧蓝色指示条
-- [ ] **1.5 Sidebar 容器** — `layouts/Sidebar.tsx` + `.module.css`
+- [x] **1.5 Sidebar 容器** — `layouts/Sidebar.tsx` + `.module.css`
   - 可折叠（`⌘B`），宽度可拖拽（180~400px）
   - 内容由 `useLocation()` 条件渲染不同 panel
 - [ ] **1.6 AIPanel** — `layouts/AIPanel.tsx` + `.module.css`

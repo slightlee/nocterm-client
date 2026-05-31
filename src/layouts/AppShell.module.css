@@ -20,17 +20,7 @@
   overflow: hidden;
 }
 
-/* ---- Sidebar ---- */
-.sidebar {
-  width: var(--sidebar-width);
-  background: var(--bg-primary);
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  overflow: hidden;
-}
-
-/* ---- ResizeHandle ---- */
+/* ---- ResizeHandle (Content ↔ AIPanel) ---- */
 .resizeHandle {
   width: 4px;
   background: var(--border-primary);

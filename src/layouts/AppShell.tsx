@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import TopBar from './TopBar';
 import ActivityBar from './ActivityBar';
+import Sidebar from './Sidebar';
 import styles from './AppShell.module.css';
 
 /** 需要显示 Sidebar 的路由 */
@@ -27,10 +28,9 @@ function AppShell() {
         <ActivityBar />
 
         {showSidebar && !sidebarCollapsed && (
-          <>
-            <aside className={styles.sidebar}>{/* Sidebar content — 1.5 Sidebar 实现 */}</aside>
-            <div className={styles.resizeHandle} />
-          </>
+          <Sidebar>
+            <div>{/* Sidebar 内容由路由决定，后续在各 View 中实现 */}</div>
+          </Sidebar>
         )}
 
         <section className={styles.content}>
