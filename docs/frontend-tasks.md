@@ -33,7 +33,7 @@
   - Main 内含 ActivityBar / Sidebar / Content(`<Outlet>`) / AIPanel
 - [x] **1.3 TopBar** — `layouts/TopBar.tsx` + `.module.css`
   - Logo + 应用名 + Quick Connect 输入框 + 右侧 Toggle 按钮（Sidebar / AI Panel）
-- [ ] **1.4 ActivityBar** — `layouts/ActivityBar.tsx` + `.module.css`
+- [x] **1.4 ActivityBar** — `layouts/ActivityBar.tsx` + `.module.css`
   - 左侧 48px 图标导航：Connections / SFTP / Monitor / Snippets
   - 底部 Settings，选中态左侧蓝色指示条
 - [ ] **1.5 Sidebar 容器** — `layouts/Sidebar.tsx` + `.module.css`

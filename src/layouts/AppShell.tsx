@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import TopBar from './TopBar';
+import ActivityBar from './ActivityBar';
 import styles from './AppShell.module.css';
 
 /** 需要显示 Sidebar 的路由 */
@@ -23,7 +24,7 @@ function AppShell() {
       />
 
       <div className={styles.main}>
-        <nav className={styles.activityBar}>{/* Activity buttons — 1.4 ActivityBar 实现 */}</nav>
+        <ActivityBar />
 
         {showSidebar && !sidebarCollapsed && (
           <>

@@ -1,0 +1,60 @@
+/* ========================================
+ * ActivityBar — 左侧图标导航栏
+ * 48px width, VS Code style
+ * ======================================== */
+
+.activityBar {
+  width: var(--activity-bar-width);
+  background: var(--bg-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0;
+  flex-shrink: 0;
+  gap: 2px;
+  border-right: 1px solid var(--border-primary);
+}
+
+.activityBtn {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  position: relative;
+  color: var(--text-tertiary);
+  transition: all 0.15s;
+  border: none;
+  background: none;
+}
+
+.activityBtn:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.activityBtn.active {
+  color: var(--text-primary);
+}
+
+.activityBtn.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  background: var(--accent-blue);
+  border-radius: 1px;
+}
+
+.activityBtn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.spacer {
+  flex: 1;
+}
