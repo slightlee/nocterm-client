@@ -1,0 +1,185 @@
+/* ========================================
+ * AIPanel — 右侧 AI 对话面板
+ * 可拖拽调整宽度（340~600px）
+ * ======================================== */
+
+.aiPanel {
+  background: var(--bg-primary);
+  display: flex;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-left: 1px solid var(--border-primary);
+}
+
+/* ---- 左侧拖拽条 ---- */
+.resizeHandle {
+  width: 4px;
+  cursor: col-resize;
+  flex-shrink: 0;
+  background: var(--border-primary);
+  transition: background 0.15s;
+  position: relative;
+}
+
+.resizeHandle::after {
+  content: '';
+  position: absolute;
+  inset: 0 -3px;
+}
+
+.resizeHandle:hover {
+  background: var(--accent-blue);
+}
+
+/* ---- 内部容器 ---- */
+.inner {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* ---- Header ---- */
+.header {
+  padding: 8px 14px;
+  background: var(--bg-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.headerTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.logo {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 9px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--ai-start), var(--ai-end));
+}
+
+.badge {
+  background: linear-gradient(135deg, var(--ai-start), var(--ai-end));
+  color: #fff;
+  font-size: 8px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 8px;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+.headerActions {
+  display: flex;
+  gap: 2px;
+}
+
+.headerBtn {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+  border: none;
+  background: none;
+  transition: all 0.15s;
+}
+
+.headerBtn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.headerBtn svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* ---- Messages ---- */
+.messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.emptyState {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text-tertiary);
+}
+
+.emptyIcon {
+  font-size: 24px;
+  opacity: 0.5;
+}
+
+.emptyText {
+  font-size: 12px;
+}
+
+/* ---- Input ---- */
+.inputArea {
+  padding: 10px 12px;
+  flex-shrink: 0;
+}
+
+.inputBox {
+  background: var(--bg-secondary);
+  border-radius: var(--radius-md);
+  transition: box-shadow 0.2s;
+}
+
+.input {
+  width: 100%;
+  min-height: 36px;
+  max-height: 120px;
+  padding: 8px 12px;
+  background: transparent;
+  border: none;
+  outline: none;
+  resize: none;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.input::placeholder {
+  color: var(--text-tertiary);
+}
+
+.inputControls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 6px;
+}
+
+.inputHint {
+  font-size: 10px;
+  color: var(--text-tertiary);
+}

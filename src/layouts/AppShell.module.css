@@ -20,19 +20,6 @@
   overflow: hidden;
 }
 
-/* ---- ResizeHandle (Content ↔ AIPanel) ---- */
-.resizeHandle {
-  width: 4px;
-  background: var(--border-primary);
-  cursor: col-resize;
-  flex-shrink: 0;
-  transition: background 0.15s;
-}
-
-.resizeHandle:hover {
-  background: var(--accent-blue);
-}
-
 /* ---- Content ---- */
 .content {
   flex: 1;
@@ -40,17 +27,6 @@
   flex-direction: column;
   min-width: 0;
   background: var(--bg-primary);
-}
-
-/* ---- AIPanel ---- */
-.aiPanel {
-  width: var(--ai-panel-width);
-  background: var(--bg-primary);
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  overflow: hidden;
-  border-left: 1px solid var(--border-primary);
 }
 
 /* ---- StatusBar ---- */

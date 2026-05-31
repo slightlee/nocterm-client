@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import TopBar from './TopBar';
 import ActivityBar from './ActivityBar';
 import Sidebar from './Sidebar';
+import AIPanel from './AIPanel';
 import styles from './AppShell.module.css';
 
 /** 需要显示 Sidebar 的路由 */
@@ -37,11 +38,7 @@ function AppShell() {
           <Outlet />
         </section>
 
-        <div className={styles.resizeHandle} />
-
-        {!aiPanelCollapsed && (
-          <aside className={styles.aiPanel}>{/* AI Panel content — 1.6 AIPanel 实现 */}</aside>
-        )}
+        {!aiPanelCollapsed && <AIPanel />}
       </div>
 
       <footer className={styles.statusbar}>{/* Status items — 1.7 StatusBar 实现 */}</footer>

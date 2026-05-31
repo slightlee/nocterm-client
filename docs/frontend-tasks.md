@@ -39,7 +39,7 @@
 - [x] **1.5 Sidebar 容器** — `layouts/Sidebar.tsx` + `.module.css`
   - 可折叠（`⌘B`），宽度可拖拽（180~400px）
   - 内容由 `useLocation()` 条件渲染不同 panel
-- [ ] **1.6 AIPanel** — `layouts/AIPanel.tsx` + `.module.css`
+- [x] **1.6 AIPanel** — `layouts/AIPanel.tsx` + `.module.css`
   - 右侧可折叠（`⌘⇧A`），默认 400px，可拖拽 300~600px
   - Header + Messages + Input 三段式布局
 - [ ] **1.7 StatusBar** — `layouts/StatusBar.tsx` + `.module.css`
