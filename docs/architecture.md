@@ -148,16 +148,19 @@ Nocterm 是一个 **AI 驱动的智能 SSH 客户端平台**，类似 Termius + 
 
 ### 3.1 客户端（nocterm-client）
 
-| 技术             | 版本 | 用途                                 | 选型理由                         |
-| ---------------- | ---- | ------------------------------------ | -------------------------------- |
-| Tauri            | 2.x  | 桌面壳：窗口管理、系统托盘、打包分发 | 轻量、跨平台、Rust 生态          |
-| React            | 18.x | UI 框架                              | 生态成熟、团队熟悉               |
-| TypeScript       | 5.x  | 类型安全                             | 减少运行时错误                   |
-| Vite             | 5.x  | 构建工具                             | 快速 HMR、原生 ESM               |
-| react-router-dom | 7.x  | 路由                                 | React 官方推荐                   |
-| Zustand          | 5.x  | 状态管理                             | 轻量、支持持久化、无 boilerplate |
-| xterm.js         | 5.x  | 终端渲染                             | Web 终端事实标准                 |
-| pnpm             | 8.x  | 包管理                               | 快速、磁盘高效                   |
+| 技术             | 版本 | 用途                                  | 选型理由                         |
+| ---------------- | ---- | ------------------------------------- | -------------------------------- |
+| Tauri            | 2.x  | 桌面壳：窗口管理、系统托盘、打包分发  | 轻量、跨平台、Rust 生态          |
+| React            | 18.x | UI 框架                               | 生态成熟、团队熟悉               |
+| TypeScript       | 5.x  | 类型安全                              | 减少运行时错误                   |
+| Vite             | 5.x  | 构建工具                              | 快速 HMR、原生 ESM               |
+| react-router-dom | 7.x  | 路由                                  | React 官方推荐                   |
+| Zustand          | 5.x  | 状态管理                              | 轻量、支持持久化、无 boilerplate |
+| xterm.js         | 5.x  | 终端渲染                              | Web 终端事实标准                 |
+| Radix UI         | 1.x  | Headless UI 原语（Modal/Menu/Select） | 无障碍 + 键盘导航，零样式入侵    |
+| pnpm             | 8.x  | 包管理                                | 快速、磁盘高效                   |
+
+**UI 组件策略**：样式统一用 CSS Modules，复杂交互组件（Modal、ContextMenu、Dropdown、Tooltip）使用 Radix UI 的 headless 原语提供行为层（焦点陷阱、键盘导航、aria 属性），样式完全由 CSS Modules 控制。按需引入独立小包，不引入完整 UI 框架。
 
 ### 3.2 后端（nocterm-server）
 

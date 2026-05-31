@@ -58,4 +58,5 @@ Conventional Commits（commitlint + husky + lint-staged）。类型：`feat`/`fi
 - 未使用参数用 `_` 前缀允许
 - JSX 不需要 import React（react-jsx transform）
 - CSS 使用 CSS Modules（`*.module.css`），全局变量在 `shared/styles/variables.css`
+- 复杂交互组件（Modal、ContextMenu、Dropdown）使用 Radix UI headless 原语提供行为层，样式由 CSS Modules 控制
 - 测试文件与被测文件同目录，命名 `*.test.ts(x)`，用 Vitest
