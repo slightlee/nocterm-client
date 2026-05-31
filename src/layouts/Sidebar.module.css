@@ -18,26 +18,6 @@
   overflow: hidden;
 }
 
-/* ---- 右侧拖拽条 ---- */
-.resizeHandle {
-  width: 4px;
-  cursor: col-resize;
-  flex-shrink: 0;
-  background: var(--border-primary);
-  transition: background 0.15s;
-  position: relative;
-}
-
-.resizeHandle::after {
-  content: '';
-  position: absolute;
-  inset: 0 -3px;
-}
-
-.resizeHandle:hover {
-  background: var(--accent-blue);
-}
-
 /* ---- 通用 Sidebar 内部样式（供子面板复用） ---- */
 
 /* Header */

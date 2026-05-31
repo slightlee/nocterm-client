@@ -11,26 +11,6 @@
   border-left: 1px solid var(--border-primary);
 }
 
-/* ---- 左侧拖拽条 ---- */
-.resizeHandle {
-  width: 4px;
-  cursor: col-resize;
-  flex-shrink: 0;
-  background: var(--border-primary);
-  transition: background 0.15s;
-  position: relative;
-}
-
-.resizeHandle::after {
-  content: '';
-  position: absolute;
-  inset: 0 -3px;
-}
-
-.resizeHandle:hover {
-  background: var(--accent-blue);
-}
-
 /* ---- 内部容器 ---- */
 .inner {
   flex: 1;

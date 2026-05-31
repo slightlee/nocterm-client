@@ -1,4 +1,5 @@
-import { useState, useCallback, useRef } from 'react';
+import { useResize } from '../shared/hooks/useResize';
+import ResizeHandle from '../shared/components/ResizeHandle';
 import styles from './Sidebar.module.css';
 
 interface SidebarProps {
@@ -16,56 +17,18 @@ function Sidebar({
   maxWidth = 400,
   onWidthChange,
 }: SidebarProps) {
-  const [width, setWidth] = useState(defaultWidth);
-  const isDragging = useRef(false);
-  const sidebarRef = useRef<HTMLElement>(null);
-
-  const handleMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      e.preventDefault();
-      isDragging.current = true;
-      document.body.style.cursor = 'col-resize';
-      document.body.style.userSelect = 'none';
-
-      const startX = e.clientX;
-      const startWidth = width;
-
-      const handleMouseMove = (e: MouseEvent) => {
-        if (!isDragging.current) return;
-        const delta = e.clientX - startX;
-        const newWidth = Math.min(maxWidth, Math.max(minWidth, startWidth + delta));
-        setWidth(newWidth);
-        onWidthChange?.(newWidth);
-      };
-
-      const handleMouseUp = () => {
-        isDragging.current = false;
-        document.body.style.cursor = '';
-        document.body.style.userSelect = '';
-        document.removeEventListener('mousemove', handleMouseMove);
-        document.removeEventListener('mouseup', handleMouseUp);
-      };
-
-      document.addEventListener('mousemove', handleMouseMove);
-      document.addEventListener('mouseup', handleMouseUp);
-    },
-    [width, minWidth, maxWidth, onWidthChange]
-  );
-
-  // 双击重置宽度
-  const handleDoubleClick = useCallback(() => {
-    setWidth(defaultWidth);
-    onWidthChange?.(defaultWidth);
-  }, [defaultWidth, onWidthChange]);
+  const { width, handleMouseDown, resetWidth } = useResize({
+    defaultWidth,
+    minWidth,
+    maxWidth,
+    direction: 'right',
+    onWidthChange,
+  });
 
   return (
-    <aside ref={sidebarRef} className={styles.sidebar} style={{ width }}>
+    <aside className={styles.sidebar} style={{ width }}>
       <div className={styles.content}>{children}</div>
-      <div
-        className={styles.resizeHandle}
-        onMouseDown={handleMouseDown}
-        onDoubleClick={handleDoubleClick}
-      />
+      <ResizeHandle onMouseDown={handleMouseDown} onDoubleClick={resetWidth} />
     </aside>
   );
 }

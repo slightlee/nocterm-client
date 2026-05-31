@@ -1,4 +1,5 @@
-import { useState, useCallback, useRef } from 'react';
+import { useResize } from '../shared/hooks/useResize';
+import ResizeHandle from '../shared/components/ResizeHandle';
 import styles from './AIPanel.module.css';
 
 interface AIPanelProps {
@@ -16,54 +17,17 @@ function AIPanel({
   maxWidth = 600,
   onWidthChange,
 }: AIPanelProps) {
-  const [width, setWidth] = useState(defaultWidth);
-  const isDragging = useRef(false);
-
-  const handleMouseDown = useCallback(
-    (e: React.MouseEvent) => {
-      e.preventDefault();
-      isDragging.current = true;
-      document.body.style.cursor = 'col-resize';
-      document.body.style.userSelect = 'none';
-
-      const startX = e.clientX;
-      const startWidth = width;
-
-      const handleMouseMove = (e: MouseEvent) => {
-        if (!isDragging.current) return;
-        // 向左拖拽增大宽度，向右拖拽减小宽度
-        const delta = startX - e.clientX;
-        const newWidth = Math.min(maxWidth, Math.max(minWidth, startWidth + delta));
-        setWidth(newWidth);
-        onWidthChange?.(newWidth);
-      };
-
-      const handleMouseUp = () => {
-        isDragging.current = false;
-        document.body.style.cursor = '';
-        document.body.style.userSelect = '';
-        document.removeEventListener('mousemove', handleMouseMove);
-        document.removeEventListener('mouseup', handleMouseUp);
-      };
-
-      document.addEventListener('mousemove', handleMouseMove);
-      document.addEventListener('mouseup', handleMouseUp);
-    },
-    [width, minWidth, maxWidth, onWidthChange]
-  );
-
-  const handleDoubleClick = useCallback(() => {
-    setWidth(defaultWidth);
-    onWidthChange?.(defaultWidth);
-  }, [defaultWidth, onWidthChange]);
+  const { width, handleMouseDown, resetWidth } = useResize({
+    defaultWidth,
+    minWidth,
+    maxWidth,
+    direction: 'left',
+    onWidthChange,
+  });
 
   return (
     <aside className={styles.aiPanel} style={{ width }}>
-      <div
-        className={styles.resizeHandle}
-        onMouseDown={handleMouseDown}
-        onDoubleClick={handleDoubleClick}
-      />
+      <ResizeHandle onMouseDown={handleMouseDown} onDoubleClick={resetWidth} />
       <div className={styles.inner}>
         {/* Header */}
         <div className={styles.header}>

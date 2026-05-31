@@ -1,0 +1,23 @@
+/* ========================================
+ * ResizeHandle — 通用拖拽调整大小条
+ * ======================================== */
+
+.handle {
+  width: 4px;
+  cursor: col-resize;
+  flex-shrink: 0;
+  background: var(--border-primary);
+  transition: background 0.15s;
+  position: relative;
+}
+
+/* 扩大鼠标检测范围 */
+.handle::after {
+  content: '';
+  position: absolute;
+  inset: 0 -3px;
+}
+
+.handle:hover {
+  background: var(--accent-blue);
+}
