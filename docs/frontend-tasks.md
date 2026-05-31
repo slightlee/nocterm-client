@@ -28,7 +28,7 @@
 
 - [x] **1.1 CSS 变量 & 全局样式** — `shared/styles/variables.css`、`reset.css`、`global.css`
   - 从 `ui/index.html` 提取 CSS 变量（暗色/亮色两套）、reset、字体定义
-- [ ] **1.2 AppShell 布局容器** — `layouts/AppShell.tsx` + `.module.css`
+- [x] **1.2 AppShell 布局容器** — `layouts/AppShell.tsx` + `.module.css`
   - flex column 100vh，包含 TopBar + Main + StatusBar
   - Main 内含 ActivityBar / Sidebar / Content(`<Outlet>`) / AIPanel
 - [ ] **1.3 TopBar** — `layouts/TopBar.tsx` + `.module.css`
