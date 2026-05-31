@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../shared/store/useAppStore';
 import { useKeyboard } from '../shared/hooks/useKeyboard';
+import { useTheme } from '../shared/hooks/useTheme';
 import TopBar from './TopBar';
 import ActivityBar from './ActivityBar';
 import Sidebar from './Sidebar';
@@ -19,6 +20,9 @@ function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const showSidebar = SIDEBAR_ROUTES.some((path) => location.pathname.startsWith(path));
+
+  // 应用主题到 document
+  useTheme();
 
   const {
     sidebarCollapsed,

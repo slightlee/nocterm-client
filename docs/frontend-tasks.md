@@ -56,7 +56,7 @@
 - [x] **1.12 全局 Store 扩展** — `shared/store/useAppStore.ts`
   - 新增：sidebarCollapsed、aiPanelCollapsed、sidebarWidth、aiPanelWidth
   - 持久化到 localStorage
-- [ ] **1.13 清理旧代码**
+- [x] **1.13 清理旧代码**
   - 删除 `pages/` 目录、`layouts/MainLayout.tsx`、`layouts/MainLayout.css`
   - 删除旧的 `hooks/`、`stores/`、`lib/`、`types/` 目录
 

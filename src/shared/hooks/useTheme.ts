@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useAppStore } from '../shared/store/useAppStore';
+import { useAppStore } from '../store/useAppStore';
 
 export function useTheme() {
   const { theme, setTheme } = useAppStore();
