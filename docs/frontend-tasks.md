@@ -26,7 +26,7 @@
 
 > 将现有页面替换为设计图的三栏布局，建立整体 UI 骨架。
 
-- [ ] **1.1 CSS 变量 & 全局样式** — `shared/styles/variables.css`、`reset.css`、`global.css`
+- [x] **1.1 CSS 变量 & 全局样式** — `shared/styles/variables.css`、`reset.css`、`global.css`
   - 从 `ui/index.html` 提取 CSS 变量（暗色/亮色两套）、reset、字体定义
 - [ ] **1.2 AppShell 布局容器** — `layouts/AppShell.tsx` + `.module.css`
   - flex column 100vh，包含 TopBar + Main + StatusBar

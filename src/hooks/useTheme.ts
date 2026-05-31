@@ -8,16 +8,16 @@ export function useTheme() {
     const root = document.documentElement;
 
     if (theme === 'dark') {
-      root.classList.add('dark');
+      root.setAttribute('data-theme', 'dark');
     } else if (theme === 'light') {
-      root.classList.remove('dark');
+      root.setAttribute('data-theme', 'light');
     } else {
       // system
       const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-      root.classList.toggle('dark', mediaQuery.matches);
+      root.setAttribute('data-theme', mediaQuery.matches ? 'dark' : 'light');
 
       const handler = (e: MediaQueryListEvent) => {
-        root.classList.toggle('dark', e.matches);
+        root.setAttribute('data-theme', e.matches ? 'dark' : 'light');
       };
       mediaQuery.addEventListener('change', handler);
       return () => mediaQuery.removeEventListener('change', handler);

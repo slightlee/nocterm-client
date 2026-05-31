@@ -1,0 +1,7 @@
+/* ========================================
+ * Nocterm Global Styles
+ * Import this in main.tsx to bootstrap all styles
+ * ======================================== */
+
+@import url('./variables.css');
+@import url('./reset.css');

@@ -1,0 +1,89 @@
+/* ========================================
+ * Nocterm CSS Variables
+ * Dark (default) + Light theme
+ * ======================================== */
+
+/* ---- Dark Theme (default) ---- */
+:root,
+[data-theme='dark'] {
+  /* Background */
+  --bg-primary: #0d1117;
+  --bg-secondary: #161b22;
+  --bg-tertiary: #1c2128;
+  --bg-elevated: #21262d;
+  --bg-hover: #292e36;
+  --bg-active: #2d333b;
+
+  /* Border */
+  --border-primary: #30363d;
+  --border-secondary: #21262d;
+  --border-focus: #58a6ff;
+
+  /* Text */
+  --text-primary: #e6edf3;
+  --text-secondary: #8b949e;
+  --text-tertiary: #6e7681;
+
+  /* Accent */
+  --accent-blue: #58a6ff;
+  --accent-green: #3fb950;
+  --accent-orange: #d29922;
+  --accent-red: #f85149;
+  --accent-purple: #bc8cff;
+  --accent-cyan: #39d2c0;
+
+  /* AI gradient */
+  --ai-start: #7c3aed;
+  --ai-end: #2563eb;
+
+  /* Icon background */
+  --icon-bg-green: #1a3a2a;
+  --icon-bg-blue: #1a2a3a;
+
+  /* Layout */
+  --sidebar-width: 240px;
+  --ai-panel-width: 400px;
+  --topbar-height: 40px;
+  --statusbar-height: 26px;
+  --tab-height: 34px;
+  --activity-bar-width: 48px;
+  --sidebar-min: 180px;
+  --sidebar-max: 400px;
+  --ai-panel-min: 340px;
+  --ai-panel-max: 600px;
+
+  /* Radius */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  --font-mono: 'SF Mono', 'Fira Code', 'JetBrains Mono', monospace;
+}
+
+/* ---- Light Theme ---- */
+[data-theme='light'] {
+  --bg-primary: #fff;
+  --bg-secondary: #f6f8fa;
+  --bg-tertiary: #eaeef2;
+  --bg-elevated: #fff;
+  --bg-hover: #eaeef2;
+  --bg-active: #d0d7de;
+  --border-primary: #d0d7de;
+  --border-secondary: #e1e4e8;
+  --border-focus: #0969da;
+  --text-primary: #1f2328;
+  --text-secondary: #656d76;
+  --text-tertiary: #8b949e;
+  --accent-blue: #0969da;
+  --accent-green: #1a7f37;
+  --accent-orange: #bf8700;
+  --accent-red: #d1242f;
+  --accent-purple: #8250df;
+  --accent-cyan: #0891b2;
+  --ai-start: #7c3aed;
+  --ai-end: #2563eb;
+  --icon-bg-green: #dafbe1;
+  --icon-bg-blue: #ddf4ff;
+}
