@@ -46,7 +46,7 @@
   - 连接数、编码格式、版本号
 - [x] **1.8 ResizeHandle** — `shared/components/ResizeHandle.tsx`
   - 通用拖拽调整大小组件，Sidebar 和 AIPanel 复用
-- [ ] **1.9 ErrorBoundary** — `shared/components/ErrorBoundary.tsx`
+- [x] **1.9 ErrorBoundary** — `shared/components/ErrorBoundary.tsx`
   - AppShell 级别兜底，局部降级不影响其他区域
 - [ ] **1.10 键盘快捷键** — `shared/hooks/useKeyboard.ts`
   - `⌘B` 切换 Sidebar、`⌘⇧A` 切换 AI Panel、`⌘1~5` 切换 Activity Bar 项
