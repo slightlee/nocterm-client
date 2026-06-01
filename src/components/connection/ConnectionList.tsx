@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useCallback } from 'react';
+import { useEffect, useMemo, useCallback, useState } from 'react';
 import { useConnectionStore } from './connection-store';
 import type { ServerConnection } from './connection-types';
 import ConnectionGroup from './ConnectionGroup';
 import ConnectionItem from './ConnectionItem';
+import NewConnectionModal from './NewConnectionModal';
 import styles from './ConnectionList.module.css';
 
 /** 按 groupName 分组 */
@@ -28,7 +29,11 @@ function ConnectionList() {
     loadConnections,
     selectConnection,
     connectToServer,
+    removeConnection,
   } = useConnectionStore();
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<ServerConnection | null>(null);
 
   useEffect(() => {
     loadConnections();
@@ -57,13 +62,35 @@ function ConnectionList() {
     [selectConnection, connectToServer]
   );
 
+  const handleNew = useCallback(() => {
+    setEditing(null);
+    setModalOpen(true);
+  }, []);
+
+  const handleEdit = useCallback((conn: ServerConnection) => {
+    setEditing(conn);
+    setModalOpen(true);
+  }, []);
+
+  const handleDelete = useCallback(
+    (id: string) => {
+      removeConnection(id);
+    },
+    [removeConnection]
+  );
+
+  const handleModalClose = useCallback(() => {
+    setModalOpen(false);
+    setEditing(null);
+  }, []);
+
   return (
     <div className={styles.list}>
       {/* Header */}
       <div className={styles.header}>
         <span className={styles.title}>Connections</span>
         <div className={styles.actions}>
-          <button className={styles.action} title="New Connection">
+          <button className={styles.action} title="New Connection" onClick={handleNew}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <line x1="12" y1="5" x2="12" y2="19" />
               <line x1="5" y1="12" x2="19" y2="12" />
@@ -119,6 +146,8 @@ function ConnectionList() {
                   connection={conn}
                   connecting={connectingId === conn.connectionId}
                   onClick={() => handleClick(conn)}
+                  onEdit={() => handleEdit(conn)}
+                  onDelete={() => handleDelete(conn.connectionId)}
                 />
               ))}
             </ConnectionGroup>
@@ -128,7 +157,7 @@ function ConnectionList() {
 
       {/* Footer */}
       <div className={styles.footer}>
-        <button className={styles.footerBtn}>
+        <button className={styles.footerBtn} onClick={handleNew}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <line x1="12" y1="5" x2="12" y2="19" />
             <line x1="5" y1="12" x2="19" y2="12" />
@@ -144,6 +173,9 @@ function ConnectionList() {
           Import
         </button>
       </div>
+
+      {/* Modal */}
+      <NewConnectionModal open={modalOpen} editing={editing} onClose={handleModalClose} />
     </div>
   );
 }

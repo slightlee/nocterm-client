@@ -81,7 +81,7 @@
 - [x] **2.6 ConnectionItem** — `components/connection/ConnectionItem.tsx`
   - 图标（Local / SSH）+ 名称 + Host + 状态指示点（绿/灰）
   - 点击连接：调用 connectSession，连接中状态（橙色脉冲），成功后刷新列表
-- [ ] **2.7 NewConnectionModal** — `components/connection/NewConnectionModal.tsx`
+- [x] **2.7 NewConnectionModal** — `components/connection/NewConnectionModal.tsx`
   - 基于 `@radix-ui/react-dialog` 封装，CSS Modules 样式
   - 新建 / 编辑 Modal：名称、Host、Port、用户名、认证方式（密码/私钥）、分组、备注
 - [ ] **2.8 ContextMenu** — `shared/components/ContextMenu.tsx`
