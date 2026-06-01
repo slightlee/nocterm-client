@@ -22,6 +22,23 @@ pnpm format           # prettier 格式化
 pnpm stylelint:fix    # stylelint 自动修复
 ```
 
+## 开发流程
+
+任务清单在 [docs/frontend-tasks.md](docs/frontend-tasks.md)，按编号顺序执行。每个任务的流程：
+
+1. **实现代码** — 按任务清单创建/修改文件
+2. **代码检查** — `pnpm check`（ESLint + Prettier + Stylelint）
+3. **功能验证** — 确认功能可运行、数据正确显示（非仅代码风格通过）
+4. **更新任务清单** — 在 `docs/frontend-tasks.md` 中将 `- [ ]` 改为 `- [x]`
+5. **等待用户确认** — 向用户汇报完成内容，等用户确认后再提交
+6. **提交代码** — 用户确认后 `git add` + `git commit`
+
+**注意**：
+
+- 不要在用户确认前直接提交
+- `pnpm check` 只是代码风格检查，不代表功能正确
+- 涉及 UI 的任务需要实际运行验证
+
 ## Commit Convention
 
 Conventional Commits（commitlint + husky + lint-staged）。类型：`feat`/`fix`/`docs`/`style`/`refactor`/`perf`/`test`/`build`/`ci`/`chore`/`revert`。subject 最长 100 字符。
