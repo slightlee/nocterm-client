@@ -103,7 +103,7 @@
 
 - [x] **3.1 HTTP 客户端** — `shared/api/http-client.ts`
   - 统一封装：baseURL、错误拦截、`{ code, message, data }` 解析
-- [ ] **3.2 WebSocket 管理器** — `shared/api/ws-manager.ts`
+- [x] **3.2 WebSocket 管理器** — `shared/api/ws-manager.ts`
   - 自动重连（指数退避，最多 5 次）、状态回调、消息收发
 - [ ] **3.3 终端类型定义** — `components/terminal/terminal-types.ts`
   - `TerminalSession`、`TerminalInput`、`TerminalOutput`、`TerminalError`

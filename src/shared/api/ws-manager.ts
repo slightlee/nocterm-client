@@ -1,0 +1,121 @@
+type WsStatus = 'connecting' | 'open' | 'closed' | 'error';
+
+type StatusCallback = (status: WsStatus) => void;
+type MessageCallback = (data: string) => void;
+
+interface WsManagerOptions {
+  url: string;
+  onMessage: MessageCallback;
+  onStatus?: StatusCallback;
+  /** 最大重连次数，默认 5 */
+  maxRetries?: number;
+  /** 初始重连延迟（ms），默认 1000，每次翻倍 */
+  baseDelay?: number;
+}
+
+export class WsManager {
+  private url: string;
+  private onMessage: MessageCallback;
+  private onStatus?: StatusCallback;
+  private maxRetries: number;
+  private baseDelay: number;
+
+  private ws: WebSocket | null = null;
+  private retryCount = 0;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private intentionalClose = false;
+
+  constructor(options: WsManagerOptions) {
+    this.url = options.url;
+    this.onMessage = options.onMessage;
+    this.onStatus = options.onStatus;
+    this.maxRetries = options.maxRetries ?? 5;
+    this.baseDelay = options.baseDelay ?? 1000;
+  }
+
+  connect(): void {
+    this.intentionalClose = false;
+    this.retryCount = 0;
+    this.doConnect();
+  }
+
+  close(): void {
+    this.intentionalClose = true;
+    this.clearRetry();
+    if (this.ws) {
+      this.ws.close();
+      this.ws = null;
+    }
+    this.notifyStatus('closed');
+  }
+
+  send(data: string): void {
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      this.ws.send(data);
+    }
+  }
+
+  get isConnected(): boolean {
+    return this.ws?.readyState === WebSocket.OPEN;
+  }
+
+  private doConnect(): void {
+    this.clearRetry();
+    this.notifyStatus('connecting');
+
+    try {
+      this.ws = new WebSocket(this.url);
+    } catch {
+      this.notifyStatus('error');
+      this.scheduleRetry();
+      return;
+    }
+
+    this.ws.onopen = () => {
+      this.retryCount = 0;
+      this.notifyStatus('open');
+    };
+
+    this.ws.onmessage = (e) => {
+      if (typeof e.data === 'string') {
+        this.onMessage(e.data);
+      }
+    };
+
+    this.ws.onclose = () => {
+      if (!this.intentionalClose) {
+        this.notifyStatus('error');
+        this.scheduleRetry();
+      }
+    };
+
+    this.ws.onerror = () => {
+      // onclose 会紧跟触发，不需要额外处理
+    };
+  }
+
+  private scheduleRetry(): void {
+    if (this.retryCount >= this.maxRetries) {
+      this.notifyStatus('closed');
+      return;
+    }
+
+    const delay = this.baseDelay * Math.pow(2, this.retryCount);
+    this.retryCount++;
+
+    this.retryTimer = setTimeout(() => {
+      this.doConnect();
+    }, delay);
+  }
+
+  private clearRetry(): void {
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+  }
+
+  private notifyStatus(status: WsStatus): void {
+    this.onStatus?.(status);
+  }
+}
