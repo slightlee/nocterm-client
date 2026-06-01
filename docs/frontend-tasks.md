@@ -107,12 +107,12 @@
   - 自动重连（指数退避，最多 5 次）、状态回调、消息收发
 - [x] **3.3 终端类型定义** — `components/terminal/terminal-types.ts`
   - `TerminalSession`、`TerminalInput`、`TerminalOutput`、`TerminalError`
-- [ ] **3.4 终端 Store** — `components/terminal/terminal-store.ts`
+- [x] **3.4 终端 Store** — `components/terminal/terminal-store.ts`
   - Tab 列表、活跃 Tab、打开/关闭/切换
-- [ ] **3.5 Terminal 组件** — `components/terminal/Terminal.tsx`
+- [x] **3.5 Terminal 组件** — `components/terminal/Terminal.tsx`
   - xterm.js 封装 + FitAddon 自适应容器大小
   - WebSocket I/O：发送 `TerminalInput`/`TerminalResize`，接收 `TerminalOutput`/`TerminalError`
-- [ ] **3.6 TerminalTabs** — `components/terminal/TerminalTabs.tsx`
+- [x] **3.6 TerminalTabs** — `components/terminal/TerminalTabs.tsx`
   - 多 Tab 切换、新建/关闭 Tab，每个 Tab 对应一个连接
 - [ ] **3.7 FloatingAIButton** — `components/terminal/FloatingAIButton.tsx`
   - 选中文本时浮窗 "Send to Nocterm" 按钮
@@ -123,7 +123,7 @@
 - [ ] **3.9 终端错误处理** — 集成在 `Terminal.tsx`
   - WebSocket 断连横幅 + 重连按钮
   - View 级别 Error Boundary 隔离
-- [ ] **3.10 依赖安装** — `package.json`
+- [x] **3.10 依赖安装** — `package.json`
   - `@xterm/xterm`、`@xterm/addon-fit`、`@xterm/addon-web-links`
 
 ---

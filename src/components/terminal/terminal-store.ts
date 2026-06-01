@@ -1,0 +1,91 @@
+import { create } from 'zustand';
+import type { TerminalSession } from './terminal-types';
+
+interface TerminalState {
+  /** 打开的终端 Tab 列表 */
+  sessions: TerminalSession[];
+  /** 当前活跃的 connectionId */
+  activeId: string | null;
+
+  /** 打开新 Tab（如果已存在则切换） */
+  openSession: (connectionId: string, connectionName: string, host: string) => void;
+  /** 关闭 Tab */
+  closeSession: (connectionId: string) => void;
+  /** 切换活跃 Tab */
+  setActive: (connectionId: string) => void;
+  /** 更新终端尺寸 */
+  updateSize: (connectionId: string, cols: number, rows: number) => void;
+}
+
+export const useTerminalStore = create<TerminalState>()((set, get) => ({
+  sessions: [],
+  activeId: null,
+
+  openSession: (connectionId, connectionName, host) => {
+    const { sessions } = get();
+    const existing = sessions.find((s) => s.connectionId === connectionId);
+
+    if (existing) {
+      // 已存在，切换到该 Tab
+      set({
+        activeId: connectionId,
+        sessions: sessions.map((s) => ({ ...s, active: s.connectionId === connectionId })),
+      });
+      return;
+    }
+
+    // 新建 Tab
+    const newSession: TerminalSession = {
+      connectionId,
+      connectionName,
+      host,
+      cols: 80,
+      rows: 24,
+      active: true,
+    };
+
+    set({
+      sessions: [...sessions.map((s) => ({ ...s, active: false })), newSession],
+      activeId: connectionId,
+    });
+  },
+
+  closeSession: (connectionId) => {
+    const { sessions, activeId } = get();
+    const remaining = sessions.filter((s) => s.connectionId !== connectionId);
+
+    if (remaining.length === 0) {
+      set({ sessions: [], activeId: null });
+      return;
+    }
+
+    // 如果关闭的是当前活跃 Tab，切换到前一个
+    if (activeId === connectionId) {
+      const lastSession = remaining[remaining.length - 1];
+      set({
+        sessions: remaining.map((s) => ({
+          ...s,
+          active: s.connectionId === lastSession.connectionId,
+        })),
+        activeId: lastSession.connectionId,
+      });
+    } else {
+      set({ sessions: remaining });
+    }
+  },
+
+  setActive: (connectionId) => {
+    set({
+      activeId: connectionId,
+      sessions: get().sessions.map((s) => ({ ...s, active: s.connectionId === connectionId })),
+    });
+  },
+
+  updateSize: (connectionId, cols, rows) => {
+    set({
+      sessions: get().sessions.map((s) =>
+        s.connectionId === connectionId ? { ...s, cols, rows } : s
+      ),
+    });
+  },
+}));

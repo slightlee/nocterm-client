@@ -4,6 +4,7 @@
     "no-descending-specificity": null,
     "selector-class-pattern": null,
     "value-keyword-case": null,
-    "property-no-vendor-prefix": null
+    "property-no-vendor-prefix": null,
+    "selector-pseudo-class-no-unknown": [true, { "ignorePseudoClasses": ["global", "local"] }]
   }
 }

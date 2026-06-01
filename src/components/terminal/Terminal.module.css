@@ -1,0 +1,18 @@
+/* ========================================
+ * Terminal — xterm.js 容器
+ * ======================================== */
+
+.terminal {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 0 4px 4px;
+}
+
+/* xterm.js 全局样式覆盖 */
+.terminal :global(.xterm) {
+  height: 100%;
+}
+
+.terminal :global(.xterm-viewport) {
+  overflow-y: auto;
+}
