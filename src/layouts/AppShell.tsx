@@ -8,6 +8,7 @@ import ActivityBar from './ActivityBar';
 import Sidebar from './Sidebar';
 import AIPanel from './AIPanel';
 import StatusBar from './StatusBar';
+import { ConnectionList } from '../components/connection';
 import styles from './AppShell.module.css';
 
 /** 需要显示 Sidebar 的路由 */
@@ -16,12 +17,18 @@ const SIDEBAR_ROUTES = ['/connections', '/sftp'];
 /** ⌘1~5 对应的路由 */
 const ACTIVITY_ROUTES = ['/connections', '/sftp', '/monitor', '/snippets'];
 
+/** Sidebar 内容根据路由渲染 */
+function SidebarContent() {
+  const location = useLocation();
+  if (location.pathname.startsWith('/connections')) return <ConnectionList />;
+  return null;
+}
+
 function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const showSidebar = SIDEBAR_ROUTES.some((path) => location.pathname.startsWith(path));
 
-  // 应用主题到 document
   useTheme();
 
   const {
@@ -64,7 +71,7 @@ function AppShell() {
 
         {showSidebar && !sidebarCollapsed && (
           <Sidebar defaultWidth={sidebarWidth} onWidthChange={setSidebarWidth}>
-            <div>{/* Sidebar 内容由路由决定，后续在各 View 中实现 */}</div>
+            <SidebarContent />
           </Sidebar>
         )}
 

@@ -1,9 +1,6 @@
 /** 认证方式：1-密码，2-私钥 */
 export type AuthType = 1 | 2;
 
-/** 连接状态 */
-export type ConnectionStatus = 'connected' | 'disconnected' | 'unknown';
-
 /** 服务器连接配置（对应后端 ServerConnectionRespDTO） */
 export interface ServerConnection {
   connectionId: string;
@@ -12,9 +9,13 @@ export interface ServerConnection {
   port: number;
   username: string;
   authType: AuthType;
-  groupName: string;
-  remark: string;
-  status: ConnectionStatus;
+  groupName: string | null;
+  remark: string | null;
+  /** 0-未连接，1-已连接 */
+  status: number;
+  credentialSaved: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /** 创建/更新连接请求体 */

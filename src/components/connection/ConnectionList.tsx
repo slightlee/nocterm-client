@@ -119,7 +119,7 @@ function ConnectionList() {
                     onClick={() => handleClick(conn)}
                   >
                     <div
-                      className={`${styles.statusDot} ${conn.status === 'connected' ? styles.connected : ''}`}
+                      className={`${styles.statusDot} ${conn.status === 1 ? styles.connected : ''}`}
                     />
                     <div className={styles.itemInfo}>
                       <span className={styles.itemName}>{conn.connectionName}</span>

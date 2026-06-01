@@ -2,6 +2,9 @@ import type { ApiResponse } from '../types';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080';
 
+/** 后端统一成功响应码 */
+const SUCCESS_CODE = '000000';
+
 export class ApiError extends Error {
   code: string;
 
@@ -20,7 +23,7 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 
   const json = (await res.json()) as ApiResponse<T>;
 
-  if (json.code !== '0000') {
+  if (json.code !== SUCCESS_CODE) {
     throw new ApiError(json.code, json.message);
   }
 
