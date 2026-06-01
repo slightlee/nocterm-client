@@ -5,11 +5,14 @@ import {
   createConnection,
   updateConnection,
   deleteConnection,
+  connectSession,
+  disconnectSession,
 } from './connection-api';
 
 interface ConnectionState {
   connections: ServerConnection[];
   selectedId: string | null;
+  connectingId: string | null;
   loading: boolean;
   error: string | null;
   searchQuery: string;
@@ -22,11 +25,14 @@ interface ConnectionState {
   addConnection: (dto: ConnectionSaveDTO) => Promise<void>;
   editConnection: (dto: ConnectionSaveDTO) => Promise<void>;
   removeConnection: (id: string) => Promise<void>;
+  connectToServer: (id: string) => Promise<void>;
+  disconnectFromServer: (id: string) => Promise<void>;
 }
 
 export const useConnectionStore = create<ConnectionState>()((set, get) => ({
   connections: [],
   selectedId: null,
+  connectingId: null,
   loading: false,
   error: null,
   searchQuery: '',
@@ -71,5 +77,27 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
     await deleteConnection(id);
     if (get().selectedId === id) set({ selectedId: null });
     await get().loadConnections();
+  },
+
+  connectToServer: async (id) => {
+    set({ connectingId: id, error: null });
+    try {
+      await connectSession(id);
+      await get().loadConnections();
+    } catch (err) {
+      set({ error: (err as Error).message });
+    } finally {
+      set({ connectingId: null });
+    }
+  },
+
+  disconnectFromServer: async (id) => {
+    set({ error: null });
+    try {
+      await disconnectSession(id);
+      await get().loadConnections();
+    } catch (err) {
+      set({ error: (err as Error).message });
+    }
   },
 }));

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useCallback } from 'react';
 import { useConnectionStore } from './connection-store';
 import type { ServerConnection } from './connection-types';
 import ConnectionGroup from './ConnectionGroup';
+import ConnectionItem from './ConnectionItem';
 import styles from './ConnectionList.module.css';
 
 /** 按 groupName 分组 */
@@ -19,12 +20,14 @@ function ConnectionList() {
   const {
     connections,
     loading,
+    connectingId,
     searchQuery,
     expandedGroups,
     setSearchQuery,
     toggleGroup,
     loadConnections,
     selectConnection,
+    connectToServer,
   } = useConnectionStore();
 
   useEffect(() => {
@@ -47,8 +50,11 @@ function ConnectionList() {
   const handleClick = useCallback(
     (conn: ServerConnection) => {
       selectConnection(conn.connectionId);
+      if (conn.status !== 1) {
+        connectToServer(conn.connectionId);
+      }
     },
-    [selectConnection]
+    [selectConnection, connectToServer]
   );
 
   return (
@@ -108,21 +114,12 @@ function ConnectionList() {
               onToggle={() => toggleGroup(groupName)}
             >
               {conns.map((conn) => (
-                <div
+                <ConnectionItem
                   key={conn.connectionId}
-                  className={styles.item}
+                  connection={conn}
+                  connecting={connectingId === conn.connectionId}
                   onClick={() => handleClick(conn)}
-                >
-                  <div
-                    className={`${styles.statusDot} ${conn.status === 1 ? styles.connected : ''}`}
-                  />
-                  <div className={styles.itemInfo}>
-                    <span className={styles.itemName}>{conn.connectionName}</span>
-                    <span className={styles.itemHost}>
-                      {conn.username}@{conn.host}:{conn.port}
-                    </span>
-                  </div>
-                </div>
+                />
               ))}
             </ConnectionGroup>
           ))
