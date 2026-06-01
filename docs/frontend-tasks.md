@@ -101,7 +101,7 @@
 
 **终端 Tab 模型**：一连接一终端。TerminalTabs 是连接 Tab（每个 Tab 对应不同连接），不是同一连接的多 shell。
 
-- [ ] **3.1 HTTP 客户端** — `shared/api/http-client.ts`
+- [x] **3.1 HTTP 客户端** — `shared/api/http-client.ts`
   - 统一封装：baseURL、错误拦截、`{ code, message, data }` 解析
 - [ ] **3.2 WebSocket 管理器** — `shared/api/ws-manager.ts`
   - 自动重连（指数退避，最多 5 次）、状态回调、消息收发

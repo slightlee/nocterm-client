@@ -21,6 +21,10 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
     ...options,
   });
 
+  if (!res.ok) {
+    throw new ApiError(String(res.status), `HTTP ${res.status}: ${res.statusText}`);
+  }
+
   const json = (await res.json()) as ApiResponse<T>;
 
   if (json.code !== SUCCESS_CODE) {
