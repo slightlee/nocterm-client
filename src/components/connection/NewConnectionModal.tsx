@@ -7,6 +7,8 @@ import styles from './NewConnectionModal.module.css';
 interface NewConnectionModalProps {
   open: boolean;
   editing: ServerConnection | null;
+  /** 新建时的预填值（Quick Connect 场景） */
+  initialValues?: Partial<ConnectionSaveDTO>;
   onClose: () => void;
 }
 
@@ -21,7 +23,7 @@ const DEFAULT_FORM: ConnectionSaveDTO = {
   remark: '',
 };
 
-function NewConnectionModal({ open, editing, onClose }: NewConnectionModalProps) {
+function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnectionModalProps) {
   const { addConnection, editConnection } = useConnectionStore();
   const [form, setForm] = useState<ConnectionSaveDTO>(DEFAULT_FORM);
   const [submitting, setSubmitting] = useState(false);
@@ -41,10 +43,10 @@ function NewConnectionModal({ open, editing, onClose }: NewConnectionModalProps)
         remark: editing.remark || '',
       });
     } else {
-      setForm(DEFAULT_FORM);
+      setForm({ ...DEFAULT_FORM, ...initialValues });
     }
     setError('');
-  }, [editing, open]);
+  }, [editing, initialValues, open]);
 
   const updateField = <K extends keyof ConnectionSaveDTO>(key: K, value: ConnectionSaveDTO[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));

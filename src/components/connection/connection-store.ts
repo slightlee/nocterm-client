@@ -22,7 +22,7 @@ interface ConnectionState {
   toggleGroup: (group: string) => void;
   selectConnection: (id: string | null) => void;
   loadConnections: () => Promise<void>;
-  addConnection: (dto: ConnectionSaveDTO) => Promise<void>;
+  addConnection: (dto: ConnectionSaveDTO) => Promise<string>;
   editConnection: (dto: ConnectionSaveDTO) => Promise<void>;
   removeConnection: (id: string) => Promise<void>;
   connectToServer: (id: string) => Promise<void>;
@@ -65,9 +65,10 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
 
   addConnection: async (dto) => {
     try {
-      await createConnection(dto);
+      const connectionId = await createConnection(dto);
       await get().loadConnections();
       showToast('success', 'Connection created');
+      return connectionId;
     } catch (err) {
       showToast('error', `Failed to create: ${(err as Error).message}`);
       throw err;
