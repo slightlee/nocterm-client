@@ -3,6 +3,10 @@ export interface TerminalSession {
   connectionId: string;
   connectionName: string;
   host: string;
+  /** 后端返回的 terminalId，用于 WebSocket 连接 */
+  terminalId: string | null;
+  /** WebSocket 连接状态 */
+  wsStatus: 'connecting' | 'open' | 'closed' | 'error';
   /** 终端列数 */
   cols: number;
   /** 终端行数 */
@@ -11,32 +15,30 @@ export interface TerminalSession {
   active: boolean;
 }
 
-/** 终端输入（客户端 → 服务端） */
+// ====== WebSocket 消息格式（无 connectionId，WebSocket 本身绑定终端） ======
+
+/** 客户端 → 服务端：用户输入 */
 export interface TerminalInput {
   type: 'input';
-  connectionId: string;
   data: string;
 }
 
-/** 终端窗口大小变更（客户端 → 服务端） */
+/** 客户端 → 服务端：窗口大小变更 */
 export interface TerminalResize {
   type: 'resize';
-  connectionId: string;
   cols: number;
   rows: number;
 }
 
-/** 终端输出（服务端 → 客户端） */
+/** 服务端 → 客户端：终端输出 */
 export interface TerminalOutput {
   type: 'output';
-  connectionId: string;
   data: string;
 }
 
-/** 终端错误（服务端 → 客户端） */
+/** 服务端 → 客户端：终端错误 */
 export interface TerminalError {
   type: 'error';
-  connectionId: string;
   message: string;
 }
 

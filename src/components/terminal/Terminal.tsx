@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef } from 'react';
 import { Terminal as XTerm } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
@@ -13,9 +13,11 @@ interface TerminalProps {
   onSend: (data: string) => void;
   /** 终端大小变更回调 */
   onResize: (cols: number, rows: number) => void;
+  /** 注册 write 函数，父组件调用来写入数据 */
+  onReady?: (write: (data: string) => void) => void;
 }
 
-function Terminal({ session, onSend, onResize }: TerminalProps) {
+function Terminal({ session, onSend, onResize, onReady }: TerminalProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const xtermRef = useRef<XTerm | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
@@ -64,27 +66,17 @@ function Terminal({ session, onSend, onResize }: TerminalProps) {
       onResize(cols, rows);
     });
 
+    // 暴露 write 函数给父组件
+    onReady?.((data: string) => {
+      term.write(data);
+    });
+
     return () => {
       term.dispose();
       xtermRef.current = null;
       fitAddonRef.current = null;
     };
   }, [session.connectionId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // 写入服务端输出
-  const write = useCallback((data: string) => {
-    xtermRef.current?.write(data);
-  }, []);
-
-  // 暴露 write 方法给父组件
-  useEffect(() => {
-    // 存储到 DOM 节点上，父组件可通过 ref 访问
-    if (containerRef.current) {
-      (
-        containerRef.current as HTMLElement & { __xtermWrite?: (data: string) => void }
-      ).__xtermWrite = write;
-    }
-  }, [write]);
 
   // 自适应容器大小
   useEffect(() => {

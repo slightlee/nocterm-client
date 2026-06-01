@@ -13,6 +13,10 @@ interface TerminalState {
   closeSession: (connectionId: string) => void;
   /** 切换活跃 Tab */
   setActive: (connectionId: string) => void;
+  /** 设置 terminalId（后端返回后调用） */
+  setTerminalId: (connectionId: string, terminalId: string) => void;
+  /** 更新 WebSocket 状态 */
+  setWsStatus: (connectionId: string, status: TerminalSession['wsStatus']) => void;
   /** 更新终端尺寸 */
   updateSize: (connectionId: string, cols: number, rows: number) => void;
 }
@@ -26,7 +30,6 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
     const existing = sessions.find((s) => s.connectionId === connectionId);
 
     if (existing) {
-      // 已存在，切换到该 Tab
       set({
         activeId: connectionId,
         sessions: sessions.map((s) => ({ ...s, active: s.connectionId === connectionId })),
@@ -34,11 +37,12 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
       return;
     }
 
-    // 新建 Tab
     const newSession: TerminalSession = {
       connectionId,
       connectionName,
       host,
+      terminalId: null,
+      wsStatus: 'closed',
       cols: 80,
       rows: 24,
       active: true,
@@ -59,7 +63,6 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
       return;
     }
 
-    // 如果关闭的是当前活跃 Tab，切换到前一个
     if (activeId === connectionId) {
       const lastSession = remaining[remaining.length - 1];
       set({
@@ -78,6 +81,22 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
     set({
       activeId: connectionId,
       sessions: get().sessions.map((s) => ({ ...s, active: s.connectionId === connectionId })),
+    });
+  },
+
+  setTerminalId: (connectionId, terminalId) => {
+    set({
+      sessions: get().sessions.map((s) =>
+        s.connectionId === connectionId ? { ...s, terminalId } : s
+      ),
+    });
+  },
+
+  setWsStatus: (connectionId, wsStatus) => {
+    set({
+      sessions: get().sessions.map((s) =>
+        s.connectionId === connectionId ? { ...s, wsStatus } : s
+      ),
     });
   },
 
