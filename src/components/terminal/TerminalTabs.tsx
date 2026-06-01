@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { useTerminalStore } from './terminal-store';
 import { openTerminal, closeTerminal } from './terminal-api';
+import { useConnectionStore } from '../connection/connection-store';
 import { WsManager } from '../../shared/api/ws-manager';
 import Terminal from './Terminal';
 import type { TerminalHandle } from './Terminal';
@@ -21,6 +22,7 @@ function TerminalTabs() {
   const closeSession = useTerminalStore((s) => s.closeSession);
   const setTerminalId = useTerminalStore((s) => s.setTerminalId);
   const setWsStatus = useTerminalStore((s) => s.setWsStatus);
+  const disconnectFromServer = useConnectionStore((s) => s.disconnectFromServer);
   const wsMapRef = useRef<Map<string, SessionWs>>(new Map());
   // 每个终端组件的 ref，用于获取 write 函数
   const terminalRefsMap = useRef<Map<string, TerminalHandle>>(new Map());
@@ -139,8 +141,9 @@ function TerminalTabs() {
         closeTerminal(session.terminalId).catch(() => {});
       }
       closeSession(connectionId);
+      disconnectFromServer(connectionId).catch(() => {});
     },
-    [sessions, closeSession]
+    [sessions, closeSession, disconnectFromServer]
   );
 
   if (sessions.length === 0) return null;
