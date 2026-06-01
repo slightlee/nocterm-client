@@ -90,7 +90,7 @@
   - 连接右键：连接、编辑、复制地址、打开 SFTP、导出、删除
 - [x] **2.9 Quick Connect** — 集成在 `TopBar.tsx`
   - 输入 `user@host:port` 回车快速创建连接
-- [ ] **2.10 ConnectionsView** — `views/ConnectionsView.tsx`
+- [x] **2.10 ConnectionsView** — `views/ConnectionsView.tsx`
   - `/connections` 路由页面，终端区域占位
 
 ---

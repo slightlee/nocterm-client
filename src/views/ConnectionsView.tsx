@@ -1,15 +1,25 @@
+import styles from './ConnectionsView.module.css';
+
 function ConnectionsView() {
   return (
-    <div
-      style={{
-        flex: 1,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        color: 'var(--text-tertiary)',
-      }}
-    >
-      Connections — Terminal area (Step 3)
+    <div className={styles.terminalArea}>
+      <div className={styles.emptyState}>
+        <svg
+          className={styles.emptyIcon}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+        >
+          <rect x="2" y="3" width="20" height="18" rx="2" />
+          <polyline points="6 9 10 13 6 17" />
+          <line x1="14" y1="17" x2="18" y2="17" />
+        </svg>
+        <div className={styles.emptyTitle}>No Terminal</div>
+        <div className={styles.emptyDesc}>
+          Select a connection from the sidebar or use Quick Connect to start a session.
+        </div>
+      </div>
     </div>
   );
 }
