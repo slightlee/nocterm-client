@@ -68,7 +68,7 @@
 
 - [x] **2.1 连接类型定义** — `components/connection/connection-types.ts`
   - `ServerConnection`、`ConnectionGroup`、`AuthType`（密码/私钥）等 TS 类型
-- [ ] **2.2 连接 API** — `components/connection/connection-api.ts`
+- [x] **2.2 连接 API** — `components/connection/connection-api.ts`
   - 封装 `/api/v1/server-connection` CRUD
   - 封装 `/api/v1/server-session/connect`、`disconnect`
 - [ ] **2.3 连接 Store** — `components/connection/connection-store.ts`
