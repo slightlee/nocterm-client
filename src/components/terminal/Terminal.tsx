@@ -26,6 +26,12 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
   const containerRef = useRef<HTMLDivElement>(null);
   const xtermRef = useRef<XTerm | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
+  // 用 ref 跟踪最新的回调，避免 useEffect 闭包捕获旧值
+  const onSendRef = useRef(onSend);
+  const onResizeRef = useRef(onResize);
+
+  onSendRef.current = onSend;
+  onResizeRef.current = onResize;
 
   const updateSize = useTerminalStore((s) => s.updateSize);
 
@@ -69,17 +75,11 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
 
     // 同步初始尺寸
     updateSize(session.connectionId, term.cols, term.rows);
-    onResize(term.cols, term.rows);
+    onResizeRef.current(term.cols, term.rows);
 
-    // 用户输入 → 发送到服务端
+    // 用户输入 → 通过 ref 调用最新的 onSend
     term.onData((data) => {
-      onSend(data);
-    });
-
-    // 终端尺寸变更
-    term.onResize(({ cols, rows }) => {
-      updateSize(session.connectionId, cols, rows);
-      onResize(cols, rows);
+      onSendRef.current(data);
     });
 
     return () => {
@@ -89,10 +89,20 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
     };
   }, [session.connectionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 自适应容器大小
+  // 自适应容器大小（仅在 cols/rows 真正变化时通知后端）
   useEffect(() => {
+    let lastCols = 0;
+    let lastRows = 0;
+
     const observer = new ResizeObserver(() => {
       fitAddonRef.current?.fit();
+      const term = xtermRef.current;
+      if (term && (term.cols !== lastCols || term.rows !== lastRows)) {
+        lastCols = term.cols;
+        lastRows = term.rows;
+        updateSize(session.connectionId, term.cols, term.rows);
+        onResizeRef.current(term.cols, term.rows);
+      }
     });
 
     if (containerRef.current) {
@@ -100,6 +110,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
     }
 
     return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return <div ref={containerRef} className={styles.terminal} />;
