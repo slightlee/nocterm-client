@@ -71,7 +71,7 @@
 - [x] **2.2 连接 API** — `components/connection/connection-api.ts`
   - 封装 `/api/v1/server-connection` CRUD
   - 封装 `/api/v1/server-session/connect`、`disconnect`
-- [ ] **2.3 连接 Store** — `components/connection/connection-store.ts`
+- [x] **2.3 连接 Store** — `components/connection/connection-store.ts`
   - 连接列表、选中连接、分组数据
   - CRUD 操作、30s 轮询刷新状态
 - [ ] **2.4 ConnectionList** — `components/connection/ConnectionList.tsx`
