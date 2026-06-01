@@ -76,7 +76,7 @@
   - CRUD 操作、30s 轮询刷新状态
 - [x] **2.4 ConnectionList** — `components/connection/ConnectionList.tsx`
   - Sidebar 内容：搜索框 + 分组列表 + 底部按钮（新建 / 导入）
-- [ ] **2.5 ConnectionGroup** — `components/connection/ConnectionGroup.tsx`
+- [x] **2.5 ConnectionGroup** — `components/connection/ConnectionGroup.tsx`
   - 可折叠分组，显示分组名 + 连接数量
 - [ ] **2.6 ConnectionItem** — `components/connection/ConnectionItem.tsx`
   - 图标（Local / SSH）+ 名称 + Host + 状态指示点（绿/灰）

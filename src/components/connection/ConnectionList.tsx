@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useCallback } from 'react';
 import { useConnectionStore } from './connection-store';
 import type { ServerConnection } from './connection-types';
+import ConnectionGroup from './ConnectionGroup';
 import styles from './ConnectionList.module.css';
 
 /** 按 groupName 分组 */
@@ -99,37 +100,31 @@ function ConnectionList() {
           </div>
         ) : (
           Array.from(groups.entries()).map(([groupName, conns]) => (
-            <div key={groupName} className={styles.group}>
-              <div className={styles.groupHeader} onClick={() => toggleGroup(groupName)}>
-                <svg
-                  className={`${styles.arrow} ${expandedGroups.has(groupName) ? styles.expanded : ''}`}
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
+            <ConnectionGroup
+              key={groupName}
+              name={groupName}
+              count={conns.length}
+              expanded={expandedGroups.has(groupName)}
+              onToggle={() => toggleGroup(groupName)}
+            >
+              {conns.map((conn) => (
+                <div
+                  key={conn.connectionId}
+                  className={styles.item}
+                  onClick={() => handleClick(conn)}
                 >
-                  <path d="M8 5v14l11-7z" />
-                </svg>
-                <span className={styles.groupName}>{groupName}</span>
-                <span className={styles.count}>{conns.length}</span>
-              </div>
-              {expandedGroups.has(groupName) &&
-                conns.map((conn) => (
                   <div
-                    key={conn.connectionId}
-                    className={styles.item}
-                    onClick={() => handleClick(conn)}
-                  >
-                    <div
-                      className={`${styles.statusDot} ${conn.status === 1 ? styles.connected : ''}`}
-                    />
-                    <div className={styles.itemInfo}>
-                      <span className={styles.itemName}>{conn.connectionName}</span>
-                      <span className={styles.itemHost}>
-                        {conn.username}@{conn.host}:{conn.port}
-                      </span>
-                    </div>
+                    className={`${styles.statusDot} ${conn.status === 1 ? styles.connected : ''}`}
+                  />
+                  <div className={styles.itemInfo}>
+                    <span className={styles.itemName}>{conn.connectionName}</span>
+                    <span className={styles.itemHost}>
+                      {conn.username}@{conn.host}:{conn.port}
+                    </span>
                   </div>
-                ))}
-            </div>
+                </div>
+              ))}
+            </ConnectionGroup>
           ))
         )}
       </div>
