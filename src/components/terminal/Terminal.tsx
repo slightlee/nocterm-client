@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useImperativeHandle, forwardRef } from 'react';
 import { Terminal as XTerm } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
@@ -7,22 +7,38 @@ import type { TerminalSession } from './terminal-types';
 import { useTerminalStore } from './terminal-store';
 import styles from './Terminal.module.css';
 
+export interface TerminalHandle {
+  write: (data: string) => void;
+}
+
 interface TerminalProps {
   session: TerminalSession;
   /** WebSocket 发送函数，外部注入 */
   onSend: (data: string) => void;
   /** 终端大小变更回调 */
   onResize: (cols: number, rows: number) => void;
-  /** 注册 write 函数，父组件调用来写入数据 */
-  onReady?: (write: (data: string) => void) => void;
 }
 
-function Terminal({ session, onSend, onResize, onReady }: TerminalProps) {
+const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
+  { session, onSend, onResize },
+  ref
+) {
   const containerRef = useRef<HTMLDivElement>(null);
   const xtermRef = useRef<XTerm | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
 
   const updateSize = useTerminalStore((s) => s.updateSize);
+
+  // 通过 ref 暴露 write 函数
+  useImperativeHandle(
+    ref,
+    () => ({
+      write: (data: string) => {
+        xtermRef.current?.write(data);
+      },
+    }),
+    []
+  );
 
   // 初始化 xterm
   useEffect(() => {
@@ -66,11 +82,6 @@ function Terminal({ session, onSend, onResize, onReady }: TerminalProps) {
       onResize(cols, rows);
     });
 
-    // 暴露 write 函数给父组件
-    onReady?.((data: string) => {
-      term.write(data);
-    });
-
     return () => {
       term.dispose();
       xtermRef.current = null;
@@ -92,6 +103,6 @@ function Terminal({ session, onSend, onResize, onReady }: TerminalProps) {
   }, []);
 
   return <div ref={containerRef} className={styles.terminal} />;
-}
+});
 
 export default Terminal;

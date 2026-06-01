@@ -3,26 +3,35 @@ import { useTerminalStore } from './terminal-store';
 import { openTerminal, closeTerminal } from './terminal-api';
 import { WsManager } from '../../shared/api/ws-manager';
 import Terminal from './Terminal';
+import type { TerminalHandle } from './Terminal';
 import type { WsTerminalMessage } from './terminal-types';
 import styles from './TerminalTabs.module.css';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080';
 
-/** 每个 session 的 WebSocket 管理 */
 interface SessionWs {
   ws: WsManager;
-  writeFn: ((data: string) => void) | null;
 }
 
 /** 终端 Tab 容器，管理多 Tab 切换和 WebSocket 分发 */
 function TerminalTabs() {
-  const { sessions, activeId, setActive, closeSession, setTerminalId, setWsStatus } =
-    useTerminalStore();
+  const sessions = useTerminalStore((s) => s.sessions);
+  const activeId = useTerminalStore((s) => s.activeId);
+  const setActive = useTerminalStore((s) => s.setActive);
+  const closeSession = useTerminalStore((s) => s.closeSession);
+  const setTerminalId = useTerminalStore((s) => s.setTerminalId);
+  const setWsStatus = useTerminalStore((s) => s.setWsStatus);
   const wsMapRef = useRef<Map<string, SessionWs>>(new Map());
+  // 每个终端组件的 ref，用于获取 write 函数
+  const terminalRefsMap = useRef<Map<string, TerminalHandle>>(new Map());
+
+  const connectionIds = sessions.map((s) => s.connectionId).join(',');
 
   // 为新 session 建立 WebSocket 连接
   useEffect(() => {
-    for (const session of sessions) {
+    const currentSessions = useTerminalStore.getState().sessions;
+
+    for (const session of currentSessions) {
       if (wsMapRef.current.has(session.connectionId)) continue;
 
       setWsStatus(session.connectionId, 'connecting');
@@ -32,17 +41,18 @@ function TerminalTabs() {
           setTerminalId(session.connectionId, terminalId);
 
           const wsUrl = `${BASE_URL.replace(/^http/, 'ws')}/ws/terminal?terminalId=${terminalId}`;
-          const entry: SessionWs = { ws: null as unknown as WsManager, writeFn: null };
 
           const ws = new WsManager({
             url: wsUrl,
             onMessage: (raw) => {
               try {
                 const msg = JSON.parse(raw) as WsTerminalMessage;
-                if (msg.type === 'output' && entry.writeFn) {
-                  entry.writeFn(msg.data);
+                const handle = terminalRefsMap.current.get(session.connectionId);
+                if (!handle) return;
+                if (msg.type === 'output') {
+                  handle.write(msg.data);
                 } else if (msg.type === 'error') {
-                  entry.writeFn?.(`\r\n\x1b[31m[Error] ${msg.message}\x1b[0m\r\n`);
+                  handle.write(`\r\n\x1b[31m[Error] ${msg.message}\x1b[0m\r\n`);
                 }
               } catch {
                 // 忽略非 JSON 消息
@@ -53,9 +63,8 @@ function TerminalTabs() {
             },
           });
 
-          entry.ws = ws;
           ws.connect();
-          wsMapRef.current.set(session.connectionId, entry);
+          wsMapRef.current.set(session.connectionId, { ws });
         })
         .catch(() => {
           setWsStatus(session.connectionId, 'error');
@@ -64,12 +73,14 @@ function TerminalTabs() {
 
     // 清理已移除的 session
     for (const [connId, entry] of wsMapRef.current) {
-      if (!sessions.find((s) => s.connectionId === connId)) {
+      if (!currentSessions.find((s) => s.connectionId === connId)) {
         entry.ws.close();
         wsMapRef.current.delete(connId);
+        terminalRefsMap.current.delete(connId);
       }
     }
-  }, [sessions, setTerminalId, setWsStatus]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connectionIds]);
 
   // 组件卸载时清理所有连接
   useEffect(() => {
@@ -82,11 +93,12 @@ function TerminalTabs() {
     };
   }, []);
 
-  // Terminal 组件注册 write 函数
-  const handleTerminalReady = useCallback((connectionId: string, write: (data: string) => void) => {
-    const entry = wsMapRef.current.get(connectionId);
-    if (entry) {
-      entry.writeFn = write;
+  // Terminal ref 回调
+  const handleTerminalRef = useCallback((connectionId: string, handle: TerminalHandle | null) => {
+    if (handle) {
+      terminalRefsMap.current.set(connectionId, handle);
+    } else {
+      terminalRefsMap.current.delete(connectionId);
     }
   }, []);
 
@@ -121,6 +133,7 @@ function TerminalTabs() {
         entry.ws.close();
         wsMapRef.current.delete(connectionId);
       }
+      terminalRefsMap.current.delete(connectionId);
       const session = sessions.find((s) => s.connectionId === connectionId);
       if (session?.terminalId) {
         closeTerminal(session.terminalId).catch(() => {});
@@ -174,10 +187,10 @@ function TerminalTabs() {
             className={`${styles.terminalWrapper} ${s.connectionId === activeId ? '' : styles.hidden}`}
           >
             <Terminal
+              ref={(handle) => handleTerminalRef(s.connectionId, handle)}
               session={s}
               onSend={handleSend}
               onResize={handleResize}
-              onReady={(write) => handleTerminalReady(s.connectionId, write)}
             />
           </div>
         ))}
