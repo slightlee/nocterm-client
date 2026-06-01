@@ -74,7 +74,7 @@
 - [x] **2.3 连接 Store** — `components/connection/connection-store.ts`
   - 连接列表、选中连接、分组数据
   - CRUD 操作、30s 轮询刷新状态
-- [ ] **2.4 ConnectionList** — `components/connection/ConnectionList.tsx`
+- [x] **2.4 ConnectionList** — `components/connection/ConnectionList.tsx`
   - Sidebar 内容：搜索框 + 分组列表 + 底部按钮（新建 / 导入）
 - [ ] **2.5 ConnectionGroup** — `components/connection/ConnectionGroup.tsx`
   - 可折叠分组，显示分组名 + 连接数量
