@@ -84,7 +84,7 @@
 - [x] **2.7 NewConnectionModal** — `components/connection/NewConnectionModal.tsx`
   - 基于 `@radix-ui/react-dialog` 封装，CSS Modules 样式
   - 新建 / 编辑 Modal：名称、Host、Port、用户名、认证方式（密码/私钥）、分组、备注
-- [ ] **2.8 ContextMenu** — `shared/components/ContextMenu.tsx`
+- [x] **2.8 ContextMenu** — `shared/components/ContextMenu.tsx`
   - 基于 `@radix-ui/react-context-menu` 封装，CSS Modules 样式
   - 通用右键菜单组件
   - 连接右键：连接、编辑、复制地址、打开 SFTP、导出、删除

@@ -22,6 +22,7 @@ function ConnectionList() {
     connections,
     loading,
     connectingId,
+    selectedId,
     searchQuery,
     expandedGroups,
     setSearchQuery,
@@ -29,7 +30,9 @@ function ConnectionList() {
     loadConnections,
     selectConnection,
     connectToServer,
+    disconnectFromServer,
     removeConnection,
+    addConnection,
   } = useConnectionStore();
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -55,6 +58,13 @@ function ConnectionList() {
   const handleClick = useCallback(
     (conn: ServerConnection) => {
       selectConnection(conn.connectionId);
+    },
+    [selectConnection]
+  );
+
+  const handleDoubleClick = useCallback(
+    (conn: ServerConnection) => {
+      selectConnection(conn.connectionId);
       if (conn.status !== 1) {
         connectToServer(conn.connectionId);
       }
@@ -73,10 +83,29 @@ function ConnectionList() {
   }, []);
 
   const handleDelete = useCallback(
-    (id: string) => {
-      removeConnection(id);
+    async (conn: ServerConnection) => {
+      if (conn.status === 1) {
+        await disconnectFromServer(conn.connectionId);
+      }
+      await removeConnection(conn.connectionId);
     },
-    [removeConnection]
+    [disconnectFromServer, removeConnection]
+  );
+
+  const handleClone = useCallback(
+    async (conn: ServerConnection) => {
+      await addConnection({
+        connectionName: `${conn.connectionName} (copy)`,
+        host: conn.host,
+        port: conn.port,
+        username: conn.username,
+        authType: conn.authType,
+        password: '',
+        groupName: conn.groupName || 'Default',
+        remark: conn.remark || '',
+      });
+    },
+    [addConnection]
   );
 
   const handleModalClose = useCallback(() => {
@@ -145,9 +174,13 @@ function ConnectionList() {
                   key={conn.connectionId}
                   connection={conn}
                   connecting={connectingId === conn.connectionId}
+                  selected={selectedId === conn.connectionId}
                   onClick={() => handleClick(conn)}
+                  onDoubleClick={() => handleDoubleClick(conn)}
                   onEdit={() => handleEdit(conn)}
-                  onDelete={() => handleDelete(conn.connectionId)}
+                  onDelete={() => handleDelete(conn)}
+                  onDisconnect={() => disconnectFromServer(conn.connectionId)}
+                  onClone={() => handleClone(conn)}
                 />
               ))}
             </ConnectionGroup>

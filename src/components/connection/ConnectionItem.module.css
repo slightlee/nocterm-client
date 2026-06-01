@@ -17,6 +17,10 @@
   background: var(--bg-hover);
 }
 
+.item.selected {
+  background: var(--bg-active);
+}
+
 .statusDot {
   width: 7px;
   height: 7px;
@@ -72,4 +76,21 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.toast {
+  font-size: 10px;
+  color: var(--accent-green);
+  white-space: nowrap;
+  animation: fade-in 0.15s ease;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }

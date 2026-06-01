@@ -8,13 +8,13 @@ import {
   connectSession,
   disconnectSession,
 } from './connection-api';
+import { showToast } from '../../shared/components/Toast';
 
 interface ConnectionState {
   connections: ServerConnection[];
   selectedId: string | null;
   connectingId: string | null;
   loading: boolean;
-  error: string | null;
   searchQuery: string;
   expandedGroups: Set<string>;
 
@@ -34,7 +34,6 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
   selectedId: null,
   connectingId: null,
   loading: false,
-  error: null,
   searchQuery: '',
   expandedGroups: new Set(['Default']),
 
@@ -54,50 +53,70 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
   selectConnection: (id) => set({ selectedId: id }),
 
   loadConnections: async () => {
-    set({ loading: true, error: null });
+    set({ loading: true });
     try {
       const connections = await fetchConnections();
       set({ connections, loading: false });
     } catch (err) {
-      set({ error: (err as Error).message, loading: false });
+      showToast('error', `Failed to load connections: ${(err as Error).message}`);
+      set({ loading: false });
     }
   },
 
   addConnection: async (dto) => {
-    await createConnection(dto);
-    await get().loadConnections();
+    try {
+      await createConnection(dto);
+      await get().loadConnections();
+      showToast('success', 'Connection created');
+    } catch (err) {
+      showToast('error', `Failed to create: ${(err as Error).message}`);
+      throw err;
+    }
   },
 
   editConnection: async (dto) => {
-    await updateConnection(dto);
-    await get().loadConnections();
+    try {
+      await updateConnection(dto);
+      await get().loadConnections();
+      showToast('success', 'Connection updated');
+    } catch (err) {
+      showToast('error', `Failed to update: ${(err as Error).message}`);
+      throw err;
+    }
   },
 
   removeConnection: async (id) => {
-    await deleteConnection(id);
-    if (get().selectedId === id) set({ selectedId: null });
-    await get().loadConnections();
+    try {
+      await deleteConnection(id);
+      if (get().selectedId === id) set({ selectedId: null });
+      await get().loadConnections();
+      showToast('success', 'Connection deleted');
+    } catch (err) {
+      showToast('error', `Failed to delete: ${(err as Error).message}`);
+      throw err;
+    }
   },
 
   connectToServer: async (id) => {
-    set({ connectingId: id, error: null });
+    set({ connectingId: id });
     try {
       await connectSession(id);
       await get().loadConnections();
+      showToast('success', 'Connected');
     } catch (err) {
-      set({ error: (err as Error).message });
+      showToast('error', `Connection failed: ${(err as Error).message}`);
     } finally {
       set({ connectingId: null });
     }
   },
 
   disconnectFromServer: async (id) => {
-    set({ error: null });
     try {
       await disconnectSession(id);
       await get().loadConnections();
+      showToast('success', 'Disconnected');
     } catch (err) {
-      set({ error: (err as Error).message });
+      showToast('error', `Disconnect failed: ${(err as Error).message}`);
     }
   },
 }));

@@ -1,0 +1,75 @@
+/* ========================================
+ * ContextMenu — 通用右键菜单（Radix）
+ * ======================================== */
+
+.menu {
+  min-width: 160px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 30%);
+  padding: 4px;
+  z-index: 1100;
+  animation: fade-in 0.1s ease;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 12px;
+  cursor: pointer;
+  outline: none;
+  transition: background 0.1s;
+  user-select: none;
+}
+
+.item[data-highlighted] {
+  background: var(--bg-hover);
+}
+
+.item.danger {
+  color: var(--accent-red);
+}
+
+.item.danger[data-highlighted] {
+  background: rgb(248 81 73 / 12%);
+}
+
+.item[data-disabled] {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.itemIcon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.item.danger .itemIcon {
+  color: var(--accent-red);
+}
+
+.separator {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--border-primary);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
