@@ -105,7 +105,7 @@
   - 统一封装：baseURL、错误拦截、`{ code, message, data }` 解析
 - [x] **3.2 WebSocket 管理器** — `shared/api/ws-manager.ts`
   - 自动重连（指数退避，最多 5 次）、状态回调、消息收发
-- [ ] **3.3 终端类型定义** — `components/terminal/terminal-types.ts`
+- [x] **3.3 终端类型定义** — `components/terminal/terminal-types.ts`
   - `TerminalSession`、`TerminalInput`、`TerminalOutput`、`TerminalError`
 - [ ] **3.4 终端 Store** — `components/terminal/terminal-store.ts`
   - Tab 列表、活跃 Tab、打开/关闭/切换
