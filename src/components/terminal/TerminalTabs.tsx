@@ -3,6 +3,7 @@ import { useTerminalStore } from './terminal-store';
 import { openTerminal, closeTerminal } from './terminal-api';
 import { useConnectionStore } from '../connection/connection-store';
 import { WsManager } from '../../shared/api/ws-manager';
+import ErrorBoundary from '../../shared/components/ErrorBoundary';
 import Terminal from './Terminal';
 import type { TerminalHandle } from './Terminal';
 import type { WsTerminalMessage } from './terminal-types';
@@ -146,6 +147,67 @@ function TerminalTabs() {
     [sessions, closeSession, disconnectFromServer]
   );
 
+  /** 重建 WebSocket 连接 */
+  const handleReconnect = useCallback(
+    (connectionId: string) => {
+      // 关闭旧连接
+      const oldEntry = wsMapRef.current.get(connectionId);
+      if (oldEntry) {
+        oldEntry.ws.close();
+        wsMapRef.current.delete(connectionId);
+      }
+
+      const session = useTerminalStore
+        .getState()
+        .sessions.find((s) => s.connectionId === connectionId);
+      if (!session) return;
+
+      setWsStatus(connectionId, 'connecting');
+
+      // 关闭旧终端，重新打开
+      const cleanup = session.terminalId ? closeTerminal(session.terminalId) : Promise.resolve();
+
+      cleanup
+        .catch(() => {})
+        .then(() => {
+          openTerminal(connectionId)
+            .then((terminalId) => {
+              setTerminalId(connectionId, terminalId);
+
+              const wsUrl = `${BASE_URL.replace(/^http/, 'ws')}/ws/terminal?terminalId=${terminalId}`;
+
+              const ws = new WsManager({
+                url: wsUrl,
+                onMessage: (raw) => {
+                  try {
+                    const msg = JSON.parse(raw) as WsTerminalMessage;
+                    const handle = terminalRefsMap.current.get(connectionId);
+                    if (!handle) return;
+                    if (msg.type === 'output') {
+                      handle.write(msg.data);
+                    } else if (msg.type === 'error') {
+                      handle.write(`\r\n\x1b[31m[Error] ${msg.message}\x1b[0m\r\n`);
+                    }
+                  } catch {
+                    // 忽略非 JSON 消息
+                  }
+                },
+                onStatus: (status) => {
+                  setWsStatus(connectionId, status);
+                },
+              });
+
+              ws.connect();
+              wsMapRef.current.set(connectionId, { ws });
+            })
+            .catch(() => {
+              setWsStatus(connectionId, 'error');
+            });
+        });
+    },
+    [setTerminalId, setWsStatus]
+  );
+
   if (sessions.length === 0) return null;
 
   return (
@@ -189,12 +251,39 @@ function TerminalTabs() {
             key={s.connectionId}
             className={`${styles.terminalWrapper} ${s.connectionId === activeId ? '' : styles.hidden}`}
           >
-            <Terminal
-              ref={(handle) => handleTerminalRef(s.connectionId, handle)}
-              session={s}
-              onSend={handleSend}
-              onResize={handleResize}
-            />
+            <ErrorBoundary
+              fallback={
+                <div className={styles.errorFallback}>
+                  <span className={styles.errorIcon}>⚠</span>
+                  <span>Terminal crashed</span>
+                  <button
+                    className={styles.reconnectBtn}
+                    onClick={() => handleReconnect(s.connectionId)}
+                  >
+                    Reconnect
+                  </button>
+                </div>
+              }
+            >
+              <Terminal
+                ref={(handle) => handleTerminalRef(s.connectionId, handle)}
+                session={s}
+                onSend={handleSend}
+                onResize={handleResize}
+              />
+            </ErrorBoundary>
+
+            {s.wsStatus === 'error' && (
+              <div className={styles.disconnectBanner}>
+                <span className={styles.disconnectText}>Connection lost</span>
+                <button
+                  className={styles.reconnectBtn}
+                  onClick={() => handleReconnect(s.connectionId)}
+                >
+                  Reconnect
+                </button>
+              </div>
+            )}
           </div>
         ))}
       </div>

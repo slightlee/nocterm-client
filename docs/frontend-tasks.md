@@ -120,7 +120,7 @@
 - [ ] **3.8 Event Bus** — `shared/utils/event-bus.ts`
   - 发布/订阅机制，模块间解耦通信
   - 事件：`terminal:send-to-ai`、`connection:open-terminal`
-- [ ] **3.9 终端错误处理** — 集成在 `Terminal.tsx`
+- [x] **3.9 终端错误处理** — 集成在 `Terminal.tsx`
   - WebSocket 断连横幅 + 重连按钮
   - View 级别 Error Boundary 隔离
 - [x] **3.10 依赖安装** — `package.json`
