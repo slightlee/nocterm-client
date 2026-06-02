@@ -134,7 +134,7 @@
 
 - [x] **4.1 AI 类型定义** — `components/ai/ai-types.ts`
   - `AiMessage`、`AiSession`、`AiStreamChunk`、`ToolCall`、`ToolConfirmRequest`
-- [ ] **4.2 AI API** — `components/ai/ai-api.ts`
+- [x] **4.2 AI API** — `components/ai/ai-api.ts`
   - `POST /ai/chat`（SSE 流式响应）
   - `GET /ai/sessions`、`DELETE /ai/sessions/{sessionId}`
 - [ ] **4.3 AI Store** — `components/ai/ai-store.ts`

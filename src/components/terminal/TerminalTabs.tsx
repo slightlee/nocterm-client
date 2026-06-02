@@ -2,14 +2,13 @@ import { useEffect, useRef, useCallback } from 'react';
 import { useTerminalStore } from './terminal-store';
 import { openTerminal, closeTerminal } from './terminal-api';
 import { useConnectionStore } from '../connection/connection-store';
+import { BASE_URL } from '../../shared/api/http-client';
 import { WsManager } from '../../shared/api/ws-manager';
 import ErrorBoundary from '../../shared/components/ErrorBoundary';
 import Terminal from './Terminal';
 import type { TerminalHandle } from './Terminal';
 import type { WsTerminalMessage } from './terminal-types';
 import styles from './TerminalTabs.module.css';
-
-const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080';
 
 interface SessionWs {
   ws: WsManager;

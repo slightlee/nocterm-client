@@ -1,6 +1,6 @@
 import type { ApiResponse } from '../types';
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080';
+export const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080';
 
 /** 后端统一成功响应码 */
 const SUCCESS_CODE = '000000';
@@ -43,4 +43,8 @@ export function post<T>(url: string, body?: unknown): Promise<T> {
     method: 'POST',
     body: body ? JSON.stringify(body) : undefined,
   });
+}
+
+export function del<T>(url: string): Promise<T> {
+  return request<T>(url, { method: 'DELETE' });
 }
