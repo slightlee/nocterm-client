@@ -132,7 +132,7 @@
 
 > 完成 AI 对话界面，后端实现 AI Agent 服务。采用持久会话模型。
 
-- [ ] **4.1 AI 类型定义** — `components/ai/ai-types.ts`
+- [x] **4.1 AI 类型定义** — `components/ai/ai-types.ts`
   - `AiMessage`、`AiSession`、`AiStreamChunk`、`ToolCall`、`ToolConfirmRequest`
 - [ ] **4.2 AI API** — `components/ai/ai-api.ts`
   - `POST /ai/chat`（SSE 流式响应）
