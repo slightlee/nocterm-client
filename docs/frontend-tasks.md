@@ -139,7 +139,7 @@
   - `GET /ai/sessions`、`DELETE /ai/sessions/{sessionId}`
 - [x] **4.3 AI Store** — `components/ai/ai-store.ts`
   - 会话列表、当前会话、消息列表、流式状态
-- [ ] **4.4 ChatMessages** — `components/ai/ChatMessages.tsx`
+- [x] **4.4 ChatMessages** — `components/ai/ChatMessages.tsx`
   - 消息列表：用户消息 + AI 消息
   - Markdown 渲染、代码高亮、打字指示器（三个跳动的点）
 - [ ] **4.5 ChatInput** — `components/ai/ChatInput.tsx`
