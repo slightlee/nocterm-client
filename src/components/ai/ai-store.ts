@@ -1,0 +1,82 @@
+import { create } from 'zustand';
+import type { AiMessage, AiSession } from './ai-types';
+
+interface AiState {
+  /** 所有会话列表 */
+  sessions: AiSession[];
+  /** 当前活跃会话 ID */
+  activeSessionId: string | null;
+  /** 当前会话的消息列表 */
+  messages: AiMessage[];
+  /** 是否正在等待 AI 响应 */
+  isStreaming: boolean;
+
+  // ---- 会话操作 ----
+  /** 加载会话列表 */
+  setSessions: (sessions: AiSession[]) => void;
+  /** 切换当前会话 */
+  setActiveSession: (sessionId: string) => void;
+  /** 添加新会话 */
+  addSession: (session: AiSession) => void;
+  /** 删除会话 */
+  removeSession: (sessionId: string) => void;
+
+  // ---- 消息操作 ----
+  /** 设置当前会话消息 */
+  setMessages: (messages: AiMessage[]) => void;
+  /** 添加消息 */
+  addMessage: (message: AiMessage) => void;
+  /** 更新消息（用于流式追加内容） */
+  updateMessage: (messageId: string, updates: Partial<AiMessage>) => void;
+
+  // ---- 流式状态 ----
+  setStreaming: (streaming: boolean) => void;
+}
+
+export const useAiStore = create<AiState>()((set, get) => ({
+  sessions: [],
+  activeSessionId: null,
+  messages: [],
+  isStreaming: false,
+
+  setSessions: (sessions) => set({ sessions }),
+
+  setActiveSession: (sessionId) => {
+    set({ activeSessionId: sessionId, messages: [], isStreaming: false });
+  },
+
+  addSession: (session) => {
+    set({ sessions: [session, ...get().sessions] });
+  },
+
+  removeSession: (sessionId) => {
+    const { sessions, activeSessionId } = get();
+    const remaining = sessions.filter((s) => s.sessionId !== sessionId);
+
+    if (activeSessionId === sessionId) {
+      const next = remaining[0] ?? null;
+      set({
+        sessions: remaining,
+        activeSessionId: next?.sessionId ?? null,
+        messages: [],
+        isStreaming: false,
+      });
+    } else {
+      set({ sessions: remaining });
+    }
+  },
+
+  setMessages: (messages) => set({ messages }),
+
+  addMessage: (message) => {
+    set({ messages: [...get().messages, message] });
+  },
+
+  updateMessage: (messageId, updates) => {
+    set({
+      messages: get().messages.map((m) => (m.id === messageId ? { ...m, ...updates } : m)),
+    });
+  },
+
+  setStreaming: (isStreaming) => set({ isStreaming }),
+}));

@@ -137,7 +137,7 @@
 - [x] **4.2 AI API** — `components/ai/ai-api.ts`
   - `POST /ai/chat`（SSE 流式响应）
   - `GET /ai/sessions`、`DELETE /ai/sessions/{sessionId}`
-- [ ] **4.3 AI Store** — `components/ai/ai-store.ts`
+- [x] **4.3 AI Store** — `components/ai/ai-store.ts`
   - 会话列表、当前会话、消息列表、流式状态
 - [ ] **4.4 ChatMessages** — `components/ai/ChatMessages.tsx`
   - 消息列表：用户消息 + AI 消息
