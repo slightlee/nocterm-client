@@ -1,8 +1,9 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { useResize } from '../shared/hooks/useResize';
 import ResizeHandle from '../shared/components/ResizeHandle';
 import ChatMessages from '../components/ai/ChatMessages';
 import ChatInput from '../components/ai/ChatInput';
+import SessionHistory from '../components/ai/SessionHistory';
 import { useAiStore } from '../components/ai/ai-store';
 import { chatStream } from '../components/ai/ai-api';
 import type { AiMessage, AiStreamChunk } from '../components/ai/ai-types';
@@ -29,13 +30,21 @@ function AIPanel({
     onWidthChange,
   });
 
+  const [showHistory, setShowHistory] = useState(false);
   const isStreaming = useAiStore((s) => s.isStreaming);
   const activeSessionId = useAiStore((s) => s.activeSessionId);
+  const model = useAiStore((s) => s.model);
   const addMessage = useAiStore((s) => s.addMessage);
   const updateMessage = useAiStore((s) => s.updateMessage);
   const setStreaming = useAiStore((s) => s.setStreaming);
   const addSession = useAiStore((s) => s.addSession);
   const initSession = useAiStore((s) => s.initSession);
+  const setActiveSession = useAiStore((s) => s.setActiveSession);
+
+  const handleNewChat = useCallback(() => {
+    setActiveSession('');
+    setShowHistory(false);
+  }, [setActiveSession]);
 
   const handleSend = useCallback(
     (text: string) => {
@@ -65,9 +74,9 @@ function AIPanel({
 
       chatStream(
         {
-          sessionId: activeSessionId ?? undefined,
+          sessionId: activeSessionId || undefined,
           message: text,
-          model: 'anthropic/mimo-v2.5-pro',
+          model,
         },
         (chunk: AiStreamChunk) => {
           if (chunk.type === 'thinking' && chunk.content) {
@@ -85,7 +94,7 @@ function AIPanel({
               addSession({
                 sessionId: chunk.sessionId,
                 title: text.slice(0, 50),
-                model: 'anthropic/mimo-v2.5-pro',
+                model,
                 createdAt: new Date().toISOString(),
                 updatedAt: new Date().toISOString(),
               });
@@ -101,7 +110,6 @@ function AIPanel({
         }
       )
         .then(() => {
-          // 流正常结束但没收到 done chunk 时保底重置
           if (useAiStore.getState().isStreaming) {
             updateMessage(aiMessageId, { status: 'done' });
             setStreaming(false);
@@ -115,7 +123,7 @@ function AIPanel({
           setStreaming(false);
         });
     },
-    [activeSessionId, addMessage, updateMessage, setStreaming, addSession, initSession]
+    [activeSessionId, addMessage, updateMessage, setStreaming, addSession, initSession, model]
   );
 
   return (
@@ -130,13 +138,17 @@ function AIPanel({
             <span className={styles.badge}>BETA</span>
           </div>
           <div className={styles.headerActions}>
-            <button className={styles.headerBtn} title="History">
+            <button
+              className={styles.headerBtn}
+              title="History"
+              onClick={() => setShowHistory(!showHistory)}
+            >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <circle cx="12" cy="12" r="10" />
                 <polyline points="12 6 12 12 16 14" />
               </svg>
             </button>
-            <button className={styles.headerBtn} title="New Chat">
+            <button className={styles.headerBtn} title="New Chat" onClick={handleNewChat}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25z" />
                 <path d="M20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
@@ -145,11 +157,15 @@ function AIPanel({
           </div>
         </div>
 
-        {/* Messages */}
-        <ChatMessages />
-
-        {/* Input */}
-        <ChatInput onSend={handleSend} disabled={isStreaming} />
+        {/* Content: History or Chat */}
+        {showHistory ? (
+          <SessionHistory onClose={() => setShowHistory(false)} />
+        ) : (
+          <>
+            <ChatMessages />
+            <ChatInput onSend={handleSend} disabled={isStreaming} model={model} />
+          </>
+        )}
       </div>
     </aside>
   );
