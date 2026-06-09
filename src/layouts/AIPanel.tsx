@@ -1,9 +1,14 @@
+import { useCallback } from 'react';
 import { useResize } from '../shared/hooks/useResize';
 import ResizeHandle from '../shared/components/ResizeHandle';
+import ChatMessages from '../components/ai/ChatMessages';
+import ChatInput from '../components/ai/ChatInput';
+import { useAiStore } from '../components/ai/ai-store';
+import { chatStream } from '../components/ai/ai-api';
+import type { AiMessage, AiStreamChunk } from '../components/ai/ai-types';
 import styles from './AIPanel.module.css';
 
 interface AIPanelProps {
-  children?: React.ReactNode;
   defaultWidth?: number;
   minWidth?: number;
   maxWidth?: number;
@@ -11,7 +16,6 @@ interface AIPanelProps {
 }
 
 function AIPanel({
-  children,
   defaultWidth = 400,
   minWidth = 340,
   maxWidth = 600,
@@ -24,6 +28,95 @@ function AIPanel({
     direction: 'left',
     onWidthChange,
   });
+
+  const isStreaming = useAiStore((s) => s.isStreaming);
+  const activeSessionId = useAiStore((s) => s.activeSessionId);
+  const addMessage = useAiStore((s) => s.addMessage);
+  const updateMessage = useAiStore((s) => s.updateMessage);
+  const setStreaming = useAiStore((s) => s.setStreaming);
+  const addSession = useAiStore((s) => s.addSession);
+  const initSession = useAiStore((s) => s.initSession);
+
+  const handleSend = useCallback(
+    (text: string) => {
+      const userMessage: AiMessage = {
+        id: crypto.randomUUID(),
+        role: 'user',
+        content: [{ type: 'text', text }],
+        status: 'done',
+        createdAt: Date.now(),
+      };
+      addMessage(userMessage);
+
+      // 创建 AI 回复占位
+      const aiMessageId = crypto.randomUUID();
+      const aiMessage: AiMessage = {
+        id: aiMessageId,
+        role: 'assistant',
+        content: [],
+        status: 'streaming',
+        createdAt: Date.now(),
+      };
+      addMessage(aiMessage);
+      setStreaming(true);
+
+      let fullText = '';
+      let fullThinking = '';
+
+      chatStream(
+        {
+          sessionId: activeSessionId ?? undefined,
+          message: text,
+          model: 'anthropic/mimo-v2.5-pro',
+        },
+        (chunk: AiStreamChunk) => {
+          if (chunk.type === 'thinking' && chunk.content) {
+            fullThinking += chunk.content;
+            updateMessage(aiMessageId, { thinking: fullThinking });
+          } else if (chunk.type === 'text' && chunk.content) {
+            fullText += chunk.content;
+            updateMessage(aiMessageId, {
+              content: [{ type: 'text', text: fullText }],
+            });
+          } else if (chunk.type === 'done') {
+            updateMessage(aiMessageId, { status: 'done' });
+            setStreaming(false);
+            if (!activeSessionId && chunk.sessionId) {
+              addSession({
+                sessionId: chunk.sessionId,
+                title: text.slice(0, 50),
+                model: 'anthropic/mimo-v2.5-pro',
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              });
+              initSession(chunk.sessionId);
+            }
+          } else if (chunk.type === 'error') {
+            updateMessage(aiMessageId, {
+              status: 'error',
+              content: [{ type: 'text', text: chunk.content ?? '请求失败' }],
+            });
+            setStreaming(false);
+          }
+        }
+      )
+        .then(() => {
+          // 流正常结束但没收到 done chunk 时保底重置
+          if (useAiStore.getState().isStreaming) {
+            updateMessage(aiMessageId, { status: 'done' });
+            setStreaming(false);
+          }
+        })
+        .catch(() => {
+          updateMessage(aiMessageId, {
+            status: 'error',
+            content: [{ type: 'text', text: '请求失败' }],
+          });
+          setStreaming(false);
+        });
+    },
+    [activeSessionId, addMessage, updateMessage, setStreaming, addSession, initSession]
+  );
 
   return (
     <aside className={styles.aiPanel} style={{ width }}>
@@ -52,25 +145,11 @@ function AIPanel({
           </div>
         </div>
 
-        {/* Messages area */}
-        <div className={styles.messages}>
-          {children || (
-            <div className={styles.emptyState}>
-              <div className={styles.emptyIcon}>✦</div>
-              <div className={styles.emptyText}>Ask Nocterm anything</div>
-            </div>
-          )}
-        </div>
+        {/* Messages */}
+        <ChatMessages />
 
-        {/* Input area */}
-        <div className={styles.inputArea}>
-          <div className={styles.inputBox}>
-            <textarea className={styles.input} placeholder="Ask Nocterm anything..." rows={1} />
-            <div className={styles.inputControls}>
-              <span className={styles.inputHint}>Enter to send</span>
-            </div>
-          </div>
-        </div>
+        {/* Input */}
+        <ChatInput onSend={handleSend} disabled={isStreaming} />
       </div>
     </aside>
   );

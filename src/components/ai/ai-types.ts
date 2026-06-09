@@ -20,7 +20,7 @@ export interface ImagePart {
   mimeType?: string;
 }
 
-/** 消息内容（文本与图片混合） */
+/** 消息内容（文本与图片混合，UI 展示用） */
 export type ContentPart = TextPart | ImagePart;
 
 /** 工具调用 */
@@ -40,8 +40,10 @@ export interface ToolCall {
 export interface AiMessage {
   id: string;
   role: MessageRole;
-  /** 消息内容（文本与图片混合） */
+  /** 消息内容（文本与图片混合，UI 展示用） */
   content: ContentPart[];
+  /** 思考过程（thinking 类型累积） */
+  thinking?: string;
   status: MessageStatus;
   /** 工具调用列表（assistant 消息） */
   toolCalls?: ToolCall[];
@@ -52,15 +54,14 @@ export interface AiMessage {
 
 // ====== 会话 ======
 
-/** AI 会话 */
+/** AI 会话（对应后端 AiSessionDTO） */
 export interface AiSession {
   sessionId: string;
   title: string;
-  /** 关联的服务器连接 ID（可选，指定后 Agent 可操作该服务器） */
-  connectionId?: string;
-  messageCount: number;
-  createdAt: number;
-  updatedAt: number;
+  /** 模型标识 */
+  model: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 // ====== SSE 流式响应 ======
@@ -68,18 +69,17 @@ export interface AiSession {
 /** 流式块类型 */
 export type StreamChunkType = 'thinking' | 'text' | 'tool_call' | 'tool_result' | 'error' | 'done';
 
-/** 流式响应块 */
+/** 流式响应块（对应后端 AiChatStreamChunk） */
 export interface AiStreamChunk {
+  /** 会话 ID */
+  sessionId: string;
   type: StreamChunkType;
-  /** 文本内容（thinking / text 类型） */
+  /** 文本内容（thinking / text 类型）/ 工具调用参数（tool_call 类型）/ 错误信息（error 类型） */
   content?: string;
-  /** 工具调用信息（tool_call 类型） */
-  toolCall?: ToolCall;
+  /** 工具名称（tool_call 类型） */
+  toolName?: string;
   /** 工具执行结果（tool_result 类型） */
-  toolCallId?: string;
   toolResult?: string;
-  /** 错误信息（error 类型） */
-  message?: string;
 }
 
 // ====== 工具确认 ======
@@ -101,13 +101,24 @@ export type ToolConfirmAction = 'approve' | 'reject';
 
 // ====== API 请求/响应 ======
 
-/** 发送消息请求 */
+/** 对话上下文（对应后端 AiContextDTO） */
+export interface AiContext {
+  /** 来源终端的连接 ID */
+  connectionId?: string;
+  /** 终端选中的文本 */
+  terminalOutput?: string;
+}
+
+/** 发送消息请求（对应后端 AiChatReqDTO） */
 export interface ChatRequest {
-  sessionId: string;
-  /** 消息内容（文本与图片混合） */
-  message: ContentPart[];
-  /** 可选上下文（如终端选中文本） */
-  context?: string;
+  /** 会话 ID（可选，不传则新建会话） */
+  sessionId?: string;
+  /** 用户消息 */
+  message: string;
+  /** 对话上下文 */
+  context?: AiContext;
+  /** 模型标识，格式 provider/model */
+  model: string;
 }
 
 /** 模型信息 */

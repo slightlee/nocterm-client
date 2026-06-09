@@ -18,6 +18,8 @@ interface AiState {
   setActiveSession: (sessionId: string) => void;
   /** 添加新会话 */
   addSession: (session: AiSession) => void;
+  /** 初始化会话 ID（不清空消息，用于首个会话创建） */
+  initSession: (sessionId: string) => void;
   /** 删除会话 */
   removeSession: (sessionId: string) => void;
 
@@ -47,6 +49,10 @@ export const useAiStore = create<AiState>()((set, get) => ({
 
   addSession: (session) => {
     set({ sessions: [session, ...get().sessions] });
+  },
+
+  initSession: (sessionId) => {
+    set({ activeSessionId: sessionId });
   },
 
   removeSession: (sessionId) => {

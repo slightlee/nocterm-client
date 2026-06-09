@@ -142,7 +142,7 @@
 - [x] **4.4 ChatMessages** — `components/ai/ChatMessages.tsx`
   - 消息列表：用户消息 + AI 消息
   - Markdown 渲染、代码高亮、打字指示器（三个跳动的点）
-- [ ] **4.5 ChatInput** — `components/ai/ChatInput.tsx`
+- [x] **4.5 ChatInput** — `components/ai/ChatInput.tsx`
   - 自动调整高度、Enter 发送、Shift+Enter 换行
 - [ ] **4.6 ModelSelector** — `components/ai/ModelSelector.tsx`
   - 基于 `@radix-ui/react-dropdown-menu` 封装
