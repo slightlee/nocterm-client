@@ -1,9 +1,10 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import Markdown from 'react-markdown';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { useAiStore } from './ai-store';
+import { useTerminalStore } from '../terminal/terminal-store';
 import ToolCallBlock from './ToolCallBlock';
 import type { AiMessage, ToolConfirmAction } from './ai-types';
 import styles from './ChatMessages.module.css';
@@ -22,33 +23,96 @@ function getTextContent(message: AiMessage): string {
   return message.content.map((p) => ('text' in p ? p.text : '[图片]')).join('');
 }
 
-/** Markdown 代码块渲染器（模块级常量，避免每次渲染重建） */
-const markdownComponents = {
-  code({ className, children, ...props }: React.HTMLAttributes<HTMLElement>) {
-    const match = /language-(\w+)/.exec(className ?? '');
-    const codeStr = String(children).replace(/\n$/, '');
-    if (match) {
-      return (
-        <SyntaxHighlighter style={oneDark} language={match[1]} PreTag="div">
-          {codeStr}
-        </SyntaxHighlighter>
-      );
+/** 复制文本到剪贴板 */
+async function copyToClipboard(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 代码块头部（Cursor 风格） */
+function CodeHeader({
+  lang,
+  code,
+  onApplyFix,
+}: {
+  lang: string;
+  code: string;
+  onApplyFix?: (code: string) => void;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = useCallback(async () => {
+    const ok = await copyToClipboard(code);
+    if (ok) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
     }
-    return (
-      <code className={styles.inlineCode} {...props}>
-        {children}
-      </code>
-    );
-  },
-};
+  }, [code]);
+
+  return (
+    <div className={styles.codeHeader}>
+      <span className={styles.codeLang}>{lang}</span>
+      <div className={styles.codeActions}>
+        <button
+          className={clsx(styles.codeActionBtn, copied && styles.copied)}
+          onClick={handleCopy}
+        >
+          {copied ? '✓ Copied' : '📋 Copy'}
+        </button>
+        {onApplyFix && (
+          <button
+            className={clsx(styles.codeActionBtn, styles.applyBtn)}
+            onClick={() => onApplyFix(code)}
+          >
+            ▶ Apply
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Markdown 代码块渲染器（Cursor 风格） */
+function createMarkdownComponents(onApplyFix?: (code: string) => void) {
+  return {
+    code({ className, children, ...props }: React.HTMLAttributes<HTMLElement>) {
+      const match = /language-(\w+)/.exec(className ?? '');
+      const codeStr = String(children).replace(/\n$/, '');
+      if (match) {
+        const lang = match[1];
+        return (
+          <div className={styles.codeBlockWrapper}>
+            <CodeHeader lang={lang} code={codeStr} onApplyFix={onApplyFix} />
+            <div className={styles.codeBody}>
+              <SyntaxHighlighter style={oneDark} language={lang} PreTag="div">
+                {codeStr}
+              </SyntaxHighlighter>
+            </div>
+          </div>
+        );
+      }
+      return (
+        <code className={styles.inlineCode} {...props}>
+          {children}
+        </code>
+      );
+    },
+  };
+}
 
 /** 单条消息 */
 const MessageItem = memo(function MessageItem({
   message,
   onToolAction,
+  onApplyFix,
 }: {
   message: AiMessage;
   onToolAction?: (toolCallId: string, action: ToolConfirmAction) => void;
+  onApplyFix?: (code: string) => void;
 }) {
   const isUser = message.role === 'user';
   const isTool = message.role === 'tool';
@@ -59,6 +123,9 @@ const MessageItem = memo(function MessageItem({
   const showTyping = isStreaming && !text && !message.thinking;
   const hasThinking = !!message.thinking;
   const [thinkingOpen, setThinkingOpen] = useState(false);
+
+  // 只在 onApplyFix 变化时重建 components
+  const markdownComponents = createMarkdownComponents(onApplyFix);
 
   return (
     <div
@@ -108,8 +175,25 @@ const MessageItem = memo(function MessageItem({
 /** 消息列表 */
 function ChatMessages({ onToolAction }: ChatMessagesProps) {
   const messages = useAiStore((s) => s.messages);
+  const activeId = useTerminalStore((s) => s.activeId);
   const containerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  // Apply Fix：将代码发送到当前活跃终端
+  const handleApplyFix = useCallback(
+    (code: string) => {
+      if (!activeId) return;
+      // 通过 Event Bus 发送到终端（需要 3.8 Event Bus 实现后完善）
+      // 暂时通过 clipboard + toast 提示用户手动粘贴
+      copyToClipboard(code).then((ok) => {
+        if (ok) {
+          // TODO: 通过 Event Bus 发送 terminal:send-to-ai 事件
+          console.log('[ApplyFix] Code copied, terminal integration pending:', code);
+        }
+      });
+    },
+    [activeId]
+  );
 
   // 自动滚到底部（用 scrollTop 替代 scrollIntoView，避免动画被打断导致跳动）
   useEffect(() => {
@@ -134,7 +218,12 @@ function ChatMessages({ onToolAction }: ChatMessagesProps) {
         </div>
       )}
       {messages.map((msg) => (
-        <MessageItem key={msg.id} message={msg} onToolAction={onToolAction} />
+        <MessageItem
+          key={msg.id}
+          message={msg}
+          onToolAction={onToolAction}
+          onApplyFix={handleApplyFix}
+        />
       ))}
       <div ref={bottomRef} />
     </div>

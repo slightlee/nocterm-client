@@ -242,3 +242,83 @@
 .content a:hover {
   text-decoration: underline;
 }
+
+/* ---- 代码块（Cursor 风格）---- */
+.codeBlockWrapper {
+  position: relative;
+  margin: 6px 0;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--border-primary);
+}
+
+.codeHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-primary);
+}
+
+.codeLang {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  text-transform: lowercase;
+}
+
+.codeActions {
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.codeBlockWrapper:hover .codeActions {
+  opacity: 1;
+}
+
+.codeActionBtn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: none;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  font-size: 11px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.codeActionBtn:hover {
+  background: var(--border-primary);
+  color: var(--text-primary);
+}
+
+.codeActionBtn.copied {
+  color: var(--accent-green);
+}
+
+.codeActionBtn.applyBtn {
+  background: var(--accent-blue);
+  color: #fff;
+}
+
+.codeActionBtn.applyBtn:hover {
+  background: var(--accent-blue-hover, #1a8cff);
+}
+
+.codeBody {
+  /* 移除 SyntaxHighlighter 默认边距 */
+}
+
+.codeBody > div {
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+}

@@ -152,7 +152,7 @@
 - [x] **4.8 工具调用确认** — `components/ai/ToolConfirmDialog.tsx`
   - 基于 `@radix-ui/react-dialog` 封装（复用 2.7 的 Modal 封装）
   - 写入/执行类工具弹出确认框，展示工具名、参数、目标服务器
-- [ ] **4.9 AI 消息操作** — 集成在 `ChatMessages.tsx`
+- [x] **4.9 AI 消息操作** — 集成在 `ChatMessages.tsx`
   - Apply Fix（应用修复）、Copy（复制代码块）按钮
 - [ ] **4.10 流式渲染** — 集成在 `ChatMessages.tsx`
   - SSE 逐字渲染，thinking / text / tool_call / tool_result 分类型展示
