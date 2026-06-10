@@ -18,6 +18,14 @@
   animation: slide-up 0.2s ease;
 }
 
+.msg.error .content {
+  background: rgb(248 81 73 / 10%);
+  border: 1px solid rgb(248 81 73 / 30%);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  color: var(--accent-red);
+}
+
 @keyframes slide-up {
   from {
     opacity: 0;
@@ -143,6 +151,97 @@
   overflow-y: auto;
 }
 
+/* ---- 工具调用 ---- */
+.toolCall {
+  margin-bottom: 8px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.toolHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  font-size: 11px;
+}
+
+.toolIcon {
+  font-size: 12px;
+}
+
+.toolName {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+}
+
+.toolStatus {
+  margin-left: auto;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-weight: 500;
+}
+
+.toolPending {
+  background: rgb(88 166 255 / 15%);
+  color: var(--accent-blue);
+}
+
+.toolSuccess {
+  background: rgb(63 185 80 / 15%);
+  color: var(--accent-green);
+}
+
+.toolError {
+  background: rgb(248 81 73 / 15%);
+  color: var(--accent-red);
+}
+
+.toolRejected {
+  background: rgb(210 153 34 / 15%);
+  color: var(--accent-orange);
+}
+
+.toolResult {
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--bg-primary);
+  border-top: 1px solid var(--border-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  max-height: 300px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+
+.resultWrapper {
+  border-top: 1px solid var(--border-primary);
+}
+
+.resultToggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 5px 10px;
+  border: none;
+  background: var(--bg-primary);
+  color: var(--text-tertiary);
+  font-size: 11px;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.resultToggle:hover {
+  color: var(--text-secondary);
+}
+
 /* ---- 打字指示器 ---- */
 .typingDots {
   display: flex;
@@ -202,7 +301,7 @@
 
 /* ---- Markdown 内容 ---- */
 .content pre {
-  background: #282c34;
+  background: var(--code-block-bg);
   border: 1px solid var(--border-primary);
   border-radius: var(--radius-md);
   padding: 8px 10px;
@@ -211,13 +310,13 @@
   font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1.5;
-  color: #abb2bf;
+  color: var(--code-block-text);
 }
 
 .content pre code {
   background: none;
   padding: 0;
-  color: #abb2bf;
+  color: var(--code-block-text);
 }
 
 .content ul,

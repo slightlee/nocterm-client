@@ -4,9 +4,10 @@ import ResizeHandle from '../shared/components/ResizeHandle';
 import ChatMessages from '../components/ai/ChatMessages';
 import ChatInput from '../components/ai/ChatInput';
 import SessionHistory from '../components/ai/SessionHistory';
+import ToolConfirmDialog from '../components/ai/ToolConfirmDialog';
+import ContextBanner from '../components/ai/ContextBanner';
+import { useAiChat } from '../components/ai/useAiChat';
 import { useAiStore } from '../components/ai/ai-store';
-import { chatStream } from '../components/ai/ai-api';
-import type { AiMessage, AiStreamChunk } from '../components/ai/ai-types';
 import styles from './AIPanel.module.css';
 
 interface AIPanelProps {
@@ -31,100 +32,12 @@ function AIPanel({
   });
 
   const [showHistory, setShowHistory] = useState(false);
-  const isStreaming = useAiStore((s) => s.isStreaming);
-  const activeSessionId = useAiStore((s) => s.activeSessionId);
-  const model = useAiStore((s) => s.model);
-  const addMessage = useAiStore((s) => s.addMessage);
-  const updateMessage = useAiStore((s) => s.updateMessage);
-  const setStreaming = useAiStore((s) => s.setStreaming);
-  const addSession = useAiStore((s) => s.addSession);
-  const initSession = useAiStore((s) => s.initSession);
-  const setActiveSession = useAiStore((s) => s.setActiveSession);
+  const { handleSend, handleToolConfirm, toolConfirm, isStreaming, activeConnection } = useAiChat();
 
   const handleNewChat = useCallback(() => {
-    setActiveSession('');
+    useAiStore.getState().setActiveSession('');
     setShowHistory(false);
-  }, [setActiveSession]);
-
-  const handleSend = useCallback(
-    (text: string) => {
-      const userMessage: AiMessage = {
-        id: crypto.randomUUID(),
-        role: 'user',
-        content: [{ type: 'text', text }],
-        status: 'done',
-        createdAt: Date.now(),
-      };
-      addMessage(userMessage);
-
-      // 创建 AI 回复占位
-      const aiMessageId = crypto.randomUUID();
-      const aiMessage: AiMessage = {
-        id: aiMessageId,
-        role: 'assistant',
-        content: [],
-        status: 'streaming',
-        createdAt: Date.now(),
-      };
-      addMessage(aiMessage);
-      setStreaming(true);
-
-      let fullText = '';
-      let fullThinking = '';
-
-      chatStream(
-        {
-          sessionId: activeSessionId || undefined,
-          message: text,
-          model,
-        },
-        (chunk: AiStreamChunk) => {
-          if (chunk.type === 'thinking' && chunk.content) {
-            fullThinking += chunk.content;
-            updateMessage(aiMessageId, { thinking: fullThinking });
-          } else if (chunk.type === 'text' && chunk.content) {
-            fullText += chunk.content;
-            updateMessage(aiMessageId, {
-              content: [{ type: 'text', text: fullText }],
-            });
-          } else if (chunk.type === 'done') {
-            updateMessage(aiMessageId, { status: 'done' });
-            setStreaming(false);
-            if (!activeSessionId && chunk.sessionId) {
-              addSession({
-                sessionId: chunk.sessionId,
-                title: text.slice(0, 50),
-                model,
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-              });
-              initSession(chunk.sessionId);
-            }
-          } else if (chunk.type === 'error') {
-            updateMessage(aiMessageId, {
-              status: 'error',
-              content: [{ type: 'text', text: chunk.content ?? '请求失败' }],
-            });
-            setStreaming(false);
-          }
-        }
-      )
-        .then(() => {
-          if (useAiStore.getState().isStreaming) {
-            updateMessage(aiMessageId, { status: 'done' });
-            setStreaming(false);
-          }
-        })
-        .catch(() => {
-          updateMessage(aiMessageId, {
-            status: 'error',
-            content: [{ type: 'text', text: '请求失败' }],
-          });
-          setStreaming(false);
-        });
-    },
-    [activeSessionId, addMessage, updateMessage, setStreaming, addSession, initSession, model]
-  );
+  }, []);
 
   return (
     <aside className={styles.aiPanel} style={{ width }}>
@@ -157,16 +70,22 @@ function AIPanel({
           </div>
         </div>
 
+        {/* Context Banner */}
+        <ContextBanner connection={activeConnection} />
+
         {/* Content: History or Chat */}
         {showHistory ? (
           <SessionHistory onClose={() => setShowHistory(false)} />
         ) : (
           <>
             <ChatMessages />
-            <ChatInput onSend={handleSend} disabled={isStreaming} model={model} />
+            <ChatInput onSend={handleSend} disabled={isStreaming} />
           </>
         )}
       </div>
+
+      {/* Tool Confirm Dialog */}
+      <ToolConfirmDialog request={toolConfirm} onAction={handleToolConfirm} />
     </aside>
   );
 }

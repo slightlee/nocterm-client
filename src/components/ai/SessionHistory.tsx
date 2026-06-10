@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAiStore } from './ai-store';
 import { getSessions, deleteSession } from './ai-api';
+import { showToast } from '../../shared/components/Toast';
 import type { AiSession } from './ai-types';
 import styles from './SessionHistory.module.css';
 
@@ -20,7 +21,9 @@ function SessionHistory({ onClose }: SessionHistoryProps) {
   useEffect(() => {
     getSessions()
       .then(setSessions)
-      .catch(() => {});
+      .catch((err: Error) => {
+        showToast('error', `加载会话列表失败: ${err.message}`);
+      });
   }, [setSessions]);
 
   const filtered = sessions.filter(
@@ -36,7 +39,9 @@ function SessionHistory({ onClose }: SessionHistoryProps) {
     e.stopPropagation();
     deleteSession(sessionId)
       .then(() => removeSession(sessionId))
-      .catch(() => {});
+      .catch((err: Error) => {
+        showToast('error', `删除会话失败: ${err.message}`);
+      });
   };
 
   return (

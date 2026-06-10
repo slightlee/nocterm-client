@@ -149,7 +149,7 @@
   - 模型下拉选择（Claude Sonnet / Opus / GPT-4o / DeepSeek）
 - [x] **4.7 SessionHistory** — `components/ai/SessionHistory.tsx`
   - 会话历史列表：搜索、切换、删除、新建
-- [ ] **4.8 工具调用确认** — `components/ai/ToolConfirmDialog.tsx`
+- [x] **4.8 工具调用确认** — `components/ai/ToolConfirmDialog.tsx`
   - 基于 `@radix-ui/react-dialog` 封装（复用 2.7 的 Modal 封装）
   - 写入/执行类工具弹出确认框，展示工具名、参数、目标服务器
 - [ ] **4.9 AI 消息操作** — 集成在 `ChatMessages.tsx`

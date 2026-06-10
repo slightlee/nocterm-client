@@ -10,6 +10,8 @@ interface AiState {
   messages: AiMessage[];
   /** 是否正在等待 AI 响应 */
   isStreaming: boolean;
+  /** 当前选择的模型标识 */
+  model: string;
 
   // ---- 会话操作 ----
   /** 加载会话列表 */
@@ -33,6 +35,8 @@ interface AiState {
 
   // ---- 流式状态 ----
   setStreaming: (streaming: boolean) => void;
+  // ---- 模型 ----
+  setModel: (model: string) => void;
 }
 
 export const useAiStore = create<AiState>()((set, get) => ({
@@ -40,6 +44,7 @@ export const useAiStore = create<AiState>()((set, get) => ({
   activeSessionId: null,
   messages: [],
   isStreaming: false,
+  model: 'anthropic/mimo-v2.5-pro',
 
   setSessions: (sessions) => set({ sessions }),
 
@@ -85,4 +90,6 @@ export const useAiStore = create<AiState>()((set, get) => ({
   },
 
   setStreaming: (isStreaming) => set({ isStreaming }),
+
+  setModel: (model) => set({ model }),
 }));
