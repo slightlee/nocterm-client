@@ -154,7 +154,7 @@
   - 写入/执行类工具弹出确认框，展示工具名、参数、目标服务器
 - [x] **4.9 AI 消息操作** — 集成在 `ChatMessages.tsx`
   - Apply Fix（应用修复）、Copy（复制代码块）按钮
-- [ ] **4.10 流式渲染** — 集成在 `ChatMessages.tsx`
+- [x] **4.10 流式渲染** — 集成在 `ChatMessages.tsx`
   - SSE 逐字渲染，thinking / text / tool_call / tool_result 分类型展示
 - [ ] **4.11 Terminal→AI 通信** — 监听 Event Bus
   - `terminal:send-to-ai` 事件将终端选中文本填入 AI 输入框

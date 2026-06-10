@@ -164,7 +164,9 @@ const MessageItem = memo(function MessageItem({
           ) : isUser ? (
             <p>{text}</p>
           ) : (
-            <Markdown components={markdownComponents}>{text}</Markdown>
+            <Markdown components={markdownComponents}>
+              {isStreaming && text ? text + '▌' : text}
+            </Markdown>
           )}
         </div>
       </div>
