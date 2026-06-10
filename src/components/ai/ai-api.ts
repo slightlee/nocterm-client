@@ -1,25 +1,5 @@
-import { BASE_URL, del, get } from '../../shared/api/http-client';
-import type { AiSession, AiStreamChunk, ChatRequest } from './ai-types';
-
-/** 单次读取超时（ms），超时视为流中断 */
-const READ_TIMEOUT = 10_000;
-
-/**
- * 创建带超时的读取 Promise。
- * 超时定时器在读取完成后自动清理，避免内存泄漏。
- */
-function readWithTimeout(
-  reader: ReadableStreamDefaultReader<Uint8Array>,
-  timeoutMs: number
-): Promise<ReadableStreamReadResult<Uint8Array>> {
-  let timer: ReturnType<typeof setTimeout>;
-  return Promise.race([
-    reader.read(),
-    new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => reject(new Error('SSE read timeout')), timeoutMs);
-    }),
-  ]).finally(() => clearTimeout(timer));
-}
+import { BASE_URL, del, get, post } from '../../shared/api/http-client';
+import type { AiSession, AiStreamChunk, ChatRequest, ToolActionRequest } from './ai-types';
 
 /**
  * 尝试从响应体中提取错误信息。
@@ -70,7 +50,9 @@ export async function chatStream(
 
   try {
     while (true) {
-      const result = await readWithTimeout(reader, READ_TIMEOUT);
+      // SSE 是长连接，不设单次读取超时
+      // 后端通过心跳 (:keepalive) 保持连接，浏览器原生管理超时
+      const result = await reader.read();
       if (result.done) break;
 
       buffer += decoder.decode(result.value, { stream: true });
@@ -118,4 +100,9 @@ export function getSessions(): Promise<AiSession[]> {
 /** 删除会话 */
 export function deleteSession(sessionId: string): Promise<void> {
   return del<void>(`/api/v1/ai/sessions/${sessionId}`);
+}
+
+/** 提交工具审批结果 */
+export function postToolAction(request: ToolActionRequest): Promise<void> {
+  return post<void>('/api/v1/ai/tool-actions', request);
 }

@@ -24,6 +24,8 @@ export class WsManager {
   private retryCount = 0;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private intentionalClose = false;
+  /** 标记是否已关闭，用于立即停止消息处理 */
+  private closed = false;
 
   constructor(options: WsManagerOptions) {
     this.url = options.url;
@@ -35,12 +37,14 @@ export class WsManager {
 
   connect(): void {
     this.intentionalClose = false;
+    this.closed = false;
     this.retryCount = 0;
     this.doConnect();
   }
 
   close(): void {
     this.intentionalClose = true;
+    this.closed = true;
     this.clearRetry();
     if (this.ws) {
       this.ws.close();
@@ -72,11 +76,11 @@ export class WsManager {
     }
 
     this.ws.onopen = () => {
-      this.retryCount = 0;
       this.notifyStatus('open');
     };
 
     this.ws.onmessage = (e) => {
+      if (this.closed) return;
       if (typeof e.data === 'string') {
         this.onMessage(e.data);
       }

@@ -4,8 +4,13 @@ import Markdown from 'react-markdown';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { useAiStore } from './ai-store';
-import type { AiMessage, ToolCall } from './ai-types';
+import ToolCallBlock from './ToolCallBlock';
+import type { AiMessage, ToolConfirmAction } from './ai-types';
 import styles from './ChatMessages.module.css';
+
+interface ChatMessagesProps {
+  onToolAction?: (toolCallId: string, action: ToolConfirmAction) => void;
+}
 
 /** 格式化时间 */
 function formatTime(ts: number): string {
@@ -16,15 +21,6 @@ function formatTime(ts: number): string {
 function getTextContent(message: AiMessage): string {
   return message.content.map((p) => ('text' in p ? p.text : '[图片]')).join('');
 }
-
-/** 工具状态 → CSS class 映射 */
-const TOOL_STATUS_CLASS: Record<ToolCall['status'], string> = {
-  pending: styles.toolPending,
-  running: styles.toolPending,
-  success: styles.toolSuccess,
-  error: styles.toolError,
-  rejected: styles.toolRejected,
-};
 
 /** Markdown 代码块渲染器（模块级常量，避免每次渲染重建） */
 const markdownComponents = {
@@ -46,31 +42,14 @@ const markdownComponents = {
   },
 };
 
-/** 结果折叠阈值（字符数） */
-const COLLAPSE_THRESHOLD = 200;
-
-/** 可折叠的工具结果 */
-function CollapsibleResult({ content }: { content: string }) {
-  const isLong = content.length > COLLAPSE_THRESHOLD;
-  const [expanded, setExpanded] = useState(!isLong);
-
-  if (!isLong) {
-    return <pre className={styles.toolResult}>{content}</pre>;
-  }
-
-  return (
-    <div className={styles.resultWrapper}>
-      <button className={styles.resultToggle} onClick={() => setExpanded(!expanded)}>
-        <span className={expanded ? styles.chevronOpen : styles.chevron}>▶</span>
-        {expanded ? '收起' : `展开结果 (${content.length} 字符)`}
-      </button>
-      {expanded && <pre className={styles.toolResult}>{content}</pre>}
-    </div>
-  );
-}
-
 /** 单条消息 */
-const MessageItem = memo(function MessageItem({ message }: { message: AiMessage }) {
+const MessageItem = memo(function MessageItem({
+  message,
+  onToolAction,
+}: {
+  message: AiMessage;
+  onToolAction?: (toolCallId: string, action: ToolConfirmAction) => void;
+}) {
   const isUser = message.role === 'user';
   const isTool = message.role === 'tool';
   const name = isUser ? 'You' : isTool ? 'Tool' : 'Nocterm';
@@ -106,16 +85,7 @@ const MessageItem = memo(function MessageItem({ message }: { message: AiMessage 
           </div>
         )}
         {message.toolCalls?.map((tc) => (
-          <div key={tc.id} className={styles.toolCall}>
-            <div className={styles.toolHeader}>
-              <span className={styles.toolIcon}>🔧</span>
-              <span className={styles.toolName}>{tc.name}</span>
-              <span className={clsx(styles.toolStatus, TOOL_STATUS_CLASS[tc.status])}>
-                {tc.status}
-              </span>
-            </div>
-            {tc.result && <CollapsibleResult content={tc.result} />}
-          </div>
+          <ToolCallBlock key={tc.id} toolCall={tc} onAction={onToolAction ?? (() => {})} />
         ))}
         <div className={styles.content}>
           {showTyping ? (
@@ -136,7 +106,7 @@ const MessageItem = memo(function MessageItem({ message }: { message: AiMessage 
 });
 
 /** 消息列表 */
-function ChatMessages() {
+function ChatMessages({ onToolAction }: ChatMessagesProps) {
   const messages = useAiStore((s) => s.messages);
   const containerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -164,7 +134,7 @@ function ChatMessages() {
         </div>
       )}
       {messages.map((msg) => (
-        <MessageItem key={msg.id} message={msg} />
+        <MessageItem key={msg.id} message={msg} onToolAction={onToolAction} />
       ))}
       <div ref={bottomRef} />
     </div>

@@ -26,14 +26,22 @@ export type ContentPart = TextPart | ImagePart;
 /** 工具调用 */
 export interface ToolCall {
   id: string;
+  /** 后端 toolCallId（用于 tool-action 回传） */
+  toolCallId?: string;
   /** 工具名称，如 execute_command、read_file */
   name: string;
   /** 工具参数（JSON 字符串） */
   arguments: string;
+  /** 人类可读描述 */
+  description?: string;
+  /** 风险等级 */
+  riskLevel?: 'low' | 'medium' | 'high';
+  /** 是否需要用户确认 */
+  requiresApproval?: boolean;
   /** 执行结果，tool_result 类型消息填充 */
   result?: string;
   /** 执行状态 */
-  status: 'pending' | 'running' | 'success' | 'error' | 'rejected';
+  status: 'pending' | 'running' | 'success' | 'error' | 'rejected' | 'blocked' | 'expired';
 }
 
 /** AI 消息 */
@@ -80,12 +88,23 @@ export interface AiStreamChunk {
   toolName?: string;
   /** 工具执行结果（tool_result 类型） */
   toolResult?: string;
+  /** 工具调用 ID（tool_call / tool_result 类型） */
+  toolCallId?: string;
+  /** 风险等级（tool_call 类型） */
+  riskLevel?: 'low' | 'medium' | 'high';
+  /** 是否需要用户确认（tool_call 类型） */
+  requiresApproval?: boolean;
+  /** 人类可读描述（tool_call 类型） */
+  description?: string;
+  /** 工具结果状态（tool_result 类型扩展） */
+  status?: 'success' | 'error' | 'rejected' | 'blocked' | 'expired';
 }
 
 // ====== 工具确认 ======
 
 /** 工具确认请求 */
 export interface ToolConfirmRequest {
+  /** 后端 toolCallId */
   toolCallId: string;
   toolName: string;
   /** 工具参数 */
@@ -94,10 +113,21 @@ export interface ToolConfirmRequest {
   connectionName?: string;
   /** 风险等级 */
   riskLevel: 'low' | 'medium' | 'high';
+  /** 是否需要用户确认 */
+  requiresApproval: boolean;
+  /** 人类可读描述 */
+  description: string;
 }
 
 /** 工具确认响应 */
 export type ToolConfirmAction = 'approve' | 'reject';
+
+/** 工具审批请求（POST /ai/tool-actions） */
+export interface ToolActionRequest {
+  sessionId: string;
+  toolCallId: string;
+  action: 'approve' | 'reject';
+}
 
 // ====== API 请求/响应 ======
 
@@ -105,6 +135,8 @@ export type ToolConfirmAction = 'approve' | 'reject';
 export interface AiContext {
   /** 来源终端的连接 ID */
   connectionId?: string;
+  /** 终端 ID（用于终端展示 AI 执行结果） */
+  terminalId?: string;
   /** 终端选中的文本 */
   terminalOutput?: string;
 }

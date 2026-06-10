@@ -55,6 +55,9 @@ function TerminalTabs() {
                   handle.write(msg.data);
                 } else if (msg.type === 'error') {
                   handle.write(`\r\n\x1b[31m[Error] ${msg.message}\x1b[0m\r\n`);
+                  // 终端会话已失效，关闭 WebSocket，显示重连按钮
+                  ws.close();
+                  setWsStatus(session.connectionId, 'error');
                 }
               } catch {
                 // 忽略非 JSON 消息
@@ -224,7 +227,7 @@ function TerminalTabs() {
                   ? styles.dotConnected
                   : s.wsStatus === 'connecting'
                     ? styles.dotConnecting
-                    : s.wsStatus === 'error'
+                    : s.wsStatus === 'error' || s.wsStatus === 'closed'
                       ? styles.dotError
                       : ''
               }`}
@@ -272,7 +275,7 @@ function TerminalTabs() {
               />
             </ErrorBoundary>
 
-            {s.wsStatus === 'error' && (
+            {(s.wsStatus === 'error' || s.wsStatus === 'closed') && (
               <div className={styles.disconnectBanner}>
                 <span className={styles.disconnectText}>Connection lost</span>
                 <button

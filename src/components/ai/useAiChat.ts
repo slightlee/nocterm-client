@@ -1,18 +1,20 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef } from 'react';
 import { useAiStore } from './ai-store';
 import { useTerminalStore } from '../terminal/terminal-store';
-import { chatStream } from './ai-api';
-import type { AiMessage, AiStreamChunk, ToolCall, ToolConfirmRequest } from './ai-types';
+import { chatStream, postToolAction } from './ai-api';
+import type { AiMessage, AiStreamChunk, ToolCall, ToolConfirmAction } from './ai-types';
 
 /**
  * AI 对话核心 hook — 封装流式消息收发、工具调用确认等逻辑。
  * 从 AIPanel 中抽取，保持组件只关注布局。
  */
 export function useAiChat() {
-  const [toolConfirm, setToolConfirm] = useState<ToolConfirmRequest | null>(null);
-
-  // 保存当前流式上下文，供 handleToolConfirm 闭包访问
-  const streamCtxRef = useRef<{ aiMessageId: string; toolCalls: ToolCall[] } | null>(null);
+  // 保存当前流式上下文，供 handleToolAction 闭包访问
+  const streamCtxRef = useRef<{
+    aiMessageId: string;
+    toolCalls: ToolCall[];
+    sessionId?: string;
+  } | null>(null);
 
   const isStreaming = useAiStore((s) => s.isStreaming);
   const activeSessionId = useAiStore((s) => s.activeSessionId);
@@ -46,26 +48,34 @@ export function useAiChat() {
     [clearStreamCtx, updateMessage, setStreaming]
   );
 
-  /** 处理工具调用确认/拒绝 */
-  const handleToolConfirm = useCallback(
-    (action: 'approve' | 'reject') => {
+  /** 处理工具审批（用户点击 Allow / Reject） */
+  const handleToolAction = useCallback(
+    (toolCallId: string, action: ToolConfirmAction) => {
       const ctx = streamCtxRef.current;
-      if (ctx) {
-        const target = ctx.toolCalls.find((t) => t.id === toolConfirm?.toolCallId);
-        if (target) {
-          // 创建新对象，避免 mutable 修改
-          const updated: ToolCall = {
-            ...target,
-            status: action === 'approve' ? 'running' : 'rejected',
-          };
-          const newToolCalls = ctx.toolCalls.map((t) => (t.id === updated.id ? updated : t));
-          updateMessage(ctx.aiMessageId, { toolCalls: newToolCalls });
-        }
+      if (!ctx) return;
+
+      const tc = ctx.toolCalls.find((t) => t.toolCallId === toolCallId || t.id === toolCallId);
+      if (!tc) return;
+
+      // 更新本地状态
+      tc.status = action === 'approve' ? 'running' : 'rejected';
+      updateMessage(ctx.aiMessageId, { toolCalls: [...ctx.toolCalls] });
+
+      // 调用后端 API
+      if (ctx.sessionId) {
+        postToolAction({
+          sessionId: ctx.sessionId,
+          toolCallId: tc.toolCallId ?? tc.id,
+          action,
+        }).catch((err: Error) => {
+          // API 调用失败，回退状态
+          tc.status = 'error';
+          tc.result = `审批请求失败: ${err.message}`;
+          updateMessage(ctx.aiMessageId, { toolCalls: [...ctx.toolCalls] });
+        });
       }
-      // TODO: 将用户操作结果回传后端
-      setToolConfirm(null);
     },
-    [toolConfirm, updateMessage]
+    [updateMessage]
   );
 
   /** 发送消息并启动流式接收 */
@@ -98,7 +108,7 @@ export function useAiChat() {
       let fullText = '';
       let fullThinking = '';
       const toolCalls: ToolCall[] = [];
-      streamCtxRef.current = { aiMessageId, toolCalls };
+      streamCtxRef.current = { aiMessageId, toolCalls, sessionId };
 
       /** 流完成时的收尾逻辑 */
       const onDone = (doneSessionId?: string) => {
@@ -116,13 +126,27 @@ export function useAiChat() {
             updatedAt: new Date().toISOString(),
           });
           initSession(doneSessionId);
+          // 更新 streamCtx 中的 sessionId（供后续 tool-action 使用）
+          if (streamCtxRef.current) {
+            streamCtxRef.current.sessionId = doneSessionId;
+          }
         }
       };
 
       // 自动注入连接上下文（有终端连接时）
-      const context = activeTerminal ? { connectionId: activeTerminal.connectionId } : undefined;
+      const context = activeTerminal
+        ? {
+            connectionId: activeTerminal.connectionId,
+            terminalId: activeTerminal.terminalId ?? undefined,
+          }
+        : undefined;
 
       chatStream({ sessionId, message: text, model, context }, (chunk: AiStreamChunk) => {
+        // 后端在每个 chunk 都带 sessionId，新会话时用它更新 ref
+        if (chunk.sessionId && streamCtxRef.current && !streamCtxRef.current.sessionId) {
+          streamCtxRef.current.sessionId = chunk.sessionId;
+        }
+
         if (chunk.type === 'thinking' && chunk.content) {
           fullThinking += chunk.content;
           updateMessage(aiMessageId, { thinking: fullThinking });
@@ -134,25 +158,31 @@ export function useAiChat() {
         } else if (chunk.type === 'tool_call' && chunk.toolName) {
           const tc: ToolCall = {
             id: crypto.randomUUID(),
+            toolCallId: chunk.toolCallId,
             name: chunk.toolName,
             arguments: chunk.content ?? '',
-            status: 'pending',
+            description: chunk.description ?? '',
+            riskLevel: chunk.riskLevel ?? 'medium',
+            requiresApproval: chunk.requiresApproval ?? true,
+            // 高危命令直接标记 blocked，不进入确认流程
+            status: chunk.riskLevel === 'high' ? 'blocked' : 'pending',
           };
           toolCalls.push(tc);
           updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
 
-          setToolConfirm({
-            toolCallId: tc.id,
-            toolName: tc.name,
-            arguments: tc.arguments,
-            riskLevel: 'medium',
-          });
-        } else if (chunk.type === 'tool_result' && chunk.toolResult) {
-          const lastTc = toolCalls[toolCalls.length - 1];
-          if (lastTc) {
-            const updated: ToolCall = { ...lastTc, result: chunk.toolResult, status: 'success' };
-            const idx = toolCalls.length - 1;
-            toolCalls[idx] = updated;
+          // 不需要确认的工具，自动标记为 running（后端会自动执行并返回 tool_result）
+          if (!chunk.requiresApproval) {
+            tc.status = 'running';
+            updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
+          }
+        } else if (chunk.type === 'tool_result' && chunk.toolCallId) {
+          // 根据 toolCallId 匹配工具调用
+          const tc = toolCalls.find(
+            (t) => t.toolCallId === chunk.toolCallId || t.id === chunk.toolCallId
+          );
+          if (tc) {
+            tc.result = chunk.toolResult;
+            tc.status = chunk.status ?? 'success';
             updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
           }
         } else if (chunk.type === 'done') {
@@ -187,8 +217,7 @@ export function useAiChat() {
 
   return {
     handleSend,
-    handleToolConfirm,
-    toolConfirm,
+    handleToolAction,
     isStreaming,
     activeSessionId,
     model,

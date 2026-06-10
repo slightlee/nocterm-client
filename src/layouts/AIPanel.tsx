@@ -4,7 +4,6 @@ import ResizeHandle from '../shared/components/ResizeHandle';
 import ChatMessages from '../components/ai/ChatMessages';
 import ChatInput from '../components/ai/ChatInput';
 import SessionHistory from '../components/ai/SessionHistory';
-import ToolConfirmDialog from '../components/ai/ToolConfirmDialog';
 import ContextBanner from '../components/ai/ContextBanner';
 import { useAiChat } from '../components/ai/useAiChat';
 import { useAiStore } from '../components/ai/ai-store';
@@ -32,7 +31,7 @@ function AIPanel({
   });
 
   const [showHistory, setShowHistory] = useState(false);
-  const { handleSend, handleToolConfirm, toolConfirm, isStreaming, activeConnection } = useAiChat();
+  const { handleSend, handleToolAction, isStreaming, activeConnection } = useAiChat();
 
   const handleNewChat = useCallback(() => {
     useAiStore.getState().setActiveSession('');
@@ -78,14 +77,11 @@ function AIPanel({
           <SessionHistory onClose={() => setShowHistory(false)} />
         ) : (
           <>
-            <ChatMessages />
+            <ChatMessages onToolAction={handleToolAction} />
             <ChatInput onSend={handleSend} disabled={isStreaming} />
           </>
         )}
       </div>
-
-      {/* Tool Confirm Dialog */}
-      <ToolConfirmDialog request={toolConfirm} onAction={handleToolConfirm} />
     </aside>
   );
 }
