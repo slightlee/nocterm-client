@@ -1,0 +1,39 @@
+/* ========================================
+ * FloatingAIButton — 终端选中文本浮动操作按钮
+ * ======================================== */
+
+.floatingBtn {
+  position: absolute;
+  z-index: 100;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  color: #fff;
+  white-space: nowrap;
+  background: linear-gradient(135deg, var(--ai-start), var(--ai-end));
+  border: none;
+  border-radius: var(--radius-md);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 35%);
+  cursor: pointer;
+  transition:
+    transform 0.1s ease,
+    box-shadow 0.1s ease;
+}
+
+.floatingBtn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 45%);
+}
+
+.floatingBtn:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
+}
+
+.icon {
+  flex-shrink: 0;
+}

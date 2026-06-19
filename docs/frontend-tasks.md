@@ -114,10 +114,10 @@
   - WebSocket I/O：发送 `TerminalInput`/`TerminalResize`，接收 `TerminalOutput`/`TerminalError`
 - [x] **3.6 TerminalTabs** — `components/terminal/TerminalTabs.tsx`
   - 多 Tab 切换、新建/关闭 Tab，每个 Tab 对应一个连接
-- [ ] **3.7 FloatingAIButton** — `components/terminal/FloatingAIButton.tsx`
+- [x] **3.7 FloatingAIButton** — `components/terminal/FloatingAIButton.tsx`
   - 选中文本时浮窗 "Send to Nocterm" 按钮
   - 通过 Event Bus `terminal:send-to-ai` 发送到 AI 输入框
-- [ ] **3.8 Event Bus** — `shared/utils/event-bus.ts`
+- [x] **3.8 Event Bus** — `shared/utils/event-bus.ts`
   - 发布/订阅机制，模块间解耦通信
   - 事件：`terminal:send-to-ai`、`connection:open-terminal`
 - [x] **3.9 终端错误处理** — 集成在 `Terminal.tsx`
@@ -156,7 +156,7 @@
   - Apply Fix（应用修复）、Copy（复制代码块）按钮
 - [x] **4.10 流式渲染** — 集成在 `ChatMessages.tsx`
   - SSE 逐字渲染，thinking / text / tool_call / tool_result 分类型展示
-- [ ] **4.11 Terminal→AI 通信** — 监听 Event Bus
+- [x] **4.11 Terminal→AI 通信** — 监听 Event Bus
   - `terminal:send-to-ai` 事件将终端选中文本填入 AI 输入框
 
 ---

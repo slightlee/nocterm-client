@@ -1,10 +1,12 @@
-import { useEffect, useRef, useImperativeHandle, forwardRef } from 'react';
+import { useCallback, useEffect, useRef, useState, useImperativeHandle, forwardRef } from 'react';
 import { Terminal as XTerm } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import '@xterm/xterm/css/xterm.css';
 import type { TerminalSession } from './terminal-types';
 import { useTerminalStore } from './terminal-store';
+import { emit } from '../../shared/utils/event-bus';
+import FloatingAIButton from './FloatingAIButton';
 import styles from './Terminal.module.css';
 
 export interface TerminalHandle {
@@ -17,6 +19,13 @@ interface TerminalProps {
   onSend: (data: string) => void;
   /** 终端大小变更回调 */
   onResize: (cols: number, rows: number) => void;
+}
+
+/** 浮动按钮位置与待发送文本 */
+interface FloatingState {
+  x: number;
+  y: number;
+  text: string;
 }
 
 const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
@@ -32,6 +41,8 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
 
   onSendRef.current = onSend;
   onResizeRef.current = onResize;
+
+  const [floating, setFloating] = useState<FloatingState | null>(null);
 
   const updateSize = useTerminalStore((s) => s.updateSize);
 
@@ -113,7 +124,67 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return <div ref={containerRef} className={styles.terminal} />;
+  // 选中文本 → 显示浮动按钮（mouseup 时一次性触发，避免拖动过程中多次回调）
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const isFloatingBtnTarget = (target: EventTarget | null): boolean =>
+      target instanceof HTMLElement && !!target.closest('[data-nocterm-floating-btn]');
+
+    const handleMouseUp = (e: MouseEvent) => {
+      if (isFloatingBtnTarget(e.target)) return;
+      const term = xtermRef.current;
+      if (!term) return;
+      const selection = term.getSelection();
+      if (selection.trim()) {
+        const rect = container.getBoundingClientRect();
+        setFloating({
+          x: e.clientX - rect.left + 8,
+          y: e.clientY - rect.top + 12,
+          text: selection,
+        });
+      } else {
+        setFloating(null);
+      }
+    };
+
+    const handleMouseDown = (e: MouseEvent) => {
+      // 在按钮上的 mousedown 由按钮自身阻止冒泡，这里收到的都是终端其他区域的按下
+      if (isFloatingBtnTarget(e.target)) return;
+      setFloating(null);
+    };
+
+    container.addEventListener('mouseup', handleMouseUp);
+    container.addEventListener('mousedown', handleMouseDown);
+    return () => {
+      container.removeEventListener('mouseup', handleMouseUp);
+      container.removeEventListener('mousedown', handleMouseDown);
+    };
+  }, []);
+
+  // ESC 关闭浮动按钮
+  useEffect(() => {
+    if (!floating) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFloating(null);
+    };
+    document.addEventListener('keydown', handleEsc);
+    return () => document.removeEventListener('keydown', handleEsc);
+  }, [floating]);
+
+  const handleSendToAi = useCallback(() => {
+    if (!floating) return;
+    emit('terminal:send-to-ai', floating.text);
+    setFloating(null);
+    xtermRef.current?.clearSelection();
+  }, [floating]);
+
+  return (
+    <div ref={containerRef} className={styles.terminal}>
+      {floating && <FloatingAIButton x={floating.x} y={floating.y} onClick={handleSendToAi} />}
+    </div>
+  );
 });
 
 export default Terminal;

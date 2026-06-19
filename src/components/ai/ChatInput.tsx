@@ -1,5 +1,16 @@
-import { useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
+import { on, off } from '../../shared/utils/event-bus';
+import { useTerminalStore } from '../terminal/terminal-store';
 import styles from './ChatInput.module.css';
+
+/** 终端引用 */
+interface TerminalReference {
+  id: string;
+  connectionId: string;
+  connectionName: string;
+  text: string;
+  lineCount: number;
+}
 
 interface ChatInputProps {
   /** 发送回调 */
@@ -10,16 +21,64 @@ interface ChatInputProps {
 
 function ChatInput({ onSend, disabled }: ChatInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [references, setReferences] = useState<TerminalReference[]>([]);
+  const sessions = useTerminalStore((s) => s.sessions);
+
+  // 监听终端选中文本事件，添加到引用列表
+  useEffect(() => {
+    const handleSendToAi = (text: unknown) => {
+      if (typeof text !== 'string' || !text.trim()) return;
+
+      // 获取当前活跃终端信息
+      const activeId = useTerminalStore.getState().activeId;
+      const session = sessions.find((s) => s.connectionId === activeId);
+      const connectionName = session?.connectionName ?? 'Terminal';
+      const lineCount = text.trim().split('\n').length;
+
+      const ref: TerminalReference = {
+        id: crypto.randomUUID(),
+        connectionId: activeId ?? '',
+        connectionName,
+        text: text.trim(),
+        lineCount,
+      };
+
+      setReferences((prev) => [...prev, ref]);
+    };
+
+    on('terminal:send-to-ai', handleSendToAi);
+    return () => off('terminal:send-to-ai', handleSendToAi);
+  }, [sessions]);
+
+  // 删除引用
+  const removeReference = useCallback((id: string) => {
+    setReferences((prev) => prev.filter((r) => r.id !== id));
+  }, []);
 
   const handleSubmit = useCallback(() => {
-    const value = textareaRef.current?.value.trim();
-    if (!value || disabled) return;
-    onSend(value);
+    const userInput = textareaRef.current?.value.trim();
+    if ((!userInput && references.length === 0) || disabled) return;
+
+    // 拼接引用内容和用户输入
+    const refText = references
+      .map((r) => `[${r.connectionName} - ${r.lineCount} lines]\n${r.text}`)
+      .join('\n\n');
+
+    const message = refText
+      ? userInput
+        ? `${refText}\n\n${userInput}`
+        : refText
+      : (userInput ?? '');
+
+    onSend(message);
+
+    // 清空输入框和引用
     if (textareaRef.current) {
       textareaRef.current.value = '';
       textareaRef.current.style.height = 'auto';
     }
-  }, [onSend, disabled]);
+    setReferences([]);
+  }, [onSend, disabled, references]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -42,6 +101,26 @@ function ChatInput({ onSend, disabled }: ChatInputProps) {
   return (
     <div className={styles.container}>
       <div className={styles.inputBox}>
+        {/* 引用标签列表 */}
+        {references.length > 0 && (
+          <div className={styles.references}>
+            {references.map((ref) => (
+              <div key={ref.id} className={styles.refTag}>
+                <span className={styles.refTagIcon}>⌨</span>
+                <span className={styles.refTagText}>
+                  {ref.connectionName}:{ref.lineCount}
+                </span>
+                <button
+                  className={styles.refRemove}
+                  onClick={() => removeReference(ref.id)}
+                  title="Remove"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         <textarea
           ref={textareaRef}
           className={styles.input}
