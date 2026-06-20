@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { AiMessage, AiSession } from './ai-types';
+import type { AiMessage, AiSession, SessionMessage } from './ai-types';
+import { getSessionDetail } from './ai-api';
 
 interface AiState {
   /** 所有会话列表 */
@@ -16,8 +17,10 @@ interface AiState {
   // ---- 会话操作 ----
   /** 加载会话列表 */
   setSessions: (sessions: AiSession[]) => void;
-  /** 切换当前会话 */
+  /** 切换当前会话（清空消息，新建会话用） */
   setActiveSession: (sessionId: string) => void;
+  /** 加载会话详情（含历史消息） */
+  loadSessionDetail: (sessionId: string) => Promise<void>;
   /** 添加新会话 */
   addSession: (session: AiSession) => void;
   /** 初始化会话 ID（不清空消息，用于首个会话创建） */
@@ -50,6 +53,24 @@ export const useAiStore = create<AiState>()((set, get) => ({
 
   setActiveSession: (sessionId) => {
     set({ activeSessionId: sessionId, messages: [], isStreaming: false });
+  },
+
+  loadSessionDetail: async (sessionId) => {
+    set({ activeSessionId: sessionId, messages: [], isStreaming: false });
+    try {
+      const detail = await getSessionDetail(sessionId);
+      // 后端消息 → 前端 AiMessage 格式
+      const messages: AiMessage[] = (detail.messages ?? []).map((m: SessionMessage) => ({
+        id: String(m.id),
+        role: m.role,
+        content: [{ type: 'text', text: m.content }],
+        status: 'done' as const,
+        createdAt: new Date(m.createdAt).getTime(),
+      }));
+      set({ messages, model: detail.model || get().model });
+    } catch {
+      // 加载失败保持空消息列表
+    }
   },
 
   addSession: (session) => {

@@ -1,5 +1,11 @@
 import { BASE_URL, del, get, post } from '../../shared/api/http-client';
-import type { AiSession, AiStreamChunk, ChatRequest, ToolActionRequest } from './ai-types';
+import type {
+  AiSession,
+  AiSessionDetail,
+  AiStreamChunk,
+  ChatRequest,
+  ToolActionRequest,
+} from './ai-types';
 
 /**
  * 尝试从响应体中提取错误信息。
@@ -95,6 +101,11 @@ export async function chatStream(
 /** 获取会话列表 */
 export function getSessions(): Promise<AiSession[]> {
   return get<AiSession[]>('/api/v1/ai/sessions');
+}
+
+/** 获取会话详情（含消息列表） */
+export function getSessionDetail(sessionId: string): Promise<AiSessionDetail> {
+  return get<AiSessionDetail>(`/api/v1/ai/sessions/${sessionId}`);
 }
 
 /** 删除会话 */

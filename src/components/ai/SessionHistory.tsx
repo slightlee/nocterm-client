@@ -14,7 +14,7 @@ function SessionHistory({ onClose }: SessionHistoryProps) {
   const sessions = useAiStore((s) => s.sessions);
   const activeSessionId = useAiStore((s) => s.activeSessionId);
   const setSessions = useAiStore((s) => s.setSessions);
-  const setActiveSession = useAiStore((s) => s.setActiveSession);
+  const loadSessionDetail = useAiStore((s) => s.loadSessionDetail);
   const removeSession = useAiStore((s) => s.removeSession);
   const [search, setSearch] = useState('');
 
@@ -31,7 +31,7 @@ function SessionHistory({ onClose }: SessionHistoryProps) {
   );
 
   const handleSelect = (session: AiSession) => {
-    setActiveSession(session.sessionId);
+    loadSessionDetail(session.sessionId);
     onClose();
   };
 

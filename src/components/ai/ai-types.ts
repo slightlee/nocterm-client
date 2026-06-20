@@ -159,3 +159,23 @@ export interface AiModel {
   name: string;
   provider: string;
 }
+
+// ====== 会话详情 ======
+
+/** 会话消息（历史详情用，不含 thinking/toolCalls 等流式字段） */
+export interface SessionMessage {
+  id: number;
+  role: 'user' | 'assistant' | 'tool';
+  content: string;
+  createdAt: string;
+}
+
+/** 会话详情（对应后端 AiSessionDetailDTO） */
+export interface AiSessionDetail {
+  sessionId: string;
+  title: string;
+  model: string;
+  createdAt: string;
+  updatedAt: string;
+  messages: SessionMessage[];
+}
