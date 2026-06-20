@@ -1,0 +1,15 @@
+{
+  "identifier": "default",
+  "description": "默认权限，允许窗口访问基础功能",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "shell:allow-open",
+    "dialog:default",
+    "dialog:allow-open",
+    "dialog:allow-ask",
+    "dialog:allow-message",
+    "fs:default",
+    "fs:allow-read-text-file"
+  ]
+}

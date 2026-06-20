@@ -1,6 +1,7 @@
 import { useState, useEffect, type FormEvent } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useConnectionStore } from './connection-store';
+import { useFilePicker } from '../../shared/hooks/useFilePicker';
 import type { ServerConnection, ConnectionSaveDTO, AuthType } from './connection-types';
 import styles from './NewConnectionModal.module.css';
 
@@ -28,6 +29,25 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
   const [form, setForm] = useState<ConnectionSaveDTO>(DEFAULT_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const { pickFile, fileInputRef } = useFilePicker({
+    filters: [{ name: 'SSH Keys', extensions: ['pem', 'key', 'pub', 'txt', 'ppk'] }],
+  });
+  const [keyFileName, setKeyFileName] = useState('');
+
+  /** 选择私钥文件并填入 form */
+  const handlePickKeyFile = async () => {
+    const result = await pickFile();
+    if (result) {
+      updateField('privateKey', result.content);
+      setKeyFileName(result.path);
+    }
+  };
+
+  /** 清除已选密钥 */
+  const handleClearKey = () => {
+    updateField('privateKey', '');
+    setKeyFileName('');
+  };
 
   useEffect(() => {
     if (editing) {
@@ -170,12 +190,49 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
                     onChange={(e) => updateField('password', e.target.value)}
                   />
                 ) : (
-                  <textarea
-                    className={styles.textarea}
-                    placeholder="Paste private key here…"
-                    value={form.privateKey ?? ''}
-                    onChange={(e) => updateField('privateKey', e.target.value)}
-                  />
+                  <>
+                    <div className={styles.keyPickerRow}>
+                      <button
+                        type="button"
+                        className={styles.pickFileBtn}
+                        onClick={handlePickKeyFile}
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="14"
+                          height="14"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                        >
+                          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                          <polyline points="14 2 14 8 20 8" />
+                        </svg>
+                        Choose file…
+                      </button>
+                      {keyFileName && (
+                        <span className={styles.keyFileName}>
+                          {keyFileName}
+                          <button
+                            type="button"
+                            className={styles.keyClearBtn}
+                            onClick={handleClearKey}
+                            title="Clear"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      )}
+                    </div>
+                    {/* 浏览器环境回退：隐藏 <input type="file"> */}
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".pem,.key,.pub,.txt,.ppk,*"
+                      className={styles.hiddenFileInput}
+                      tabIndex={-1}
+                    />
+                  </>
                 )}
               </div>
             </div>

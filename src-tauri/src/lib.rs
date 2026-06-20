@@ -47,6 +47,7 @@ fn get_system_info() -> SystemInfo {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![greet, get_app_info, get_system_info])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
