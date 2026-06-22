@@ -107,6 +107,7 @@ export function useAiChat() {
 
       let fullText = '';
       let fullThinking = '';
+      let orderIdx = 0;
       const toolCalls: ToolCall[] = [];
       streamCtxRef.current = { aiMessageId, toolCalls, sessionId };
 
@@ -152,8 +153,16 @@ export function useAiChat() {
           updateMessage(aiMessageId, { thinking: fullThinking });
         } else if (chunk.type === 'text' && chunk.content) {
           fullText += chunk.content;
-          updateMessage(aiMessageId, {
-            content: [{ type: 'text', text: fullText }],
+          const currentOrder = orderIdx++;
+          updateMessage(aiMessageId, (prev) => {
+            const chunks = [
+              ...(prev.streamChunks ?? []),
+              { text: chunk.content!, order: currentOrder },
+            ];
+            return {
+              content: [{ type: 'text', text: fullText }],
+              streamChunks: chunks,
+            };
           });
         } else if (chunk.type === 'tool_call' && chunk.toolName) {
           const tc: ToolCall = {
@@ -164,8 +173,8 @@ export function useAiChat() {
             description: chunk.description ?? '',
             riskLevel: chunk.riskLevel ?? 'medium',
             requiresApproval: chunk.requiresApproval ?? true,
-            // 高危命令直接标记 blocked，不进入确认流程
             status: chunk.riskLevel === 'high' ? 'blocked' : 'pending',
+            order: orderIdx++,
           };
           toolCalls.push(tc);
           updateMessage(aiMessageId, { toolCalls: [...toolCalls] });

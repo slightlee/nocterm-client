@@ -127,6 +127,51 @@ const MessageItem = memo(function MessageItem({
   // 只在 onApplyFix 变化时重建 components
   const markdownComponents = createMarkdownComponents(onApplyFix);
 
+  // 交错渲染：toolCalls 和 textChunks 按统一 order 排列
+  const toolCalls = message.toolCalls ?? [];
+  const streamChunks = message.streamChunks ?? [];
+  const hasInterleave = toolCalls.length > 0;
+
+  /** 构建交错列表（按 order 排序，相邻 text 合并） */
+  const buildInterleavedItems = () => {
+    const items: Array<
+      | { type: 'text'; text: string; order: number }
+      | { type: 'tool'; tc: (typeof toolCalls)[0]; order: number }
+    > = [];
+
+    // textChunks 转为 items
+    for (const chunk of streamChunks) {
+      items.push({ type: 'text', text: chunk.text, order: chunk.order });
+    }
+
+    // toolCalls 转为 items
+    for (const tc of toolCalls) {
+      items.push({ type: 'tool', tc, order: tc.order ?? 0 });
+    }
+
+    // 按 order 排序
+    items.sort((a, b) => a.order - b.order);
+
+    // 历史消息（无 streamChunks）：toolCalls 排前面，文本放最后
+    if (streamChunks.length === 0 && text) {
+      items.push({ type: 'text', text, order: Infinity });
+    }
+
+    // 合并相邻的 text 项，避免每个小 chunk 一个 div
+    const merged: typeof items = [];
+    for (const item of items) {
+      const last = merged[merged.length - 1];
+      if (last && last.type === 'text' && item.type === 'text') {
+        last.text += item.text;
+      } else {
+        merged.push(item);
+      }
+    }
+    return merged;
+  };
+
+  const interleavedItems = hasInterleave ? buildInterleavedItems() : null;
+
   return (
     <div
       className={clsx(styles.msg, isUser ? styles.user : styles.assistant, isError && styles.error)}
@@ -151,24 +196,42 @@ const MessageItem = memo(function MessageItem({
             {thinkingOpen && <div className={styles.thinkingContent}>{message.thinking}</div>}
           </div>
         )}
-        {message.toolCalls?.map((tc) => (
-          <ToolCallBlock key={tc.id} toolCall={tc} onAction={onToolAction ?? (() => {})} />
-        ))}
-        <div className={styles.content}>
-          {showTyping ? (
-            <div className={styles.typingDots}>
-              <span />
-              <span />
-              <span />
+        {interleavedItems ? (
+          interleavedItems.map((item, idx) =>
+            item.type === 'tool' ? (
+              <ToolCallBlock
+                key={item.tc.id}
+                toolCall={item.tc}
+                onAction={onToolAction ?? (() => {})}
+              />
+            ) : (
+              <div key={`text-${idx}`} className={styles.content}>
+                <Markdown components={markdownComponents}>{item.text}</Markdown>
+              </div>
+            )
+          )
+        ) : (
+          <>
+            {message.toolCalls?.map((tc) => (
+              <ToolCallBlock key={tc.id} toolCall={tc} onAction={onToolAction ?? (() => {})} />
+            ))}
+            <div className={styles.content}>
+              {showTyping ? (
+                <div className={styles.typingDots}>
+                  <span />
+                  <span />
+                  <span />
+                </div>
+              ) : isUser ? (
+                <p>{text}</p>
+              ) : (
+                <Markdown components={markdownComponents}>
+                  {isStreaming && text ? text + '▌' : text}
+                </Markdown>
+              )}
             </div>
-          ) : isUser ? (
-            <p>{text}</p>
-          ) : (
-            <Markdown components={markdownComponents}>
-              {isStreaming && text ? text + '▌' : text}
-            </Markdown>
-          )}
-        </div>
+          </>
+        )}
       </div>
     </div>
   );
@@ -197,19 +260,34 @@ function ChatMessages({ onToolAction }: ChatMessagesProps) {
     [activeId]
   );
 
-  // 自动滚到底部（用 scrollTop 替代 scrollIntoView，避免动画被打断导致跳动）
+  // 自动滚到底部：监听 DOM 变化，内容更新时自动滚动
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    // 用户手动往上滚了就不强制拉回
-    const isAtBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 60;
-    if (isAtBottom || messages.length <= 1) {
-      requestAnimationFrame(() => {
+    let userScrolledUp = false;
+
+    const handleScroll = () => {
+      const atBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 60;
+      userScrolledUp = !atBottom;
+    };
+
+    container.addEventListener('scroll', handleScroll, { passive: true });
+
+    const observer = new MutationObserver(() => {
+      // 用户手动往上滚了就不强制拉回
+      if (!userScrolledUp) {
         container.scrollTop = container.scrollHeight;
-      });
-    }
-  }, [messages]);
+      }
+    });
+
+    observer.observe(container, { childList: true, subtree: true, characterData: true });
+
+    return () => {
+      observer.disconnect();
+      container.removeEventListener('scroll', handleScroll);
+    };
+  }, []);
 
   return (
     <div ref={containerRef} className={styles.container}>

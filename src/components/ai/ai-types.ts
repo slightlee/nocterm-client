@@ -42,6 +42,8 @@ export interface ToolCall {
   result?: string;
   /** 执行状态 */
   status: 'pending' | 'running' | 'success' | 'error' | 'rejected' | 'blocked' | 'expired';
+  /** 流式到达顺序，用于与 text 交错排列 */
+  order?: number;
 }
 
 /** AI 消息 */
@@ -50,6 +52,8 @@ export interface AiMessage {
   role: MessageRole;
   /** 消息内容（文本与图片混合，UI 展示用） */
   content: ContentPart[];
+  /** 流式文本分段（用于与 toolCalls 交错渲染） */
+  streamChunks?: { text: string; order: number }[];
   /** 思考过程（thinking 类型累积） */
   thinking?: string;
   status: MessageStatus;

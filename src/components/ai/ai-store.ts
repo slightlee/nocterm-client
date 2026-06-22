@@ -34,7 +34,10 @@ interface AiState {
   /** 添加消息 */
   addMessage: (message: AiMessage) => void;
   /** 更新消息（用于流式追加内容） */
-  updateMessage: (messageId: string, updates: Partial<AiMessage>) => void;
+  updateMessage: (
+    messageId: string,
+    updates: Partial<AiMessage> | ((msg: AiMessage) => Partial<AiMessage>)
+  ) => void;
 
   // ---- 流式状态 ----
   setStreaming: (streaming: boolean) => void;
@@ -106,7 +109,11 @@ export const useAiStore = create<AiState>()((set, get) => ({
 
   updateMessage: (messageId, updates) => {
     set({
-      messages: get().messages.map((m) => (m.id === messageId ? { ...m, ...updates } : m)),
+      messages: get().messages.map((m) => {
+        if (m.id !== messageId) return m;
+        const patch = typeof updates === 'function' ? updates(m) : updates;
+        return { ...m, ...patch };
+      }),
     });
   },
 
