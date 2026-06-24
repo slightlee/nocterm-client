@@ -7,6 +7,8 @@ interface WsManagerOptions {
   url: string;
   onMessage: MessageCallback;
   onStatus?: StatusCallback;
+  /** WebSocket 关闭时回调（无论主动/被动），用于判断是否需要创建新终端 */
+  onClose?: () => void;
   /** 最大重连次数，默认 5 */
   maxRetries?: number;
   /** 初始重连延迟（ms），默认 1000，每次翻倍 */
@@ -17,6 +19,7 @@ export class WsManager {
   private url: string;
   private onMessage: MessageCallback;
   private onStatus?: StatusCallback;
+  private onClose?: () => void;
   private maxRetries: number;
   private baseDelay: number;
 
@@ -31,6 +34,7 @@ export class WsManager {
     this.url = options.url;
     this.onMessage = options.onMessage;
     this.onStatus = options.onStatus;
+    this.onClose = options.onClose;
     this.maxRetries = options.maxRetries ?? 5;
     this.baseDelay = options.baseDelay ?? 1000;
   }
@@ -50,6 +54,7 @@ export class WsManager {
       this.ws.close();
       this.ws = null;
     }
+    // onClose 由 onclose 事件触发，不在这里重复调用
     this.notifyStatus('closed');
   }
 
@@ -87,6 +92,7 @@ export class WsManager {
     };
 
     this.ws.onclose = () => {
+      this.onClose?.();
       if (!this.intentionalClose) {
         this.notifyStatus('error');
         this.scheduleRetry();

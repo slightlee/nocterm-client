@@ -19,6 +19,8 @@ interface TerminalProps {
   onSend: (data: string) => void;
   /** 终端大小变更回调 */
   onResize: (cols: number, rows: number) => void;
+  /** 当前 Tab 是否活跃，非活跃 Tab 不监听键盘输入 */
+  isActive: boolean;
 }
 
 /** 浮动按钮位置与待发送文本 */
@@ -29,7 +31,7 @@ interface FloatingState {
 }
 
 const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
-  { session, onSend, onResize },
+  { session, onSend, onResize, isActive },
   ref
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -38,9 +40,11 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
   // 用 ref 跟踪最新的回调，避免 useEffect 闭包捕获旧值
   const onSendRef = useRef(onSend);
   const onResizeRef = useRef(onResize);
+  const isActiveRef = useRef(isActive);
 
   onSendRef.current = onSend;
   onResizeRef.current = onResize;
+  isActiveRef.current = isActive;
 
   const [floating, setFloating] = useState<FloatingState | null>(null);
 
@@ -88,9 +92,13 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
     updateSize(session.connectionId, term.cols, term.rows);
     onResizeRef.current(term.cols, term.rows);
 
-    // 用户输入 → 通过 ref 调用最新的 onSend
+    // 用户输入 → 仅活跃 Tab 才发送到 WebSocket
+    // xterm 的键盘监听绑定在 document 上，多个实例同时挂载时
+    // 非活跃 Tab 也会捕获键盘事件，导致输入被重复发送
     term.onData((data) => {
-      onSendRef.current(data);
+      if (isActiveRef.current) {
+        onSendRef.current(data);
+      }
     });
 
     return () => {
