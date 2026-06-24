@@ -15,7 +15,7 @@ export interface TerminalSession {
   active: boolean;
 }
 
-// ====== WebSocket 消息格式（无 connectionId，WebSocket 本身绑定终端） ======
+// ====== WebSocket 消息格式 ======
 
 /** 客户端 → 服务端：用户输入 */
 export interface TerminalInput {
@@ -36,11 +36,23 @@ export interface TerminalOutput {
   data: string;
 }
 
-/** 服务端 → 客户端：终端错误 */
+/** 服务端 → 客户端：终端就绪 */
+export interface TerminalReady {
+  type: 'ready';
+  terminalId: string;
+}
+
+/** 服务端 → 客户端：终端错误（带错误码） */
 export interface TerminalError {
   type: 'error';
+  code?: string;
   message: string;
 }
 
 /** WebSocket 消息类型联合 */
-export type WsTerminalMessage = TerminalInput | TerminalResize | TerminalOutput | TerminalError;
+export type WsTerminalMessage =
+  | TerminalInput
+  | TerminalResize
+  | TerminalOutput
+  | TerminalReady
+  | TerminalError;
