@@ -1,4 +1,4 @@
-import { get, post } from '../../shared/api/http-client';
+import { post } from '../../shared/api/http-client';
 
 /** 打开终端，返回 terminalId */
 export async function openTerminal(connectionId: string): Promise<string> {
@@ -13,14 +13,4 @@ export async function openTerminal(connectionId: string): Promise<string> {
 /** 关闭终端 */
 export function closeTerminal(terminalId: string): Promise<void> {
   return post<void>('/api/v1/terminal/close', { terminalId });
-}
-
-/** 探测终端是否存活 */
-export async function checkTerminalAlive(terminalId: string): Promise<boolean> {
-  try {
-    await get(`/api/v1/terminal/${terminalId}/alive`);
-    return true;
-  } catch {
-    return false;
-  }
 }

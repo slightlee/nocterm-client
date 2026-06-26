@@ -37,6 +37,8 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
   const containerRef = useRef<HTMLDivElement>(null);
   const xtermRef = useRef<XTerm | null>(null);
   const fitAddonRef = useRef<FitAddon | null>(null);
+  const writeBufferRef = useRef<string[]>([]);
+  const writeRafRef = useRef<number | null>(null);
   // 用 ref 跟踪最新的回调，避免 useEffect 闭包捕获旧值
   const onSendRef = useRef(onSend);
   const onResizeRef = useRef(onResize);
@@ -50,15 +52,41 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
 
   const updateSize = useTerminalStore((s) => s.updateSize);
 
+  const notifySizeIfChanged = useCallback(
+    (cols: number, rows: number) => {
+      if (!isActiveRef.current || cols <= 0 || rows <= 0) return;
+      updateSize(session.connectionId, cols, rows);
+      onResizeRef.current(cols, rows);
+    },
+    [session.connectionId, updateSize]
+  );
+
+  const flushWriteBuffer = useCallback(() => {
+    writeRafRef.current = null;
+    const term = xtermRef.current;
+    if (!term || writeBufferRef.current.length === 0) return;
+
+    const data = writeBufferRef.current.join('');
+    writeBufferRef.current = [];
+    term.write(data);
+  }, []);
+
+  const enqueueWrite = useCallback(
+    (data: string) => {
+      writeBufferRef.current.push(data);
+      if (writeRafRef.current !== null) return;
+      writeRafRef.current = window.requestAnimationFrame(flushWriteBuffer);
+    },
+    [flushWriteBuffer]
+  );
+
   // 通过 ref 暴露 write 函数
   useImperativeHandle(
     ref,
     () => ({
-      write: (data: string) => {
-        xtermRef.current?.write(data);
-      },
+      write: enqueueWrite,
     }),
-    []
+    [enqueueWrite]
   );
 
   // 初始化 xterm
@@ -89,8 +117,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
     fitAddonRef.current = fitAddon;
 
     // 同步初始尺寸
-    updateSize(session.connectionId, term.cols, term.rows);
-    onResizeRef.current(term.cols, term.rows);
+    notifySizeIfChanged(term.cols, term.rows);
 
     // 用户输入 → 仅活跃 Tab 才发送到 WebSocket
     // xterm 的键盘监听绑定在 document 上，多个实例同时挂载时
@@ -102,35 +129,74 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
     });
 
     return () => {
+      if (writeRafRef.current !== null) {
+        window.cancelAnimationFrame(writeRafRef.current);
+        writeRafRef.current = null;
+      }
+      writeBufferRef.current = [];
       term.dispose();
       xtermRef.current = null;
       fitAddonRef.current = null;
     };
-  }, [session.connectionId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [session.connectionId, notifySizeIfChanged]);
 
   // 自适应容器大小（仅在 cols/rows 真正变化时通知后端）
   useEffect(() => {
     let lastCols = 0;
     let lastRows = 0;
+    let resizeRaf: number | null = null;
+    let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const notifyResize = (cols: number, rows: number) => {
+      if (!isActiveRef.current || cols <= 0 || rows <= 0) return;
+      updateSize(session.connectionId, cols, rows);
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (!isActiveRef.current) return;
+        onResizeRef.current(cols, rows);
+      }, 80);
+    };
 
     const observer = new ResizeObserver(() => {
-      fitAddonRef.current?.fit();
-      const term = xtermRef.current;
-      if (term && (term.cols !== lastCols || term.rows !== lastRows)) {
-        lastCols = term.cols;
-        lastRows = term.rows;
-        updateSize(session.connectionId, term.cols, term.rows);
-        onResizeRef.current(term.cols, term.rows);
-      }
+      if (!isActiveRef.current) return;
+      if (resizeRaf !== null) return;
+      resizeRaf = window.requestAnimationFrame(() => {
+        resizeRaf = null;
+        if (!isActiveRef.current) return;
+        fitAddonRef.current?.fit();
+        const term = xtermRef.current;
+        if (term && (term.cols !== lastCols || term.rows !== lastRows)) {
+          lastCols = term.cols;
+          lastRows = term.rows;
+          notifyResize(term.cols, term.rows);
+        }
+      });
     });
 
     if (containerRef.current) {
       observer.observe(containerRef.current);
     }
 
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (resizeRaf !== null) window.cancelAnimationFrame(resizeRaf);
+      if (resizeTimer) clearTimeout(resizeTimer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // 切回 Tab 后重新计算尺寸，避免隐藏容器的旧尺寸污染 PTY
+  useEffect(() => {
+    if (!isActive) return;
+    const resizeRaf = window.requestAnimationFrame(() => {
+      fitAddonRef.current?.fit();
+      const term = xtermRef.current;
+      if (term) {
+        notifySizeIfChanged(term.cols, term.rows);
+      }
+    });
+    return () => window.cancelAnimationFrame(resizeRaf);
+  }, [isActive, notifySizeIfChanged]);
 
   // 选中文本 → 显示浮动按钮（mouseup 时一次性触发，避免拖动过程中多次回调）
   useEffect(() => {

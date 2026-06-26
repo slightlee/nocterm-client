@@ -88,6 +88,9 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
   },
 
   setTerminalId: (connectionId, terminalId) => {
+    const current = get().sessions.find((s) => s.connectionId === connectionId);
+    if (current?.terminalId === terminalId) return;
+
     set({
       sessions: get().sessions.map((s) =>
         s.connectionId === connectionId ? { ...s, terminalId } : s
@@ -96,6 +99,9 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
   },
 
   setWsStatus: (connectionId, wsStatus) => {
+    const current = get().sessions.find((s) => s.connectionId === connectionId);
+    if (current?.wsStatus === wsStatus) return;
+
     set({
       sessions: get().sessions.map((s) =>
         s.connectionId === connectionId ? { ...s, wsStatus } : s
@@ -104,6 +110,9 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
   },
 
   updateSize: (connectionId, cols, rows) => {
+    const current = get().sessions.find((s) => s.connectionId === connectionId);
+    if (current?.cols === cols && current.rows === rows) return;
+
     set({
       sessions: get().sessions.map((s) =>
         s.connectionId === connectionId ? { ...s, cols, rows } : s
@@ -112,6 +121,9 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
   },
 
   setCwd: (connectionId, cwd) => {
+    const current = get().sessions.find((s) => s.connectionId === connectionId);
+    if (current?.cwd === cwd) return;
+
     set({
       sessions: get().sessions.map((s) => (s.connectionId === connectionId ? { ...s, cwd } : s)),
     });

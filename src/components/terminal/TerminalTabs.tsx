@@ -2,17 +2,17 @@ import { useEffect, useRef, useCallback } from 'react';
 import { useTerminalStore } from './terminal-store';
 import { openTerminal, closeTerminal } from './terminal-api';
 import { useAppStore } from '../../shared/store/useAppStore';
+import { useConnectionStore } from '../connection/connection-store';
 import { BASE_URL } from '../../shared/api/http-client';
 import { WsManager } from '../../shared/api/ws-manager';
 import ErrorBoundary from '../../shared/components/ErrorBoundary';
 import Terminal from './Terminal';
 import type { TerminalHandle } from './Terminal';
-import type { WsTerminalMessage } from './terminal-types';
+import type { TerminalError, WsTerminalMessage } from './terminal-types';
 import styles from './TerminalTabs.module.css';
 
-/** 后端错误码 */
-const TERMINAL_NOT_FOUND = 'TERMINAL_NOT_FOUND';
-const TERMINAL_CLOSED = 'TERMINAL_CLOSED';
+const CWD_PARSE_DELAY_MS = 150;
+const CWD_PARSE_BUFFER_LIMIT = 8192;
 
 /* eslint-disable no-control-regex */
 /** 从终端输出中解析当前工作目录 */
@@ -48,6 +48,8 @@ interface SessionWs {
   ws: WsManager;
 }
 
+type OpenToken = symbol;
+
 /** 终端 Tab 容器，管理多 Tab 切换和 WebSocket 分发 */
 function TerminalTabs() {
   const sessions = useTerminalStore((s) => s.sessions);
@@ -57,14 +59,17 @@ function TerminalTabs() {
   const setTerminalId = useTerminalStore((s) => s.setTerminalId);
   const setWsStatus = useTerminalStore((s) => s.setWsStatus);
   const setCwd = useTerminalStore((s) => s.setCwd);
+  const disconnectFromServer = useConnectionStore((s) => s.disconnectFromServer);
+  const mountedRef = useRef(false);
   const wsMapRef = useRef<Map<string, SessionWs>>(new Map());
   const terminalRefsMap = useRef<Map<string, TerminalHandle>>(new Map());
-  /** 标记终端已销毁的连接（收到 TERMINAL_NOT_FOUND/CLOSED 时设置） */
-  const deadTerminalsRef = useRef<Set<string>>(new Set());
+  const pendingOpenRef = useRef<Map<string, OpenToken>>(new Map());
+  const cwdBuffersRef = useRef<Map<string, string>>(new Map());
+  const cwdTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
   const connectionIds = sessions.map((s) => s.connectionId).join(',');
 
-  /** 关闭 Tab：通知后端销毁终端 → 关闭 WebSocket → 移除 session */
+  /** 关闭 Tab：关闭终端、断开 SSH 连接、移除前端 session */
   const handleCloseTab = useCallback(
     (connectionId: string) => {
       const session = useTerminalStore
@@ -72,32 +77,83 @@ function TerminalTabs() {
         .sessions.find((s) => s.connectionId === connectionId);
       const entry = wsMapRef.current.get(connectionId);
 
-      // 通知后端销毁终端（不等返回，后台执行）
       if (session?.terminalId) {
         closeTerminal(session.terminalId).catch(() => {});
       }
+      disconnectFromServer(connectionId).catch(() => {});
 
-      // 关闭 WebSocket
       if (entry) {
         entry.ws.close();
         wsMapRef.current.delete(connectionId);
       }
+      pendingOpenRef.current.delete(connectionId);
       terminalRefsMap.current.delete(connectionId);
+      cwdBuffersRef.current.delete(connectionId);
+      const cwdTimer = cwdTimersRef.current.get(connectionId);
+      if (cwdTimer) {
+        clearTimeout(cwdTimer);
+        cwdTimersRef.current.delete(connectionId);
+      }
 
-      // 从 store 移除
       closeSession(connectionId);
     },
-    [closeSession]
+    [closeSession, disconnectFromServer]
   );
 
-  /** handleReconnect 引用，供 createWsHandler 回调中使用（避免循环依赖） */
-  const handleReconnectRef = useRef<(connectionId: string) => void>(() => {});
+  const clearPendingOpen = useCallback((connectionId: string, token: OpenToken) => {
+    if (pendingOpenRef.current.get(connectionId) === token) {
+      pendingOpenRef.current.delete(connectionId);
+    }
+  }, []);
+
+  const isOpenCurrent = useCallback((connectionId: string, token: OpenToken) => {
+    return pendingOpenRef.current.get(connectionId) === token;
+  }, []);
+
+  const scheduleCwdParse = useCallback(
+    (connectionId: string, data: string) => {
+      const current = cwdBuffersRef.current.get(connectionId) ?? '';
+      cwdBuffersRef.current.set(connectionId, (current + data).slice(-CWD_PARSE_BUFFER_LIMIT));
+
+      if (cwdTimersRef.current.has(connectionId)) return;
+
+      const timer = setTimeout(() => {
+        cwdTimersRef.current.delete(connectionId);
+        const buffered = cwdBuffersRef.current.get(connectionId);
+        cwdBuffersRef.current.delete(connectionId);
+        if (!buffered) return;
+
+        const cwd = extractCwd(buffered);
+        if (!cwd) return;
+
+        const session = useTerminalStore
+          .getState()
+          .sessions.find((s) => s.connectionId === connectionId);
+        if (session?.cwd !== cwd) {
+          setCwd(connectionId, cwd);
+        }
+      }, CWD_PARSE_DELAY_MS);
+
+      cwdTimersRef.current.set(connectionId, timer);
+    },
+    [setCwd]
+  );
+
+  const writeTerminalError = useCallback(
+    (connectionId: string, msg: TerminalError) => {
+      const handle = terminalRefsMap.current.get(connectionId);
+      handle?.write(`\r\n\x1b[31m[Error] ${msg.message}\x1b[0m\r\n`);
+      setWsStatus(connectionId, 'error');
+    },
+    [setWsStatus]
+  );
 
   /** 创建 WsManager，统一消息处理逻辑 */
   const createWsHandler = useCallback(
     (connectionId: string, terminalId: string) => {
       const ws = new WsManager({
         url: `${BASE_URL.replace(/^http/, 'ws')}/ws/terminal?terminalId=${terminalId}`,
+        maxRetries: 0,
         onMessage: (raw) => {
           try {
             const msg = JSON.parse(raw) as WsTerminalMessage;
@@ -106,14 +162,8 @@ function TerminalTabs() {
               return;
             }
 
-            // 终端不存在或已关闭 → 必须在 handle 检查之前处理
-            // 否则 Terminal 未挂载时消息被丢弃，deadTerminalsRef 不会被设置
-            if (
-              msg.type === 'error' &&
-              (msg.code === TERMINAL_NOT_FOUND || msg.code === TERMINAL_CLOSED)
-            ) {
-              deadTerminalsRef.current.add(connectionId);
-              ws.close();
+            if (msg.type === 'error') {
+              writeTerminalError(connectionId, msg);
               return;
             }
 
@@ -122,33 +172,19 @@ function TerminalTabs() {
 
             if (msg.type === 'output') {
               handle.write(msg.data);
-              // 从输出中解析当前路径
-              const cwd = extractCwd(msg.data);
-              if (cwd) setCwd(connectionId, cwd);
-            } else if (msg.type === 'error') {
-              handle.write(`\r\n\x1b[31m[Error] ${msg.message}\x1b[0m\r\n`);
-              setWsStatus(connectionId, 'error');
+              scheduleCwdParse(connectionId, msg.data);
             }
           } catch {
             // 忽略非 JSON 消息
           }
         },
         onStatus: (status) => {
-          // WsManager 自动管理重连：error → connecting → open
-          // 只需要把状态同步到 store，UI 根据状态显示对应颜色
           setWsStatus(connectionId, status);
-        },
-        onClose: () => {
-          // 终端被后端销毁 → 创建新终端（而不是用旧 terminalId 重连）
-          if (deadTerminalsRef.current.has(connectionId)) {
-            deadTerminalsRef.current.delete(connectionId);
-            handleReconnectRef.current(connectionId);
-          }
         },
       });
       return ws;
     },
-    [setWsStatus, setCwd]
+    [setWsStatus, scheduleCwdParse, writeTerminalError]
   );
 
   /** 重建 WebSocket 连接（终端不存在时创建新终端） */
@@ -160,6 +196,7 @@ function TerminalTabs() {
         oldEntry.ws.close();
         wsMapRef.current.delete(connectionId);
       }
+      pendingOpenRef.current.delete(connectionId);
 
       const session = useTerminalStore
         .getState()
@@ -167,23 +204,49 @@ function TerminalTabs() {
       if (!session) return;
 
       setWsStatus(connectionId, 'connecting');
+      const token = Symbol(connectionId);
+      pendingOpenRef.current.set(connectionId, token);
 
       // openTerminal（后端会复用或创建新终端）
       openTerminal(connectionId)
         .then((terminalId) => {
+          if (!mountedRef.current || !isOpenCurrent(connectionId, token)) {
+            clearPendingOpen(connectionId, token);
+            return;
+          }
+          clearPendingOpen(connectionId, token);
           setTerminalId(connectionId, terminalId);
           const ws = createWsHandler(connectionId, terminalId);
           ws.connect();
           wsMapRef.current.set(connectionId, { ws });
         })
         .catch(() => {
+          clearPendingOpen(connectionId, token);
           setWsStatus(connectionId, 'error');
         });
     },
-    [createWsHandler, setTerminalId, setWsStatus]
+    [clearPendingOpen, createWsHandler, isOpenCurrent, setTerminalId, setWsStatus]
   );
 
-  handleReconnectRef.current = handleReconnect;
+  // 组件卸载时清理所有连接
+  useEffect(() => {
+    mountedRef.current = true;
+    const wsMap = wsMapRef.current;
+    const cwdTimers = cwdTimersRef.current;
+    const cwdBuffers = cwdBuffersRef.current;
+    return () => {
+      mountedRef.current = false;
+      for (const [, entry] of wsMap) {
+        entry.ws.close();
+      }
+      wsMap.clear();
+      for (const [, timer] of cwdTimers) {
+        clearTimeout(timer);
+      }
+      cwdTimers.clear();
+      cwdBuffers.clear();
+    };
+  }, []);
 
   // 为新 session 建立 WebSocket 连接
   useEffect(() => {
@@ -191,17 +254,26 @@ function TerminalTabs() {
 
     for (const session of currentSessions) {
       if (wsMapRef.current.has(session.connectionId)) continue;
+      if (pendingOpenRef.current.has(session.connectionId)) continue;
 
       setWsStatus(session.connectionId, 'connecting');
+      const token = Symbol(session.connectionId);
+      pendingOpenRef.current.set(session.connectionId, token);
 
       openTerminal(session.connectionId)
         .then((terminalId) => {
+          if (!mountedRef.current || !isOpenCurrent(session.connectionId, token)) {
+            clearPendingOpen(session.connectionId, token);
+            return;
+          }
+          clearPendingOpen(session.connectionId, token);
           setTerminalId(session.connectionId, terminalId);
           const ws = createWsHandler(session.connectionId, terminalId);
           ws.connect();
           wsMapRef.current.set(session.connectionId, { ws });
         })
         .catch(() => {
+          clearPendingOpen(session.connectionId, token);
           setWsStatus(session.connectionId, 'error');
         });
     }
@@ -211,22 +283,18 @@ function TerminalTabs() {
       if (!currentSessions.find((s) => s.connectionId === connId)) {
         entry.ws.close();
         wsMapRef.current.delete(connId);
+        pendingOpenRef.current.delete(connId);
         terminalRefsMap.current.delete(connId);
+        cwdBuffersRef.current.delete(connId);
+        const cwdTimer = cwdTimersRef.current.get(connId);
+        if (cwdTimer) {
+          clearTimeout(cwdTimer);
+          cwdTimersRef.current.delete(connId);
+        }
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connectionIds]);
-
-  // 组件卸载时清理所有连接
-  useEffect(() => {
-    const wsMap = wsMapRef.current;
-    return () => {
-      for (const [, entry] of wsMap) {
-        entry.ws.close();
-      }
-      wsMap.clear();
-    };
-  }, []);
 
   // Terminal ref 回调
   const handleTerminalRef = useCallback((connectionId: string, handle: TerminalHandle | null) => {
@@ -237,29 +305,21 @@ function TerminalTabs() {
     }
   }, []);
 
-  const handleSend = useCallback(
-    (data: string) => {
-      if (!activeId) return;
-      const entry = wsMapRef.current.get(activeId);
-      if (entry?.ws.isConnected) {
-        const msg = { type: 'input', data } as const;
-        entry.ws.send(JSON.stringify(msg));
-      }
-    },
-    [activeId]
-  );
+  const handleSend = useCallback((connectionId: string, data: string) => {
+    const entry = wsMapRef.current.get(connectionId);
+    if (entry?.ws.isConnected) {
+      const msg = { type: 'input', data } as const;
+      entry.ws.send(JSON.stringify(msg));
+    }
+  }, []);
 
-  const handleResize = useCallback(
-    (cols: number, rows: number) => {
-      if (!activeId) return;
-      const entry = wsMapRef.current.get(activeId);
-      if (entry?.ws.isConnected) {
-        const msg = { type: 'resize', cols, rows } as const;
-        entry.ws.send(JSON.stringify(msg));
-      }
-    },
-    [activeId]
-  );
+  const handleResize = useCallback((connectionId: string, cols: number, rows: number) => {
+    const entry = wsMapRef.current.get(connectionId);
+    if (entry?.ws.isConnected) {
+      const msg = { type: 'resize', cols, rows } as const;
+      entry.ws.send(JSON.stringify(msg));
+    }
+  }, []);
 
   const { sidebarCollapsed, aiPanelCollapsed, toggleSidebar, toggleAIPanel } = useAppStore();
 
@@ -293,7 +353,7 @@ function TerminalTabs() {
                 className={`${styles.tabDot} ${
                   s.wsStatus === 'open'
                     ? styles.dotConnected
-                    : s.wsStatus === 'closed'
+                    : s.wsStatus === 'closed' || s.wsStatus === 'error'
                       ? styles.dotError
                       : s.wsStatus === 'connecting'
                         ? styles.dotConnecting
@@ -315,13 +375,6 @@ function TerminalTabs() {
             </div>
           );
         })}
-
-        {/* 新建 Tab 按钮 */}
-        <button className={styles.tabAdd} title="New Tab">
-          <svg viewBox="0 0 24 24">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-        </button>
 
         <div className={styles.tabSpacer} />
 
@@ -350,35 +403,6 @@ function TerminalTabs() {
             {truncatePath(sessions.find((s) => s.connectionId === activeId)?.cwd || '')}
           </span>
         </div>
-        <div className={styles.sessionActions}>
-          <button className={styles.sessionBtn} title="复制路径">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <rect x="9" y="9" width="11" height="11" rx="2" />
-              <rect x="4" y="4" width="11" height="11" rx="2" />
-            </svg>
-            复制路径
-          </button>
-          <button className={styles.sessionBtn} title="清屏">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M3 6h18M8 6V4h8v2M10 11v6M14 11v6M5 6l1 14h12l1-14" />
-            </svg>
-            清屏
-          </button>
-        </div>
       </div>
 
       <div className={styles.terminalArea}>
@@ -404,13 +428,13 @@ function TerminalTabs() {
               <Terminal
                 ref={(handle) => handleTerminalRef(s.connectionId, handle)}
                 session={s}
-                onSend={handleSend}
-                onResize={handleResize}
+                onSend={(data) => handleSend(s.connectionId, data)}
+                onResize={(cols, rows) => handleResize(s.connectionId, cols, rows)}
                 isActive={s.connectionId === activeId}
               />
             </ErrorBoundary>
 
-            {s.wsStatus === 'closed' && (
+            {(s.wsStatus === 'closed' || s.wsStatus === 'error') && (
               <div className={styles.disconnectBanner}>
                 <span className={styles.disconnectText}>Connection lost</span>
                 <button

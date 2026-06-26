@@ -151,40 +151,6 @@
   color: var(--text-primary);
 }
 
-/* ---- Tab Add Button ---- */
-.tabAdd {
-  height: 34px;
-  min-width: 34px;
-  border: 1px solid var(--term-border);
-  background: transparent;
-  color: var(--term-muted);
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-  transition:
-    background var(--dur-fast),
-    color var(--dur-fast);
-}
-
-.tabAdd:hover {
-  background: var(--bg-tertiary);
-  color: var(--term-text);
-  border-color: var(--term-border);
-}
-
-.tabAdd svg {
-  width: 18px;
-  height: 18px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 /* ---- Session Bar ---- */
 .sessionBar {
   height: 38px;
@@ -229,45 +195,6 @@
   border-radius: 50%;
   background: var(--accent-green);
   flex-shrink: 0;
-}
-
-.sessionActions {
-  margin-left: auto;
-  display: flex;
-  gap: 4px;
-}
-
-.sessionBtn {
-  height: 26px;
-  border: 0;
-  background: transparent;
-  color: var(--term-muted);
-  border-radius: var(--radius-sm);
-  padding: 0 8px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  cursor: pointer;
-  font-family: var(--font-sans);
-  transition:
-    background var(--dur-fast),
-    color var(--dur-fast);
-}
-
-.sessionBtn:hover {
-  background: var(--bg-tertiary);
-  color: var(--term-text);
-}
-
-.sessionBtn svg {
-  width: 14px;
-  height: 14px;
-  stroke: currentColor;
-  fill: none;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 /* ---- Tab Spacer ---- */
