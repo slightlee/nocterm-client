@@ -17,7 +17,7 @@ interface AIPanelProps {
 }
 
 function AIPanel({
-  defaultWidth = 400,
+  defaultWidth = 360,
   minWidth = 340,
   maxWidth = 600,
   onWidthChange,

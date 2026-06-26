@@ -16,6 +16,101 @@ interface ConnectionItemProps {
   onClone: () => void;
 }
 
+/** 根据连接名称/主机判断图标颜色和类型 */
+function getIconStyle(conn: ServerConnection): { color: string; icon: React.ReactNode } {
+  const name = (conn.connectionName || '').toLowerCase();
+  const host = (conn.host || '').toLowerCase();
+
+  // 生产环境 → 红色云朵
+  if (/prod|生产|production/.test(name)) {
+    return {
+      color: 'red',
+      icon: (
+        <svg viewBox="0 0 24 24">
+          <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
+        </svg>
+      ),
+    };
+  }
+
+  // 数据库 → 橙色
+  if (/db|mysql|redis|数据库/.test(name) || /db|mysql|redis/.test(host)) {
+    return {
+      color: 'orange',
+      icon: (
+        <svg viewBox="0 0 24 24">
+          <ellipse cx="12" cy="6" rx="7" ry="3" />
+          <path d="M5 6v10c0 1.7 3.1 3 7 3s7-1.3 7-3V6" />
+          <path d="M5 11c0 1.7 3.1 3 7 3s7-1.3 7-3" />
+        </svg>
+      ),
+    };
+  }
+
+  // 构建/CI → 蓝色
+  if (/build|ci|jenkins|构建/.test(name)) {
+    return {
+      color: 'blue',
+      icon: (
+        <svg viewBox="0 0 24 24">
+          <rect x="4" y="5" width="16" height="11" rx="2" />
+          <path d="M9 20h6M12 16v4" />
+        </svg>
+      ),
+    };
+  }
+
+  // 测试环境 → 绿色显示器
+  if (/test|测试/.test(name)) {
+    return {
+      color: 'green',
+      icon: (
+        <svg viewBox="0 0 24 24">
+          <rect x="4" y="5" width="16" height="11" rx="2" />
+          <path d="M9 20h6M12 16v4" />
+        </svg>
+      ),
+    };
+  }
+
+  // 本地终端 → 紫色终端
+  if (/本地|local|终端/.test(name)) {
+    return {
+      color: 'purple',
+      icon: (
+        <svg viewBox="0 0 24 24">
+          <polyline points="4 17 10 11 4 5" />
+          <line x1="12" y1="19" x2="20" y2="19" />
+        </svg>
+      ),
+    };
+  }
+
+  // 博客 → 橙色地球
+  if (/blog|博客/.test(name)) {
+    return {
+      color: 'orange',
+      icon: (
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+        </svg>
+      ),
+    };
+  }
+
+  // 默认 → 蓝色服务器
+  return {
+    color: 'blue',
+    icon: (
+      <svg viewBox="0 0 24 24">
+        <rect x="5" y="4" width="14" height="16" rx="2" />
+        <path d="M8 8h4M8 13h2" />
+      </svg>
+    ),
+  };
+}
+
 function ConnectionItem({
   connection,
   connecting,
@@ -30,19 +125,19 @@ function ConnectionItem({
   const isConnected = connection.status === 1;
   const [toast, setToast] = useState('');
 
-  const statusClass = connecting ? styles.connecting : isConnected ? styles.connected : '';
+  const { color, icon } = getIconStyle(connection);
 
   const handleCopyAddress = useCallback(() => {
     const address = `${connection.host}:${connection.port}`;
     navigator.clipboard.writeText(address);
-    setToast(`Copied: ${address}`);
+    setToast(`已复制: ${address}`);
     setTimeout(() => setToast(''), 2000);
   }, [connection.host, connection.port]);
 
   const menuItems: (ContextMenuItem | 'separator')[] = [
     isConnected
       ? {
-          label: 'Disconnect',
+          label: '断开连接',
           icon: (
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <line x1="18" y1="6" x2="6" y2="18" />
@@ -52,7 +147,7 @@ function ConnectionItem({
           onClick: onDisconnect,
         }
       : {
-          label: 'Connect',
+          label: '连接',
           icon: (
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M5 12h14M12 5l7 7-7 7" />
@@ -62,7 +157,7 @@ function ConnectionItem({
         },
     'separator',
     {
-      label: 'Edit',
+      label: '编辑',
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
@@ -72,7 +167,7 @@ function ConnectionItem({
       onClick: onEdit,
     },
     {
-      label: 'Copy Address',
+      label: '复制地址',
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
@@ -82,7 +177,7 @@ function ConnectionItem({
       onClick: handleCopyAddress,
     },
     {
-      label: 'Clone',
+      label: '克隆',
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
@@ -93,7 +188,7 @@ function ConnectionItem({
     },
     'separator',
     {
-      label: 'Delete',
+      label: '删除',
       danger: true,
       icon: (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -112,15 +207,16 @@ function ConnectionItem({
         onClick={onClick}
         onDoubleClick={onDoubleClick}
       >
-        <div className={`${styles.statusDot} ${statusClass}`} />
+        <div className={`${styles.iconContainer} ${styles[color]}`}>{icon}</div>
         <div className={styles.itemInfo}>
           <span className={styles.itemName}>{connection.connectionName}</span>
           <span className={styles.itemHost}>
             {connecting
-              ? 'Connecting…'
-              : `${connection.username}@${connection.host}:${connection.port}`}
+              ? '连接中…'
+              : `${connection.username}@${connection.host} · ${connection.port}`}
           </span>
         </div>
+        {isConnected && <span className={styles.onlineDot} />}
         {toast && <span className={styles.toast}>{toast}</span>}
       </div>
     </ContextMenu>

@@ -3,5 +3,7 @@
  * Import this in main.tsx to bootstrap all styles
  * ======================================== */
 
+@import url('./tokens.css');
 @import url('./variables.css');
+@import url('./layout.css');
 @import url('./reset.css');

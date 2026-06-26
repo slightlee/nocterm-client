@@ -1,7 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { useTerminalStore } from './terminal-store';
 import { openTerminal, closeTerminal } from './terminal-api';
-import { useConnectionStore } from '../connection/connection-store';
+import { useAppStore } from '../../shared/store/useAppStore';
 import { BASE_URL } from '../../shared/api/http-client';
 import { WsManager } from '../../shared/api/ws-manager';
 import ErrorBoundary from '../../shared/components/ErrorBoundary';
@@ -13,6 +13,36 @@ import styles from './TerminalTabs.module.css';
 /** 后端错误码 */
 const TERMINAL_NOT_FOUND = 'TERMINAL_NOT_FOUND';
 const TERMINAL_CLOSED = 'TERMINAL_CLOSED';
+
+/* eslint-disable no-control-regex */
+/** 从终端输出中解析当前工作目录 */
+function extractCwd(data: string): string | null {
+  // 先清除 ANSI 转义序列（OSC、CSI 等），避免干扰正则
+  const clean = data
+    .replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '') // CSI 序列
+    .replace(/\x1b\][^\x07\x1b]*/g, '') // OSC 序列 (BEL 结尾)
+    .replace(/\x1b\][^\x1b]*\x1b\\/g, ''); // OSC 序列 (ST 结尾)
+
+  // 逐行匹配 bash/zsh 提示符: user@host:/path$ 或 user@host:~#
+  const lines = clean.split('\n');
+  let lastPath: string | null = null;
+  for (const line of lines) {
+    const match = line.match(/[\w.-]+@[\w.-]+:([^\n$#]+)[$#]/);
+    if (match) {
+      const path = match[1].trim();
+      lastPath = path || '~';
+    }
+  }
+  return lastPath;
+}
+/* eslint-enable no-control-regex */
+
+/** 路径中间截断：/var/www/.../nocterm */
+function truncatePath(path: string, maxLen = 36): string {
+  if (path.length <= maxLen) return path;
+  const half = Math.floor((maxLen - 3) / 2);
+  return path.slice(0, half) + '...' + path.slice(-half);
+}
 
 interface SessionWs {
   ws: WsManager;
@@ -26,13 +56,39 @@ function TerminalTabs() {
   const closeSession = useTerminalStore((s) => s.closeSession);
   const setTerminalId = useTerminalStore((s) => s.setTerminalId);
   const setWsStatus = useTerminalStore((s) => s.setWsStatus);
-  const disconnectFromServer = useConnectionStore((s) => s.disconnectFromServer);
+  const setCwd = useTerminalStore((s) => s.setCwd);
   const wsMapRef = useRef<Map<string, SessionWs>>(new Map());
   const terminalRefsMap = useRef<Map<string, TerminalHandle>>(new Map());
   /** 标记终端已销毁的连接（收到 TERMINAL_NOT_FOUND/CLOSED 时设置） */
   const deadTerminalsRef = useRef<Set<string>>(new Set());
 
   const connectionIds = sessions.map((s) => s.connectionId).join(',');
+
+  /** 关闭 Tab：通知后端销毁终端 → 关闭 WebSocket → 移除 session */
+  const handleCloseTab = useCallback(
+    (connectionId: string) => {
+      const session = useTerminalStore
+        .getState()
+        .sessions.find((s) => s.connectionId === connectionId);
+      const entry = wsMapRef.current.get(connectionId);
+
+      // 通知后端销毁终端（不等返回，后台执行）
+      if (session?.terminalId) {
+        closeTerminal(session.terminalId).catch(() => {});
+      }
+
+      // 关闭 WebSocket
+      if (entry) {
+        entry.ws.close();
+        wsMapRef.current.delete(connectionId);
+      }
+      terminalRefsMap.current.delete(connectionId);
+
+      // 从 store 移除
+      closeSession(connectionId);
+    },
+    [closeSession]
+  );
 
   /** handleReconnect 引用，供 createWsHandler 回调中使用（避免循环依赖） */
   const handleReconnectRef = useRef<(connectionId: string) => void>(() => {});
@@ -66,6 +122,9 @@ function TerminalTabs() {
 
             if (msg.type === 'output') {
               handle.write(msg.data);
+              // 从输出中解析当前路径
+              const cwd = extractCwd(msg.data);
+              if (cwd) setCwd(connectionId, cwd);
             } else if (msg.type === 'error') {
               handle.write(`\r\n\x1b[31m[Error] ${msg.message}\x1b[0m\r\n`);
               setWsStatus(connectionId, 'error');
@@ -89,7 +148,7 @@ function TerminalTabs() {
       });
       return ws;
     },
-    [setWsStatus]
+    [setWsStatus, setCwd]
   );
 
   /** 重建 WebSocket 连接（终端不存在时创建新终端） */
@@ -202,65 +261,124 @@ function TerminalTabs() {
     [activeId]
   );
 
-  /** 主动关闭终端 tab */
-  const handleCloseTab = useCallback(
-    (connectionId: string) => {
-      // 关闭 WebSocket（intentionalClose=true，不自动重连）
-      const entry = wsMapRef.current.get(connectionId);
-      if (entry) {
-        entry.ws.close();
-        wsMapRef.current.delete(connectionId);
-      }
-      terminalRefsMap.current.delete(connectionId);
-
-      // 调用后端关闭终端
-      const session = sessions.find((s) => s.connectionId === connectionId);
-      if (session?.terminalId) {
-        closeTerminal(session.terminalId).catch(() => {});
-      }
-
-      // 清除前端状态
-      closeSession(connectionId);
-      disconnectFromServer(connectionId).catch(() => {});
-    },
-    [sessions, closeSession, disconnectFromServer]
-  );
+  const { sidebarCollapsed, aiPanelCollapsed, toggleSidebar, toggleAIPanel } = useAppStore();
 
   if (sessions.length === 0) return null;
 
   return (
     <div className={styles.container}>
       <div className={styles.tabBar}>
-        {sessions.map((s) => (
-          <div
-            key={s.connectionId}
-            className={`${styles.tab} ${s.connectionId === activeId ? styles.active : ''}`}
-            onClick={() => setActive(s.connectionId)}
-          >
-            <span
-              className={`${styles.tabDot} ${
-                s.wsStatus === 'open'
-                  ? styles.dotConnected
-                  : s.wsStatus === 'closed'
-                    ? styles.dotError
-                    : s.wsStatus === 'connecting'
-                      ? styles.dotConnecting
-                      : ''
-              }`}
-            />
-            <span className={styles.tabName}>{s.connectionName}</span>
-            <button
-              className={styles.tabClose}
-              onClick={(e) => {
-                e.stopPropagation();
-                handleCloseTab(s.connectionId);
-              }}
-              title="Close"
+        {/* 侧栏折叠按钮 */}
+        <button
+          className={`${styles.panelToggle} ${!sidebarCollapsed ? styles.on : ''}`}
+          title={sidebarCollapsed ? '显示连接面板' : '隐藏连接面板'}
+          onClick={toggleSidebar}
+        >
+          <img
+            className={styles.toggleIcon}
+            src={sidebarCollapsed ? '/assets/toggle-left.svg' : '/assets/toggle-right.svg'}
+            alt="toggle sidebar"
+          />
+        </button>
+
+        {sessions.map((s) => {
+          const isProd = /prod|生产/i.test(s.connectionName);
+          return (
+            <div
+              key={s.connectionId}
+              className={`${styles.tab} ${s.connectionId === activeId ? styles.active : ''}`}
+              onClick={() => setActive(s.connectionId)}
             >
-              ×
-            </button>
-          </div>
-        ))}
+              <span
+                className={`${styles.tabDot} ${
+                  s.wsStatus === 'open'
+                    ? styles.dotConnected
+                    : s.wsStatus === 'closed'
+                      ? styles.dotError
+                      : s.wsStatus === 'connecting'
+                        ? styles.dotConnecting
+                        : ''
+                }`}
+              />
+              <span className={styles.tabName}>{s.connectionName}</span>
+              {isProd && <span className={styles.tabBadge}>PROD</span>}
+              <span
+                className={styles.tabClose}
+                title="关闭终端"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleCloseTab(s.connectionId);
+                }}
+              >
+                ×
+              </span>
+            </div>
+          );
+        })}
+
+        {/* 新建 Tab 按钮 */}
+        <button className={styles.tabAdd} title="New Tab">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+
+        <div className={styles.tabSpacer} />
+
+        {/* AI 面板折叠按钮 */}
+        <button
+          className={`${styles.panelToggle} ${styles.aiToggle} ${!aiPanelCollapsed ? styles.on : ''}`}
+          title={aiPanelCollapsed ? '显示 Nocterm Agent' : '隐藏 Nocterm Agent'}
+          onClick={toggleAIPanel}
+        >
+          <img
+            className={styles.toggleIcon}
+            src={aiPanelCollapsed ? '/assets/toggle-right.svg' : '/assets/toggle-left.svg'}
+            alt="toggle agent"
+          />
+        </button>
+      </div>
+
+      {/* Session Bar — 连接信息栏 */}
+      <div className={styles.sessionBar}>
+        <div
+          className={styles.sessionPill}
+          title={sessions.find((s) => s.connectionId === activeId)?.cwd || ''}
+        >
+          <span className={styles.sessionDot} />
+          <span className={styles.sessionPath}>
+            {truncatePath(sessions.find((s) => s.connectionId === activeId)?.cwd || '')}
+          </span>
+        </div>
+        <div className={styles.sessionActions}>
+          <button className={styles.sessionBtn} title="复制路径">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <rect x="9" y="9" width="11" height="11" rx="2" />
+              <rect x="4" y="4" width="11" height="11" rx="2" />
+            </svg>
+            复制路径
+          </button>
+          <button className={styles.sessionBtn} title="清屏">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M3 6h18M8 6V4h8v2M10 11v6M14 11v6M5 6l1 14h12l1-14" />
+            </svg>
+            清屏
+          </button>
+        </div>
       </div>
 
       <div className={styles.terminalArea}>

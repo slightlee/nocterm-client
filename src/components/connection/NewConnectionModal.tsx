@@ -29,6 +29,7 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
   const [form, setForm] = useState<ConnectionSaveDTO>(DEFAULT_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const { pickFile, fileInputRef } = useFilePicker({
     filters: [{ name: 'SSH Keys', extensions: ['pem', 'key', 'pub', 'txt', 'ppk'] }],
   });
@@ -41,12 +42,6 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
       updateField('privateKey', result.content);
       setKeyFileName(result.path);
     }
-  };
-
-  /** 清除已选密钥 */
-  const handleClearKey = () => {
-    updateField('privateKey', '');
-    setKeyFileName('');
   };
 
   useEffect(() => {
@@ -66,6 +61,8 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
       setForm({ ...DEFAULT_FORM, ...initialValues });
     }
     setError('');
+    setShowPassword(false);
+    setKeyFileName('');
   }, [editing, initialValues, open]);
 
   const updateField = <K extends keyof ConnectionSaveDTO>(key: K, value: ConnectionSaveDTO[K]) => {
@@ -76,10 +73,10 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
     e.preventDefault();
     setError('');
 
-    if (!form.connectionName.trim()) return setError('Connection name is required');
-    if (!form.host.trim()) return setError('Host is required');
-    if (!form.username.trim()) return setError('Username is required');
-    if (form.authType === 1 && !form.password) return setError('Password is required');
+    if (!form.connectionName.trim()) return setError('请填写连接名称');
+    if (!form.host.trim()) return setError('请填写主机地址');
+    if (!form.username.trim()) return setError('请填写用户名');
+    if (form.authType === 1 && !form.password) return setError('请填写密码');
 
     setSubmitting(true);
     try {
@@ -101,174 +98,258 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
       <Dialog.Portal>
         <Dialog.Overlay className={styles.overlay} />
         <Dialog.Content className={styles.modal}>
-          <Dialog.Title className={styles.title}>
-            {editing ? 'Edit Connection' : 'New Connection'}
-          </Dialog.Title>
-          <Dialog.Close className={styles.closeBtn} title="Close">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </Dialog.Close>
-
-          <form className={styles.form} onSubmit={handleSubmit}>
-            <div className={styles.field}>
-              <label className={styles.label}>
-                Name <span className={styles.required}>*</span>
-              </label>
-              <input
-                className={styles.input}
-                type="text"
-                placeholder="My Server"
-                value={form.connectionName}
-                onChange={(e) => updateField('connectionName', e.target.value)}
-              />
+          <div className={styles.modalHead}>
+            <div className={styles.titleWrap}>
+              <Dialog.Title className={styles.title}>
+                {editing ? '编辑连接' : '新建连接'}
+              </Dialog.Title>
             </div>
+            <Dialog.Close className={styles.closeBtn} title="关闭">
+              <svg viewBox="0 0 24 24">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </Dialog.Close>
+          </div>
 
-            <div className={styles.row}>
+          <div className={styles.modalBody}>
+            <form className={styles.form} onSubmit={handleSubmit}>
+              {/* 名称 */}
               <div className={styles.field}>
                 <label className={styles.label}>
-                  Host <span className={styles.required}>*</span>
+                  名称 <span className={styles.required}>*</span>
                 </label>
                 <input
                   className={styles.input}
                   type="text"
-                  placeholder="192.168.1.100"
-                  value={form.host}
-                  onChange={(e) => updateField('host', e.target.value)}
+                  placeholder="给这个连接起个名字"
+                  value={form.connectionName}
+                  onChange={(e) => updateField('connectionName', e.target.value)}
                 />
               </div>
-              <div className={styles.field} style={{ maxWidth: 100 }}>
-                <label className={styles.label}>Port</label>
-                <input
-                  className={styles.input}
-                  type="number"
-                  min={1}
-                  max={65535}
-                  value={form.port}
-                  onChange={(e) => updateField('port', Number(e.target.value))}
-                />
-              </div>
-            </div>
 
-            <div className={styles.field}>
-              <label className={styles.label}>
-                Username <span className={styles.required}>*</span>
-              </label>
-              <input
-                className={styles.input}
-                type="text"
-                placeholder="root"
-                value={form.username}
-                onChange={(e) => updateField('username', e.target.value)}
-              />
-            </div>
-
-            <div className={styles.row}>
-              <div className={styles.field}>
-                <label className={styles.label}>Auth Type</label>
-                <select
-                  className={styles.select}
-                  value={form.authType}
-                  onChange={(e) => updateField('authType', Number(e.target.value) as AuthType)}
-                >
-                  <option value={1}>Password</option>
-                  <option value={2}>Private Key</option>
-                </select>
+              {/* 主机 / 端口 */}
+              <div className={styles.row2}>
+                <div className={styles.field}>
+                  <label className={styles.label}>
+                    主机 <span className={styles.required}>*</span>
+                  </label>
+                  <div className={styles.inputWrap}>
+                    <svg className={styles.inputIcon} viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="9" />
+                      <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
+                    </svg>
+                    <input
+                      className={`${styles.input} ${styles.inputWithIcon} ${styles.mono}`}
+                      type="text"
+                      placeholder="IP 或域名"
+                      value={form.host}
+                      onChange={(e) => updateField('host', e.target.value)}
+                    />
+                  </div>
+                </div>
+                <div className={styles.field} style={{ maxWidth: 120 }}>
+                  <label className={styles.label}>
+                    端口 <span className={styles.required}>*</span>
+                  </label>
+                  <div className={styles.inputWrap}>
+                    <svg className={styles.inputIcon} viewBox="0 0 24 24">
+                      <rect x="4" y="5" width="16" height="11" rx="2" />
+                      <path d="M9 20h6M12 16v4" />
+                    </svg>
+                    <input
+                      className={`${styles.input} ${styles.inputWithIcon} ${styles.mono}`}
+                      type="number"
+                      min={1}
+                      max={65535}
+                      value={form.port}
+                      onChange={(e) => updateField('port', Number(e.target.value))}
+                    />
+                  </div>
+                </div>
               </div>
+
+              {/* 用户名 */}
               <div className={styles.field}>
                 <label className={styles.label}>
-                  {form.authType === 1 ? 'Password' : 'Private Key'}{' '}
-                  <span className={styles.required}>*</span>
+                  用户名 <span className={styles.required}>*</span>
                 </label>
-                {form.authType === 1 ? (
+                <div className={styles.inputWrap}>
+                  <svg className={styles.inputIcon} viewBox="0 0 24 24">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
+                  </svg>
                   <input
-                    className={styles.input}
-                    type="password"
-                    placeholder="••••••"
-                    value={form.password ?? ''}
-                    onChange={(e) => updateField('password', e.target.value)}
+                    className={`${styles.input} ${styles.inputWithIcon} ${styles.mono}`}
+                    type="text"
+                    placeholder="登录用户名"
+                    value={form.username}
+                    onChange={(e) => updateField('username', e.target.value)}
                   />
-                ) : (
-                  <>
-                    <div className={styles.keyPickerRow}>
-                      <button
-                        type="button"
-                        className={styles.pickFileBtn}
-                        onClick={handlePickKeyFile}
-                      >
-                        <svg
-                          viewBox="0 0 24 24"
-                          width="14"
-                          height="14"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                        >
-                          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                          <polyline points="14 2 14 8 20 8" />
-                        </svg>
-                        Choose file…
-                      </button>
-                      {keyFileName && (
-                        <span className={styles.keyFileName}>
-                          {keyFileName}
-                          <button
-                            type="button"
-                            className={styles.keyClearBtn}
-                            onClick={handleClearKey}
-                            title="Clear"
-                          >
-                            ×
-                          </button>
-                        </span>
-                      )}
-                    </div>
-                    {/* 浏览器环境回退：隐藏 <input type="file"> */}
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".pem,.key,.pub,.txt,.ppk,*"
-                      className={styles.hiddenFileInput}
-                      tabIndex={-1}
-                    />
-                  </>
-                )}
+                </div>
               </div>
-            </div>
 
-            <div className={styles.field}>
-              <label className={styles.label}>Group</label>
-              <input
-                className={styles.input}
-                type="text"
-                placeholder="Default"
-                value={form.groupName}
-                onChange={(e) => updateField('groupName', e.target.value)}
-              />
-            </div>
+              {/* 认证方式 */}
+              <div className={styles.field}>
+                <label className={styles.label}>认证方式</label>
+                <div className={styles.segGroup}>
+                  <button
+                    type="button"
+                    className={`${styles.segBtn} ${form.authType === 1 ? styles.segActive : ''}`}
+                    onClick={() => updateField('authType', 1 as AuthType)}
+                  >
+                    <svg viewBox="0 0 24 24">
+                      <rect x="5" y="11" width="14" height="9" rx="2" />
+                      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                    </svg>
+                    密码
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.segBtn} ${form.authType === 2 ? styles.segActive : ''}`}
+                    onClick={() => updateField('authType', 2 as AuthType)}
+                  >
+                    <svg viewBox="0 0 24 24">
+                      <circle cx="8" cy="15" r="4" />
+                      <path d="m11 12 8-8M16 7l3 3M19 4l1.5 1.5" />
+                    </svg>
+                    密钥
+                  </button>
+                </div>
+              </div>
 
-            <div className={styles.field}>
-              <label className={styles.label}>Remark</label>
-              <textarea
-                className={styles.textarea}
-                placeholder="Optional notes…"
-                value={form.remark}
-                onChange={(e) => updateField('remark', e.target.value)}
-              />
-            </div>
+              {/* 密码 / 私钥 */}
+              {form.authType === 1 ? (
+                <div className={styles.field}>
+                  <label className={styles.label}>密码</label>
+                  <div className={styles.inputWrap}>
+                    <svg className={styles.inputIcon} viewBox="0 0 24 24">
+                      <rect x="5" y="11" width="14" height="9" rx="2" />
+                      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                    </svg>
+                    <input
+                      className={`${styles.input} ${styles.inputWithIcon} ${styles.mono}`}
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="留空则使用已保存的凭据"
+                      value={form.password ?? ''}
+                      onChange={(e) => updateField('password', e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className={styles.eyeBtn}
+                      onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? '隐藏密码' : '显示密码'}
+                    >
+                      <svg viewBox="0 0 24 24">
+                        {showPassword ? (
+                          <>
+                            <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z" />
+                            <circle cx="12" cy="12" r="3" />
+                          </>
+                        ) : (
+                          <>
+                            <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z" />
+                            <line x1="2" y1="2" x2="22" y2="22" />
+                          </>
+                        )}
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className={styles.authRow}>
+                  <div className={styles.field}>
+                    <label className={styles.label}>
+                      私钥文件 <span className={styles.required}>*</span>
+                    </label>
+                    <div className={styles.inputWrap}>
+                      <svg className={styles.inputIcon} viewBox="0 0 24 24">
+                        <circle cx="8" cy="15" r="4" />
+                        <path d="m11 12 8-8M16 7l3 3M19 4l1.5 1.5" />
+                      </svg>
+                      <input
+                        className={`${styles.input} ${styles.inputWithIcon} ${styles.mono}`}
+                        type="text"
+                        placeholder="选择本地私钥文件"
+                        value={keyFileName}
+                        readOnly
+                      />
+                      <button type="button" className={styles.fileBtn} onClick={handlePickKeyFile}>
+                        <svg viewBox="0 0 24 24">
+                          <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2.5h6.5A2.5 2.5 0 0 1 21 10v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17z" />
+                        </svg>
+                        选择
+                      </button>
+                    </div>
+                  </div>
+                  <div className={styles.field}>
+                    <label className={styles.label}>
+                      密钥口令<span className={styles.labelOpt}>（可选）</span>
+                    </label>
+                    <div className={styles.inputWrap}>
+                      <svg className={styles.inputIcon} viewBox="0 0 24 24">
+                        <rect x="5" y="11" width="14" height="9" rx="2" />
+                        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                      </svg>
+                      <input
+                        className={`${styles.input} ${styles.inputWithIcon} ${styles.mono}`}
+                        type="password"
+                        placeholder="私钥未加密则留空"
+                      />
+                    </div>
+                  </div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".pem,.key,.pub,.txt,.ppk,*"
+                    className={styles.hiddenFileInput}
+                    tabIndex={-1}
+                  />
+                </div>
+              )}
 
-            {error && <div className={styles.errorMsg}>{error}</div>}
+              {/* 远程初始路径 */}
+              <div className={styles.field}>
+                <label className={styles.label}>
+                  远程初始路径<span className={styles.labelOpt}>（可选）</span>
+                </label>
+                <div className={styles.inputWrap}>
+                  <svg className={styles.inputIcon} viewBox="0 0 24 24">
+                    <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2.5h6.5A2.5 2.5 0 0 1 21 10v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17z" />
+                  </svg>
+                  <input
+                    className={`${styles.input} ${styles.inputWithIcon} ${styles.mono}`}
+                    type="text"
+                    placeholder="连接后默认打开的目录"
+                  />
+                </div>
+              </div>
 
-            <div className={styles.footer}>
-              <button type="button" className={styles.cancelBtn} onClick={onClose}>
-                Cancel
+              {error && <div className={styles.errorMsg}>{error}</div>}
+            </form>
+          </div>
+
+          <div className={styles.modalFoot}>
+            <span className={styles.footInfo}>填写服务器信息以建立连接</span>
+            <div className={styles.footActions}>
+              <button type="button" className={styles.btnTest} onClick={() => {}}>
+                测试连接
               </button>
-              <button type="submit" className={styles.submitBtn} disabled={submitting}>
-                {submitting ? 'Saving…' : editing ? 'Save' : 'Create'}
+              <button type="button" className={styles.btnGhost} onClick={onClose}>
+                取消
+              </button>
+              <button
+                type="submit"
+                className={styles.btnPrimary}
+                disabled={submitting}
+                onClick={handleSubmit}
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                {submitting ? '连接中…' : '保存并连接'}
               </button>
             </div>
-          </form>
+          </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

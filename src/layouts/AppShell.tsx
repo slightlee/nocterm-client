@@ -3,7 +3,6 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../shared/store/useAppStore';
 import { useKeyboard } from '../shared/hooks/useKeyboard';
 import { useTheme } from '../shared/hooks/useTheme';
-import TopBar from './TopBar';
 import ActivityBar from './ActivityBar';
 import Sidebar from './Sidebar';
 import AIPanel from './AIPanel';
@@ -35,11 +34,9 @@ function AppShell() {
   const {
     sidebarCollapsed,
     aiPanelCollapsed,
-    sidebarWidth,
     aiPanelWidth,
     toggleSidebar,
     toggleAIPanel,
-    setSidebarWidth,
     setAIPanelWidth,
   } = useAppStore();
 
@@ -60,32 +57,25 @@ function AppShell() {
 
   return (
     <div className={styles.app}>
-      <TopBar
-        sidebarCollapsed={sidebarCollapsed}
-        aiPanelCollapsed={aiPanelCollapsed}
-        onToggleSidebar={toggleSidebar}
-        onToggleAIPanel={toggleAIPanel}
-      />
+      {/* 左侧导航栏 — macOS 红绿灯 + 图标导航 + 头像 */}
+      <ActivityBar />
 
-      <div className={styles.main}>
-        <ActivityBar />
+      {/* 二级侧栏 — 搜索 + 连接列表 */}
+      {showSidebar && !sidebarCollapsed && (
+        <Sidebar>
+          <SidebarContent />
+        </Sidebar>
+      )}
 
-        {showSidebar && !sidebarCollapsed && (
-          <Sidebar defaultWidth={sidebarWidth} onWidthChange={setSidebarWidth}>
-            <SidebarContent />
-          </Sidebar>
-        )}
+      {/* 主工作区 — Tab 栏 + 终端 + 状态栏 */}
+      <section className={styles.workspace}>
+        <Outlet />
+        <StatusBar />
+      </section>
 
-        <section className={styles.content}>
-          <Outlet />
-        </section>
+      {/* AI Agent 面板 */}
+      {!aiPanelCollapsed && <AIPanel defaultWidth={aiPanelWidth} onWidthChange={setAIPanelWidth} />}
 
-        {!aiPanelCollapsed && (
-          <AIPanel defaultWidth={aiPanelWidth} onWidthChange={setAIPanelWidth} />
-        )}
-      </div>
-
-      <StatusBar />
       <Toast />
     </div>
   );

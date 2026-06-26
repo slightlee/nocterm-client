@@ -13,6 +13,8 @@ export interface TerminalSession {
   rows: number;
   /** 是否活跃（当前选中的 Tab） */
   active: boolean;
+  /** 当前工作目录（从终端输出解析） */
+  cwd: string;
 }
 
 // ====== WebSocket 消息格式 ======

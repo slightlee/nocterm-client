@@ -1,60 +1,139 @@
 /* ========================================
- * ActivityBar — 左侧图标导航栏
- * 48px width, VS Code style
+ * ActivityBar — 左侧一级导航栏 (Rail)
+ * 78px width, macOS traffic lights + nav + avatar
  * ======================================== */
 
 .activityBar {
-  width: var(--activity-bar-width);
-  background: var(--bg-primary);
+  width: var(--layout-activity-bar);
+  background: var(--bg-tertiary);
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 8px 0;
-  flex-shrink: 0;
-  gap: 2px;
+  position: relative;
   border-right: 1px solid var(--border-primary);
+  -webkit-app-region: drag;
 }
 
-.activityBtn {
-  width: 40px;
-  height: 40px;
+/* ---- macOS 红绿灯 ---- */
+.traffic {
+  height: 54px;
   display: flex;
+  gap: 8px;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-md);
+  width: 100%;
+  -webkit-app-region: drag;
+}
+
+.tdot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.close {
+  background: #f2635b;
+}
+
+.min {
+  background: #f6be4f;
+}
+
+.max {
+  background: #5bc85f;
+}
+
+.navItems {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 8px 14px;
+  -webkit-app-region: no-drag;
+}
+
+.navItem {
+  width: 58px;
+  height: 58px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 17px;
   cursor: pointer;
-  position: relative;
   color: var(--text-tertiary);
-  transition: all 0.15s;
-  border: none;
-  background: none;
+  transition:
+    background var(--dur-normal) var(--ease-out),
+    box-shadow var(--dur-normal) var(--ease-out),
+    transform var(--dur-normal) var(--ease-out),
+    color var(--dur-normal) var(--ease-out);
 }
 
-.activityBtn:hover {
+.navItem:hover {
+  background: var(--bg-primary);
+  box-shadow: 0 8px 20px rgb(15 23 42 / 6%);
   color: var(--text-primary);
-  background: var(--bg-hover);
+  transform: translateY(-1px);
 }
 
-.activityBtn.active {
+.navItem.active {
+  background: var(--bg-primary);
   color: var(--text-primary);
+  box-shadow: 0 10px 24px rgb(15 23 42 / 8%);
 }
 
-.activityBtn.active::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 8px;
-  bottom: 8px;
-  width: 2px;
-  background: var(--accent-blue);
-  border-radius: 1px;
+.navItem svg {
+  width: 24px;
+  height: 24px;
+  stroke: currentColor;
+  fill: none;
 }
 
-.activityBtn svg {
-  width: 20px;
-  height: 20px;
+.navLabel {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  color: inherit;
 }
 
 .spacer {
   flex: 1;
+}
+
+.bottomSection {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 14px;
+  width: 100%;
+  -webkit-app-region: no-drag;
+}
+
+.avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #dadada, #8b8179);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 800;
+  font-size: 18px;
+  position: relative;
+}
+
+.avatar::after {
+  content: '';
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 11px;
+  height: 11px;
+  background: var(--accent-green);
+  border: 2px solid var(--bg-tertiary);
+  border-radius: 50%;
 }

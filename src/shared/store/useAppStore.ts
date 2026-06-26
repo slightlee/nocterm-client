@@ -35,8 +35,8 @@ export const useAppStore = create<AppState>()(
       toggleAIPanel: () => set((s) => ({ aiPanelCollapsed: !s.aiPanelCollapsed })),
 
       // Panel width
-      sidebarWidth: 240,
-      aiPanelWidth: 400,
+      sidebarWidth: 340,
+      aiPanelWidth: 360,
       setSidebarWidth: (width) => set({ sidebarWidth: width }),
       setAIPanelWidth: (width) => set({ aiPanelWidth: width }),
     }),

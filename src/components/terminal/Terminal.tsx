@@ -70,10 +70,10 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
       fontSize: 13,
       fontFamily: "'SF Mono', 'Fira Code', 'JetBrains Mono', monospace",
       theme: {
-        background: '#0d1117',
-        foreground: '#e6edf3',
-        cursor: '#58a6ff',
-        selectionBackground: '#264f78',
+        background: '#ffffff',
+        foreground: '#24292f',
+        cursor: '#0969da',
+        selectionBackground: '#ddf4ff',
       },
     });
 

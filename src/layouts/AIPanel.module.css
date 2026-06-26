@@ -1,6 +1,6 @@
 /* ========================================
  * AIPanel — 右侧 AI 对话面板
- * 可拖拽调整宽度（340~600px）
+ * Design System spec: 360px width, agent-style header
  * ======================================== */
 
 .aiPanel {
@@ -22,8 +22,10 @@
 
 /* ---- Header ---- */
 .header {
-  padding: 8px 14px;
-  background: var(--bg-secondary);
+  height: 52px;
+  padding: 0 16px;
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--border-secondary);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -33,61 +35,72 @@
 .headerTitle {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  font-weight: 600;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 800;
   color: var(--text-primary);
+  letter-spacing: -0.2px;
+  min-width: 0;
 }
 
 .logo {
-  width: 18px;
-  height: 18px;
-  border-radius: var(--radius-sm);
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background: var(--accent-blue-soft);
+  border: 1px solid var(--border-secondary);
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 800;
-  font-size: 9px;
-  color: #fff;
-  background: linear-gradient(135deg, var(--ai-start), var(--ai-end));
+  font-size: 12px;
+  color: var(--accent-blue);
+  flex-shrink: 0;
+  overflow: hidden;
 }
 
 .badge {
   background: linear-gradient(135deg, var(--ai-start), var(--ai-end));
   color: #fff;
-  font-size: 8px;
+  font-size: 9px;
   font-weight: 700;
-  padding: 1px 5px;
-  border-radius: 8px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
   letter-spacing: 0.3px;
   text-transform: uppercase;
 }
 
 .headerActions {
   display: flex;
-  gap: 2px;
+  gap: 8px;
 }
 
 .headerBtn {
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-sm);
-  color: var(--text-secondary);
+  border-radius: var(--radius-md);
+  color: var(--accent-blue);
   cursor: pointer;
-  border: none;
-  background: none;
-  transition: all 0.15s;
+  border: 1px solid var(--border-primary);
+  background: var(--bg-primary);
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast);
 }
 
 .headerBtn:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
+  background: var(--accent-blue-soft);
 }
 
 .headerBtn svg {
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }

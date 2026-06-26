@@ -1,12 +1,13 @@
 /* ========================================
  * Toast — 右上角通知
+ * Design System spec: 16px radius, lg shadow
  * ======================================== */
 
 .container {
   position: fixed;
-  top: 48px;
-  right: 16px;
-  z-index: 2000;
+  top: 20px;
+  right: 20px;
+  z-index: var(--z-toast);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -17,17 +18,17 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 12px;
-  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
   background: var(--bg-elevated);
   border: 1px solid var(--border-primary);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
-  font-size: 12px;
+  box-shadow: var(--shadow-lg);
+  font-size: 13px;
   color: var(--text-primary);
-  min-width: 200px;
-  max-width: 360px;
+  min-width: 240px;
+  max-width: 380px;
   pointer-events: auto;
-  animation: slide-in 0.2s ease;
+  animation: slide-in 0.2s var(--ease-out);
 }
 
 .toast.error {
@@ -45,11 +46,13 @@
 .message {
   flex: 1;
   overflow-wrap: break-word;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .close {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -57,9 +60,12 @@
   background: none;
   color: var(--text-tertiary);
   cursor: pointer;
-  font-size: 14px;
+  font-size: 16px;
   border-radius: var(--radius-sm);
   flex-shrink: 0;
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast);
 }
 
 .close:hover {
@@ -70,7 +76,7 @@
 @keyframes slide-in {
   from {
     opacity: 0;
-    transform: translateX(20px);
+    transform: translateX(100%);
   }
 
   to {

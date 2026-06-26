@@ -1,103 +1,200 @@
 /* ========================================
- * NewConnectionModal — 新建/编辑连接表单
+ * NewConnectionModal — 新建/编辑连接弹窗
+ * 对齐设计图 ssh.html .ncm-* 样式
  * ======================================== */
 
+/* ---- Backdrop ---- */
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgb(0 0 0 / 50%);
-  z-index: 1000;
-  animation: fade-in 0.15s ease;
+  background: rgb(15 23 42 / 42%);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  z-index: var(--z-modal-backdrop);
+  animation: fade-in var(--dur-normal) var(--ease-out);
 }
 
+/* ---- Modal Container ---- */
 .modal {
   position: fixed;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 8px 32px rgb(0 0 0 / 40%);
-  width: 520px;
-  max-height: 85vh;
-  overflow-y: auto;
-  z-index: 1001;
-  padding: 20px;
-  animation: slide-up 0.15s ease;
+  width: 100%;
+  max-width: 520px;
+  max-height: calc(100vh - 64px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-primary);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  z-index: var(--z-modal);
+  animation: slide-up var(--dur-slow) var(--ease-out);
+}
+
+/* ---- Header ---- */
+.modalHead {
+  flex: none;
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--border-secondary);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.titleWrap {
+  min-width: 0;
+  flex: 1;
 }
 
 .title {
-  font-size: 15px;
-  font-weight: 600;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
   color: var(--text-primary);
-  margin-bottom: 16px;
+  letter-spacing: -0.2px;
+  line-height: 1.3;
 }
 
 .closeBtn {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 28px;
-  height: 28px;
+  flex: none;
+  width: 32px;
+  height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   border: none;
-  background: none;
-  color: var(--text-secondary);
+  background: transparent;
+  color: var(--text-tertiary);
   cursor: pointer;
-  transition: all 0.15s;
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast);
 }
 
 .closeBtn:hover {
-  background: var(--bg-hover);
+  background: var(--bg-tertiary);
   color: var(--text-primary);
 }
 
 .closeBtn svg {
-  width: 14px;
-  height: 14px;
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
+/* ---- Body ---- */
+.modalBody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 18px 24px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.modalBody::-webkit-scrollbar {
+  width: 6px;
+}
+
+.modalBody::-webkit-scrollbar-thumb {
+  background: var(--border-primary);
+  border-radius: 6px;
+}
+
+.modalBody::-webkit-scrollbar-thumb:hover {
+  background: var(--text-tertiary);
+}
+
+/* ---- Form ---- */
 .form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 18px;
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 
+.row2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+/* ---- Labels ---- */
 .label {
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 700;
   color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.label .required {
+.required {
   color: var(--accent-red);
-  margin-left: 2px;
+  font-weight: 800;
+}
+
+.labelOpt {
+  margin-left: 6px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+  font-size: 11px;
+}
+
+/* ---- Input with icon ---- */
+.inputWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.inputIcon {
+  position: absolute;
+  left: 13px;
+  width: 16px;
+  height: 16px;
+  color: var(--text-tertiary);
+  stroke: currentColor;
+  stroke-width: 1.9;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  flex-shrink: 0;
 }
 
 .input {
-  height: 32px;
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border-secondary);
-  border-radius: var(--radius-sm);
+  width: 100%;
+  height: 38px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-md);
+  font-size: 13px;
   color: var(--text-primary);
-  font-size: 12px;
-  padding: 0 10px;
+  padding: 0 13px;
   outline: none;
-  appearance: none;
-  -webkit-appearance: none;
+  transition:
+    border-color var(--dur-fast),
+    box-shadow var(--dur-fast);
 }
 
-/* number input 隐藏上下箭头 */
+.inputWithIcon {
+  padding-left: 36px;
+}
+
 .input[type='number']::-webkit-inner-spin-button,
 .input[type='number']::-webkit-outer-spin-button {
   -webkit-appearance: none;
@@ -112,179 +209,254 @@
   color: var(--text-tertiary);
 }
 
+.input.mono {
+  font-family: var(--font-mono);
+}
+
 .input:focus {
   border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--accent-blue-soft);
 }
 
-.textarea {
-  min-height: 60px;
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border-secondary);
+/* ---- Eye toggle ---- */
+.eyeBtn {
+  position: absolute;
+  right: 5px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: transparent;
   border-radius: var(--radius-sm);
-  color: var(--text-primary);
-  font-size: 12px;
-  padding: 8px 10px;
-  outline: none;
-  resize: vertical;
-  font-family: var(--font-sans);
-}
-
-.textarea::placeholder {
   color: var(--text-tertiary);
-}
-
-.textarea:focus {
-  border-color: var(--border-focus);
-}
-
-.row {
-  display: flex;
-  gap: 10px;
-}
-
-.row .field {
-  flex: 1;
-}
-
-.select {
-  height: 32px;
-  background: var(--bg-tertiary);
-  border: 1px solid var(--border-secondary);
-  border-radius: var(--radius-sm);
-  color: var(--text-primary);
-  font-size: 12px;
-  padding: 0 28px 0 10px;
-  outline: none;
   cursor: pointer;
-  appearance: none;
-  -webkit-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b949e' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 8px center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    color var(--dur-fast),
+    background var(--dur-fast);
 }
 
-.select:focus {
-  border-color: var(--border-focus);
+.eyeBtn:hover {
+  color: var(--text-primary);
+  background: var(--bg-tertiary);
 }
 
+.eyeBtn svg {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- File picker button ---- */
+.fileBtn {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 28px;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  padding: 0 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  transition: background var(--dur-fast);
+}
+
+.fileBtn:hover {
+  background: var(--bg-tertiary);
+}
+
+.fileBtn svg {
+  width: 13px;
+  height: 13px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- Segmented Auth Toggle ---- */
+.segGroup {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-md);
+}
+
+.segBtn {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast);
+}
+
+.segBtn svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.segBtn:hover {
+  color: var(--text-secondary);
+}
+
+.segActive {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ---- Auth rows ---- */
+.authRow {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* ---- Error ---- */
 .errorMsg {
   font-size: 11px;
   color: var(--accent-red);
 }
 
-.footer {
+/* ---- Footer ---- */
+.modalFoot {
+  flex: none;
+  padding: 14px 24px;
+  border-top: 1px solid var(--border-secondary);
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-primary);
+  align-items: center;
+  gap: 12px;
+  background: var(--bg-primary);
 }
 
-.cancelBtn {
-  height: 30px;
-  padding: 0 14px;
-  border-radius: var(--radius-sm);
+.footInfo {
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.footActions {
+  margin-left: auto;
+  display: flex;
+  gap: 12px;
+}
+
+/* ---- Buttons ---- */
+.btnTest {
+  height: 40px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-primary);
-  background: var(--bg-secondary);
+  background: var(--bg-primary);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 14px;
   cursor: pointer;
-  transition: all 0.15s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast);
 }
 
-.cancelBtn:hover {
-  background: var(--bg-hover);
+.btnTest:hover {
+  background: var(--bg-tertiary);
   color: var(--text-primary);
 }
 
-.submitBtn {
-  height: 30px;
-  padding: 0 14px;
-  border-radius: var(--radius-sm);
+.btnGhost {
+  height: 40px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-primary);
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 0 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast);
+}
+
+.btnGhost:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.btnPrimary {
+  height: 40px;
+  border-radius: var(--radius-md);
   border: none;
   background: var(--accent-blue);
   color: #fff;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 0 20px;
   cursor: pointer;
-  transition: all 0.15s;
+  box-shadow: var(--shadow-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: background var(--dur-fast);
 }
 
-.submitBtn:hover {
-  opacity: 0.9;
+.btnPrimary:hover {
+  background: var(--accent-blue-hover);
 }
 
-.submitBtn:disabled {
-  opacity: 0.5;
+.btnPrimary:active {
+  background: var(--accent-blue-pressed);
+}
+
+.btnPrimary:disabled {
+  background: var(--bg-tertiary);
+  box-shadow: none;
+  color: var(--text-tertiary);
   cursor: not-allowed;
 }
 
-/* ---- 密钥文件选择 ---- */
-
-.keyPickerRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-
-.pickFileBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 30px;
-  padding: 0 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-primary);
-  background: var(--bg-tertiary);
-  color: var(--text-secondary);
-  font-size: 11px;
-  cursor: pointer;
-  transition: all 0.15s;
-  white-space: nowrap;
-}
-
-.pickFileBtn:hover {
-  background: var(--bg-hover);
-  color: var(--text-primary);
-  border-color: var(--border-focus);
-}
-
-.pickFileBtn svg {
-  flex-shrink: 0;
-}
-
-.keyFileName {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  color: var(--accent-green);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 180px;
-}
-
-.keyClearBtn {
-  flex-shrink: 0;
-  width: 14px;
-  height: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  background: transparent;
-  color: var(--text-tertiary);
-  font-size: 12px;
-  cursor: pointer;
-  border-radius: 50%;
-  transition: color 0.15s;
-}
-
-.keyClearBtn:hover {
-  color: var(--accent-red);
+.btnPrimary svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .hiddenFileInput {
@@ -295,6 +467,7 @@
   pointer-events: none;
 }
 
+/* ---- Animations ---- */
 @keyframes fade-in {
   from {
     opacity: 0;

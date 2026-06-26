@@ -1,95 +1,131 @@
 /* ========================================
- * Nocterm CSS Variables
- * Dark (default) + Light theme
+ * Nocterm Semantic Variables
+ * 语义化别名，全部引用 tokens.css
+ * 组件中使用这些变量，不直接使用 tokens
  * ======================================== */
 
-/* ---- Dark Theme (default) ---- */
 :root,
-[data-theme='dark'] {
-  /* Background */
-  --bg-primary: #0d1117;
-  --bg-secondary: #161b22;
-  --bg-tertiary: #1c2128;
-  --bg-elevated: #21262d;
-  --bg-hover: #292e36;
-  --bg-active: #2d333b;
+[data-theme='light'] {
+  /* ---- Primary ---- */
+  --accent-blue: var(--ds-blue-500);
+  --accent-blue-hover: var(--ds-blue-600);
+  --accent-blue-pressed: var(--ds-blue-700);
+  --accent-blue-soft: var(--ds-blue-50);
 
-  /* Border */
-  --border-primary: #30363d;
-  --border-secondary: #21262d;
-  --border-focus: #58a6ff;
+  /* ---- Semantic ---- */
+  --accent-green: var(--ds-green-500);
+  --accent-green-soft: var(--ds-green-50);
+  --accent-red: var(--ds-red-500);
+  --accent-red-soft: var(--ds-red-50);
+  --accent-orange: var(--ds-orange-500);
+  --accent-orange-soft: var(--ds-orange-50);
+  --accent-purple: var(--ds-purple-500);
+  --accent-cyan: var(--ds-cyan-500);
 
-  /* Text */
-  --text-primary: #e6edf3;
-  --text-secondary: #8b949e;
-  --text-tertiary: #6e7681;
+  /* ---- Background ---- */
+  --bg-primary: var(--ds-bg-1);
+  --bg-secondary: var(--ds-bg-2);
+  --bg-tertiary: var(--ds-bg-3);
+  --bg-elevated: var(--ds-bg-1);
+  --bg-hover: var(--ds-bg-3);
+  --bg-active: var(--ds-gray-200);
+  --bg-selected: var(--bg-tertiary);
 
-  /* Accent */
-  --accent-blue: #58a6ff;
-  --accent-green: #3fb950;
-  --accent-orange: #d29922;
-  --accent-red: #f85149;
-  --accent-purple: #bc8cff;
-  --accent-cyan: #39d2c0;
+  /* ---- Border ---- */
+  --border-primary: var(--ds-border);
+  --border-secondary: var(--ds-border-light);
+  --border-focus: var(--ds-blue-500);
 
-  /* AI gradient */
+  /* ---- Text ---- */
+  --text-primary: var(--ds-text-1);
+  --text-secondary: var(--ds-text-2);
+  --text-tertiary: var(--ds-text-3);
+
+  /* ---- AI Gradient ---- */
   --ai-start: #7c3aed;
-  --ai-end: #2563eb;
+  --ai-end: var(--ds-blue-600);
 
-  /* Icon background */
-  --icon-bg-green: #1a3a2a;
-  --icon-bg-blue: #1a2a3a;
+  /* ---- Icon Background ---- */
+  --icon-bg-green: var(--ds-green-50);
+  --icon-bg-blue: var(--ds-blue-50);
+  --icon-bg-red: var(--ds-red-50);
+  --icon-bg-orange: var(--ds-orange-50);
 
-  /* Layout */
-  --sidebar-width: 240px;
-  --ai-panel-width: 400px;
-  --topbar-height: 40px;
-  --statusbar-height: 26px;
-  --tab-height: 34px;
-  --activity-bar-width: 48px;
-  --sidebar-min: 180px;
-  --sidebar-max: 400px;
-  --ai-panel-min: 340px;
-  --ai-panel-max: 600px;
+  /* ---- Terminal Theme ---- */
+  --term: var(--ds-bg-1);
+  --term-panel: #f7f8fb;
+  --term-border: #e7ebf0;
+  --term-text: #24292f;
+  --term-muted: #6e7781;
+  --term-green: #14823b;
+  --term-blue: #0969da;
+  --term-red: #d1242f;
+  --term-yellow: #9a6700;
 
-  /* Radius */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
+  /* ---- Radius ---- */
+  --radius-sm: var(--ds-r-sm);
+  --radius-md: var(--ds-r-md);
+  --radius-lg: var(--ds-r-lg);
+  --radius-xl: var(--ds-r-xl);
+  --radius-full: var(--ds-r-full);
 
-  /* Typography */
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
-  --font-mono: 'SF Mono', 'Fira Code', 'JetBrains Mono', monospace;
+  /* ---- Shadow ---- */
+  --shadow-sm: var(--ds-shadow-sm);
+  --shadow-md: var(--ds-shadow-md);
+  --shadow-lg: var(--ds-shadow-lg);
+  --shadow-primary: var(--ds-shadow-primary);
 
-  /* Code block (oneDark) */
-  --code-block-bg: #282c34;
-  --code-block-text: #abb2bf;
+  /* ---- Motion ---- */
+  --dur-fast: var(--ds-dur-fast);
+  --dur-normal: var(--ds-dur-normal);
+  --dur-slow: var(--ds-dur-slow);
+  --ease-out: var(--ds-ease-out);
 }
 
-/* ---- Light Theme ---- */
-[data-theme='light'] {
-  --bg-primary: #fff;
-  --bg-secondary: #f6f8fa;
-  --bg-tertiary: #eaeef2;
-  --bg-elevated: #fff;
-  --bg-hover: #eaeef2;
-  --bg-active: #d0d7de;
-  --border-primary: #d0d7de;
-  --border-secondary: #e1e4e8;
-  --border-focus: #0969da;
-  --text-primary: #1f2328;
-  --text-secondary: #656d76;
-  --text-tertiary: #8b949e;
-  --accent-blue: #0969da;
-  --accent-green: #1a7f37;
-  --accent-orange: #bf8700;
-  --accent-red: #d1242f;
-  --accent-purple: #8250df;
-  --accent-cyan: #0891b2;
-  --ai-start: #7c3aed;
-  --ai-end: #2563eb;
-  --icon-bg-green: #dafbe1;
-  --icon-bg-blue: #ddf4ff;
-  --code-block-bg: #f6f8fa;
-  --code-block-text: #24292f;
+/* ---- Dark Theme ---- */
+[data-theme='dark'] {
+  --accent-blue: var(--ds-blue-500);
+  --accent-blue-hover: var(--ds-blue-600);
+  --accent-blue-pressed: var(--ds-blue-700);
+  --accent-blue-soft: var(--ds-blue-50);
+  --accent-green: var(--ds-green-500);
+  --accent-green-soft: var(--ds-green-50);
+  --accent-red: var(--ds-red-500);
+  --accent-red-soft: var(--ds-red-50);
+  --accent-orange: var(--ds-orange-500);
+  --accent-orange-soft: var(--ds-orange-50);
+  --accent-purple: var(--ds-purple-500);
+  --accent-cyan: var(--ds-cyan-500);
+  --bg-primary: var(--ds-bg-1);
+  --bg-secondary: var(--ds-bg-2);
+  --bg-tertiary: var(--ds-bg-3);
+  --bg-elevated: var(--ds-gray-800);
+  --bg-hover: var(--ds-gray-300);
+  --bg-active: var(--ds-gray-200);
+  --bg-selected: #2d333b;
+  --border-primary: var(--ds-border);
+  --border-secondary: var(--ds-border-light);
+  --border-focus: var(--ds-blue-500);
+  --text-primary: var(--ds-text-1);
+  --text-secondary: var(--ds-text-2);
+  --text-tertiary: var(--ds-text-3);
+  --ai-start: #bc8cff;
+  --ai-end: var(--ds-blue-500);
+  --icon-bg-green: var(--ds-green-50);
+  --icon-bg-blue: var(--ds-blue-50);
+  --icon-bg-red: var(--ds-red-50);
+  --icon-bg-orange: var(--ds-orange-50);
+  --term: var(--ds-bg-1);
+  --term-panel: #1e293b;
+  --term-border: rgb(255 255 255 / 8%);
+  --term-text: #e2e8f0;
+  --term-muted: #64748b;
+  --term-green: #4ade80;
+  --term-blue: #60a5fa;
+  --term-red: #f87171;
+  --term-yellow: #fbbf24;
+  --shadow-sm: var(--ds-shadow-sm);
+  --shadow-md: var(--ds-shadow-md);
+  --shadow-lg: var(--ds-shadow-lg);
+  --shadow-primary: var(--ds-shadow-primary);
 }

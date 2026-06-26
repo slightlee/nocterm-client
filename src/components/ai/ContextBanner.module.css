@@ -1,22 +1,25 @@
 /* ========================================
  * ContextBanner — AI 面板连接上下文提示
+ * Design System spec: card-style context
  * ======================================== */
 
 .banner {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 14px;
-  background: var(--bg-tertiary);
-  border-bottom: 1px solid var(--border-primary);
-  font-size: 11px;
+  gap: 10px;
+  padding: 13px 14px;
+  margin: 12px 14px 0;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-secondary);
+  border-radius: var(--radius-md);
+  font-size: 13px;
   color: var(--text-secondary);
-  animation: fade-in 0.2s ease;
+  animation: fade-in 0.2s var(--ease-out);
   flex-shrink: 0;
 }
 
 .highlight {
-  background: rgb(88 166 255 / 10%);
+  background: var(--accent-blue-soft);
   transition: background 1.5s ease;
 }
 
@@ -32,25 +35,43 @@
   }
 }
 
+.contextIcon {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-md);
+  background: var(--accent-blue-soft);
+  color: var(--accent-blue);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 18px;
+}
+
 .dot {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--accent-green);
   flex-shrink: 0;
 }
 
 .label {
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
+  font-weight: 700;
+  font-size: 13px;
 }
 
 .name {
   color: var(--text-primary);
-  font-weight: 500;
+  font-weight: 700;
+  font-size: 13px;
 }
 
 .host {
   color: var(--text-tertiary);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
+  margin-top: 3px;
+  line-height: 1.4;
 }

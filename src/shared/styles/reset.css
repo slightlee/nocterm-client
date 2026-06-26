@@ -66,10 +66,10 @@ svg {
   max-width: 100%;
 }
 
-/* Scrollbar (dark by default, matches theme) */
+/* Scrollbar — 6px thin, matches design system */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -77,8 +77,8 @@ svg {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--bg-active);
-  border-radius: 4px;
+  background: var(--border-primary);
+  border-radius: 6px;
 }
 
 ::-webkit-scrollbar-thumb:hover {

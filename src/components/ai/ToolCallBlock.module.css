@@ -1,12 +1,13 @@
 /* ========================================
  * ToolCallBlock — 工具调用内联确认块
+ * Design System spec
  * ======================================== */
 
 .block {
-  margin-bottom: 8px;
-  background: var(--bg-tertiary);
+  margin-bottom: 10px;
+  background: var(--bg-secondary);
   border: 1px solid var(--border-primary);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
@@ -15,96 +16,100 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 10px;
-  font-size: 11px;
-}
-
-.icon {
+  padding: 8px 12px;
   font-size: 12px;
 }
 
+.icon {
+  font-size: 14px;
+}
+
 .name {
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-primary);
   font-family: var(--font-mono);
 }
 
 .risk {
-  font-size: 10px;
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: rgb(210 153 34 / 15%);
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-orange-soft);
   color: var(--accent-orange);
+  font-weight: 700;
 }
 
 .status {
   margin-left: auto;
-  font-size: 10px;
-  padding: 1px 6px;
-  border-radius: 3px;
-  font-weight: 500;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
 }
 
 /* ---- 状态样式 ---- */
 .statusPending {
-  background: rgb(88 166 255 / 15%);
+  background: var(--accent-blue-soft);
   color: var(--accent-blue);
 }
 
 .statusRunning {
-  background: rgb(88 166 255 / 15%);
+  background: var(--accent-blue-soft);
   color: var(--accent-blue);
 }
 
 .statusSuccess {
-  background: rgb(63 185 80 / 15%);
+  background: var(--accent-green-soft);
   color: var(--accent-green);
 }
 
 .statusError {
-  background: rgb(248 81 73 / 15%);
+  background: var(--accent-red-soft);
   color: var(--accent-red);
 }
 
 .statusRejected {
-  background: rgb(210 153 34 / 15%);
+  background: var(--accent-orange-soft);
   color: var(--accent-orange);
 }
 
 .statusBlocked {
-  background: rgb(248 81 73 / 15%);
+  background: var(--accent-red-soft);
   color: var(--accent-red);
 }
 
 .statusExpired {
-  background: rgb(139 148 158 / 15%);
+  background: var(--bg-tertiary);
   color: var(--text-tertiary);
 }
 
 /* ---- 描述 ---- */
 .desc {
-  padding: 0 10px 6px;
-  font-size: 11px;
+  padding: 0 12px 8px;
+  font-size: 12px;
   color: var(--text-secondary);
+  line-height: 1.5;
 }
 
 /* ---- 确认按钮 ---- */
 .actions {
   display: flex;
-  gap: 6px;
-  padding: 6px 10px;
+  gap: 8px;
+  padding: 8px 12px;
   border-top: 1px solid var(--border-primary);
 }
 
 .allowBtn,
 .rejectBtn {
-  padding: 4px 14px;
+  padding: 5px 16px;
   border-radius: var(--radius-sm);
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
   border: 1px solid var(--border-primary);
-  transition: all 0.15s;
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast);
 }
 
 .allowBtn {
@@ -114,11 +119,11 @@
 }
 
 .allowBtn:hover {
-  opacity: 0.9;
+  background: var(--accent-blue-hover);
 }
 
 .rejectBtn {
-  background: var(--bg-tertiary);
+  background: var(--bg-primary);
   color: var(--text-secondary);
 }
 
@@ -129,9 +134,9 @@
 
 /* ---- 拦截说明 ---- */
 .blockedMsg {
-  padding: 6px 10px;
+  padding: 8px 12px;
   border-top: 1px solid var(--border-primary);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--accent-red);
 }
 
@@ -142,11 +147,11 @@
 
 .result {
   margin: 0;
-  padding: 8px 10px;
+  padding: 10px 12px;
   background: var(--bg-primary);
   font-family: var(--font-mono);
-  font-size: 11px;
-  line-height: 1.5;
+  font-size: 12px;
+  line-height: 1.55;
   color: var(--text-secondary);
   max-height: 300px;
   overflow-y: auto;
@@ -158,13 +163,13 @@
   align-items: center;
   gap: 4px;
   width: 100%;
-  padding: 5px 10px;
+  padding: 6px 12px;
   border: none;
   background: var(--bg-primary);
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
-  transition: color 0.15s;
+  transition: color var(--dur-fast);
 }
 
 .expandBtn:hover {

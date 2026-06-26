@@ -1,28 +1,31 @@
 /* ========================================
  * ChatMessages — AI 消息列表
+ * Design System spec: card-style messages
  * ======================================== */
 
 .container {
   flex: 1;
   overflow-y: auto;
-  padding: 12px;
+  padding: 12px 14px 18px;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-primary) transparent;
 }
 
 /* ---- 消息 ---- */
 .msg {
   display: flex;
-  gap: 8px;
-  animation: slide-up 0.2s ease;
+  gap: 10px;
+  animation: slide-up 0.2s var(--ease-out);
 }
 
 .msg.error .content {
-  background: rgb(248 81 73 / 10%);
+  background: var(--accent-red-soft);
   border: 1px solid rgb(248 81 73 / 30%);
-  border-radius: var(--radius-sm);
-  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
   color: var(--accent-red);
 }
 
@@ -39,15 +42,15 @@
 }
 
 .avatar {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-md);
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .avatarAi {
@@ -56,7 +59,7 @@
 }
 
 .avatarUser {
-  background: var(--bg-elevated);
+  background: var(--bg-tertiary);
   color: var(--text-secondary);
 }
 
@@ -66,12 +69,12 @@
 }
 
 .name {
-  font-size: 11px;
-  font-weight: 600;
-  margin-bottom: 3px;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 4px;
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   color: var(--text-primary);
 }
 
@@ -82,13 +85,13 @@
 }
 
 .content {
-  font-size: 12px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.65;
   color: var(--text-primary);
 }
 
 .content p {
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .content p:last-child {
@@ -97,30 +100,30 @@
 
 .inlineCode {
   background: var(--bg-tertiary);
-  padding: 1px 4px;
-  border-radius: 3px;
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--accent-cyan);
 }
 
 /* ---- 思考过程 ---- */
 .thinking {
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .thinkingToggle {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 8px;
+  padding: 4px 10px;
   border: none;
   background: var(--bg-tertiary);
   color: var(--text-tertiary);
-  font-size: 11px;
+  font-size: 12px;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: color 0.15s;
+  transition: color var(--dur-fast);
 }
 
 .thinkingToggle:hover {
@@ -128,22 +131,22 @@
 }
 
 .chevron {
-  font-size: 8px;
+  font-size: 9px;
   transition: transform 0.15s;
 }
 
 .chevronOpen {
-  font-size: 8px;
+  font-size: 9px;
   transform: rotate(90deg);
   transition: transform 0.15s;
 }
 
 .thinkingContent {
-  margin-top: 4px;
-  padding: 8px 10px;
+  margin-top: 6px;
+  padding: 10px 12px;
   background: var(--bg-tertiary);
   border-radius: var(--radius-sm);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.5;
   color: var(--text-tertiary);
   white-space: pre-wrap;
@@ -154,13 +157,13 @@
 /* ---- 打字指示器 ---- */
 .typingDots {
   display: flex;
-  gap: 4px;
-  padding: 4px 0;
+  gap: 5px;
+  padding: 6px 0;
 }
 
 .typingDots span {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--text-tertiary);
   animation: bounce 1.2s ease-in-out infinite;
@@ -200,12 +203,12 @@
 }
 
 .emptyIcon {
-  font-size: 24px;
+  font-size: 28px;
   opacity: 0.5;
 }
 
 .emptyText {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 /* ---- Markdown 内容 ---- */
@@ -213,12 +216,12 @@
   background: var(--code-block-bg);
   border: 1px solid var(--border-primary);
   border-radius: var(--radius-md);
-  padding: 8px 10px;
-  margin: 6px 0;
+  padding: 10px 12px;
+  margin: 8px 0;
   overflow-x: auto;
   font-family: var(--font-mono);
-  font-size: 11px;
-  line-height: 1.5;
+  font-size: 12px;
+  line-height: 1.55;
   color: var(--code-block-text);
 }
 
@@ -230,8 +233,8 @@
 
 .content ul,
 .content ol {
-  margin: 4px 0;
-  padding-left: 20px;
+  margin: 6px 0;
+  padding-left: 22px;
 }
 
 .content a {
@@ -246,7 +249,7 @@
 /* ---- 代码块（Cursor 风格）---- */
 .codeBlockWrapper {
   position: relative;
-  margin: 6px 0;
+  margin: 8px 0;
   border-radius: var(--radius-md);
   overflow: hidden;
   border: 1px solid var(--border-primary);
@@ -256,13 +259,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 10px;
-  background: var(--bg-elevated);
+  padding: 8px 12px;
+  background: var(--bg-secondary);
   border-bottom: 1px solid var(--border-primary);
 }
 
 .codeLang {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
   text-transform: lowercase;
@@ -270,9 +273,9 @@
 
 .codeActions {
   display: flex;
-  gap: 4px;
+  gap: 6px;
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity var(--dur-fast);
 }
 
 .codeBlockWrapper:hover .codeActions {
@@ -287,12 +290,12 @@
   border: none;
   background: var(--bg-tertiary);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 12px;
   border-radius: var(--radius-sm);
   cursor: pointer;
   transition:
-    background 0.15s,
-    color 0.15s;
+    background var(--dur-fast),
+    color var(--dur-fast);
 }
 
 .codeActionBtn:hover {
@@ -310,11 +313,7 @@
 }
 
 .codeActionBtn.applyBtn:hover {
-  background: var(--accent-blue-hover, #1a8cff);
-}
-
-.codeBody {
-  /* 移除 SyntaxHighlighter 默认边距 */
+  background: var(--accent-blue-hover);
 }
 
 .codeBody > div {

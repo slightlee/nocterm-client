@@ -19,6 +19,8 @@ interface TerminalState {
   setWsStatus: (connectionId: string, status: TerminalSession['wsStatus']) => void;
   /** 更新终端尺寸 */
   updateSize: (connectionId: string, cols: number, rows: number) => void;
+  /** 更新当前工作目录 */
+  setCwd: (connectionId: string, cwd: string) => void;
 }
 
 export const useTerminalStore = create<TerminalState>()((set, get) => ({
@@ -46,6 +48,7 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
       cols: 80,
       rows: 24,
       active: true,
+      cwd: '~',
     };
 
     set({
@@ -105,6 +108,12 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
       sessions: get().sessions.map((s) =>
         s.connectionId === connectionId ? { ...s, cols, rows } : s
       ),
+    });
+  },
+
+  setCwd: (connectionId, cwd) => {
+    set({
+      sessions: get().sessions.map((s) => (s.connectionId === connectionId ? { ...s, cwd } : s)),
     });
   },
 }));

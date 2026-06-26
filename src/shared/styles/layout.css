@@ -1,0 +1,40 @@
+/* ========================================
+ * Nocterm Layout Variables
+ * 布局尺寸、间距等固定值
+ * ======================================== */
+
+:root {
+  /* ---- Layout Dimensions ---- */
+  --layout-activity-bar: 78px;
+  --layout-sidebar: 340px;
+  --layout-ai-panel: 360px;
+  --layout-topbar: 54px;
+  --layout-statusbar: 28px;
+  --layout-tab: 54px;
+
+  /* ---- Sidebar Constraints ---- */
+  --layout-sidebar-min: 220px;
+  --layout-sidebar-max: 420px;
+
+  /* ---- AI Panel Constraints ---- */
+  --layout-ai-panel-min: 340px;
+  --layout-ai-panel-max: 600px;
+
+  /* ---- Typography ---- */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Microsoft YaHei', Arial,
+    sans-serif;
+  --font-mono: 'SF Mono', 'JetBrains Mono', 'Fira Code', Menlo, Consolas, monospace;
+
+  /* ---- Z-Index ---- */
+  --z-dropdown: 100;
+  --z-sticky: 200;
+  --z-modal-backdrop: 300;
+  --z-modal: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
+
+  /* ---- Code Block ---- */
+  --code-block-bg: #f6f8fa;
+  --code-block-text: #24292f;
+}

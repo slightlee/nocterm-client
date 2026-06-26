@@ -1,57 +1,167 @@
 /* ========================================
  * ConnectionGroup — 连接分组
+ * New design: group header with ⋯ more button
  * ======================================== */
 
 .group {
-  margin-bottom: 4px;
+  margin-top: 14px;
+  position: relative;
+}
+
+.group:first-child {
+  margin-top: 4px;
 }
 
 .groupHeader {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   height: 28px;
-  padding: 0 6px;
-  border-radius: var(--radius-sm);
+  padding: 0 4px;
   cursor: pointer;
   user-select: none;
-  transition: background 0.1s;
+  color: var(--text-primary);
 }
 
 .groupHeader:hover {
-  background: var(--bg-hover);
+  opacity: 0.85;
 }
 
 .arrow {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   transition: transform 0.15s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.arrow svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .arrow.expanded {
-  transform: rotate(90deg);
+  transform: rotate(0deg);
+}
+
+.arrow:not(.expanded) {
+  transform: rotate(-90deg);
 }
 
 .groupName {
   flex: 1;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
-  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .count {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--text-tertiary);
   flex-shrink: 0;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--bg-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+}
+
+/* More options button */
+.moreBtn {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--dur-fast);
+}
+
+.moreBtn:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.moreBtn svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
 }
 
 .children {
-  padding-left: 8px;
+  padding-left: 0;
+}
+
+/* ---- Dropdown Menu ---- */
+.menu {
+  position: absolute;
+  right: 16px;
+  margin-top: 4px;
+  min-width: 180px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  padding: 4px;
+  z-index: 100;
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--dur-fast);
+  text-align: left;
+}
+
+.menuItem:hover {
+  background: var(--bg-tertiary);
+}
+
+.menuItem svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+}
+
+.menuItem.danger {
+  color: var(--accent-red);
+}
+
+.menuSeparator {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--border-secondary);
 }

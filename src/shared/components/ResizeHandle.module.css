@@ -3,10 +3,10 @@
  * ======================================== */
 
 .handle {
-  width: 4px;
+  width: 1px;
   cursor: col-resize;
   flex-shrink: 0;
-  background: var(--border-primary);
+  background: transparent;
   transition: background 0.15s;
   position: relative;
 }
@@ -20,4 +20,5 @@
 
 .handle:hover {
   background: var(--accent-blue);
+  width: 2px;
 }

@@ -6,14 +6,22 @@
   position: relative;
   flex: 1;
   min-height: 0;
-  padding: 4px 0 4px 4px;
+  padding: 0;
+  background: var(--term);
+  overflow: hidden;
 }
 
 /* xterm.js 全局样式覆盖 */
 .terminal :global(.xterm) {
   height: 100%;
+  padding: 0;
 }
 
 .terminal :global(.xterm-viewport) {
-  overflow-y: auto;
+  overflow-y: auto !important;
+}
+
+/* 隐藏 xterm canvas 下方的黑色间隙（行数取整导致） */
+.terminal :global(.xterm-screen) {
+  height: 100% !important;
 }
