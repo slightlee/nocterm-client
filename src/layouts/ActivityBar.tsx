@@ -1,4 +1,5 @@
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useWindowDrag } from '../shared/hooks/useWindowDrag';
 import styles from './ActivityBar.module.css';
 
 interface NavItem {
@@ -91,18 +92,12 @@ const NAV_ITEMS: NavItem[] = [
 function ActivityBar() {
   const location = useLocation();
   const navigate = useNavigate();
+  const handleWindowDrag = useWindowDrag();
 
   const isActive = (path: string) => location.pathname.startsWith(path);
 
   return (
-    <nav className={styles.activityBar}>
-      {/* macOS 红绿灯 */}
-      <div className={styles.traffic}>
-        <span className={`${styles.tdot} ${styles.close}`} />
-        <span className={`${styles.tdot} ${styles.min}`} />
-        <span className={`${styles.tdot} ${styles.max}`} />
-      </div>
-
+    <nav className={styles.activityBar} onMouseDown={handleWindowDrag}>
       <div className={styles.navItems}>
         {NAV_ITEMS.map((item) => (
           <button

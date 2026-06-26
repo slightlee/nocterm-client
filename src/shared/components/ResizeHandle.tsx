@@ -6,7 +6,14 @@ interface ResizeHandleProps {
 }
 
 function ResizeHandle({ onMouseDown, onDoubleClick }: ResizeHandleProps) {
-  return <div className={styles.handle} onMouseDown={onMouseDown} onDoubleClick={onDoubleClick} />;
+  return (
+    <div
+      className={styles.handle}
+      data-no-window-drag="true"
+      onMouseDown={onMouseDown}
+      onDoubleClick={onDoubleClick}
+    />
+  );
 }
 
 export default ResizeHandle;

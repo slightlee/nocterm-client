@@ -347,6 +347,7 @@ function TerminalTabs() {
             <div
               key={s.connectionId}
               className={`${styles.tab} ${s.connectionId === activeId ? styles.active : ''}`}
+              data-no-window-drag="true"
               onClick={() => setActive(s.connectionId)}
             >
               <span

@@ -31,6 +31,17 @@
   --bg-active: var(--ds-gray-200);
   --bg-selected: var(--bg-tertiary);
 
+  /* ---- Activity Rail ---- */
+  --rail-bg: var(--ds-rail-bg);
+  --rail-hover: var(--ds-rail-hover);
+  --rail-active: var(--ds-rail-hover);
+  --rail-text: var(--ds-rail-text);
+
+  /* ---- Sidebar ---- */
+  --sidebar-control-bg: var(--ds-sidebar-soft-bg);
+  --sidebar-item-hover: var(--ds-sidebar-soft-bg);
+  --sidebar-item-selected: var(--ds-sidebar-soft-bg);
+
   /* ---- Border ---- */
   --border-primary: var(--ds-border);
   --border-secondary: var(--ds-border-light);
@@ -103,6 +114,13 @@
   --bg-hover: var(--ds-gray-300);
   --bg-active: var(--ds-gray-200);
   --bg-selected: #2d333b;
+  --rail-bg: var(--ds-rail-bg);
+  --rail-hover: var(--ds-rail-hover);
+  --rail-active: var(--ds-rail-hover);
+  --rail-text: var(--ds-rail-text);
+  --sidebar-control-bg: var(--ds-sidebar-soft-bg);
+  --sidebar-item-hover: var(--ds-sidebar-soft-bg);
+  --sidebar-item-selected: var(--ds-sidebar-soft-bg);
   --border-primary: var(--ds-border);
   --border-secondary: var(--ds-border-light);
   --border-focus: var(--ds-blue-500);

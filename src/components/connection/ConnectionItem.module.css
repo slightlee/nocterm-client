@@ -6,32 +6,29 @@
 .item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 62px;
-  padding: 8px 10px;
-  border-radius: var(--radius-md);
+  gap: 10px;
+  height: 40px;
+  padding: 6px 10px;
+  border-radius: var(--radius-full);
   cursor: pointer;
-  transition:
-    background var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur-fast) var(--ease-out);
+  transition: background var(--dur-fast) var(--ease-out);
   color: var(--text-primary);
   position: relative;
 }
 
 .item:hover {
-  background: var(--bg-secondary);
+  background: var(--sidebar-item-hover);
 }
 
 .item.selected {
-  background: var(--bg-selected);
-  box-shadow: inset 3px 0 0 0 var(--accent-blue);
+  background: var(--sidebar-item-selected);
 }
 
 /* ---- Icon Container ---- */
 .iconContainer {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-lg);
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-md);
   background: var(--bg-tertiary);
   display: flex;
   align-items: center;
@@ -42,8 +39,8 @@
 }
 
 .iconContainer svg {
-  width: 24px;
-  height: 24px;
+  width: 16px;
+  height: 16px;
   stroke: currentColor;
   stroke-width: 1.9;
   fill: none;
@@ -90,12 +87,12 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
 }
 
 .itemName {
-  font-size: 14px;
-  font-weight: 800;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -104,7 +101,7 @@
 }
 
 .itemHost {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-tertiary);
   overflow: hidden;
   text-overflow: ellipsis;

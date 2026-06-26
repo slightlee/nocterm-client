@@ -4,12 +4,12 @@
  * ======================================== */
 
 .group {
-  margin-top: 14px;
+  margin-top: 6px;
   position: relative;
 }
 
 .group:first-child {
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 .groupHeader {

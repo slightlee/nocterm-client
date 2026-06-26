@@ -47,6 +47,12 @@
   --ds-gray-800: #1f2937;
   --ds-gray-900: #111827;
 
+  /* ---- Desktop Rail ---- */
+  --ds-rail-bg: #ebebeb;
+  --ds-rail-hover: #e2e2e2;
+  --ds-rail-text: #5f6368;
+  --ds-sidebar-soft-bg: #f2f2f2;
+
   /* ---- Text ---- */
   --ds-text-1: #111827;
   --ds-text-2: #4b5563;
@@ -120,6 +126,12 @@
   --ds-gray-700: #b1bac4;
   --ds-gray-800: #c9d1d9;
   --ds-gray-900: #e6edf3;
+
+  /* Desktop Rail */
+  --ds-rail-bg: var(--ds-gray-50);
+  --ds-rail-hover: var(--ds-gray-100);
+  --ds-rail-text: var(--ds-text-3);
+  --ds-sidebar-soft-bg: var(--ds-gray-100);
 
   /* Text */
   --ds-text-1: #e6edf3;

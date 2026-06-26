@@ -3,6 +3,8 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../shared/store/useAppStore';
 import { useKeyboard } from '../shared/hooks/useKeyboard';
 import { useTheme } from '../shared/hooks/useTheme';
+import { useAutoCollapse } from '../shared/hooks/useAutoCollapse';
+import { useTopWindowDrag } from '../shared/hooks/useWindowDrag';
 import ActivityBar from './ActivityBar';
 import Sidebar from './Sidebar';
 import AIPanel from './AIPanel';
@@ -30,6 +32,8 @@ function AppShell() {
   const showSidebar = SIDEBAR_ROUTES.some((path) => location.pathname.startsWith(path));
 
   useTheme();
+  useAutoCollapse();
+  const handleTopWindowDrag = useTopWindowDrag();
 
   const {
     sidebarCollapsed,
@@ -56,8 +60,8 @@ function AppShell() {
   useKeyboard(shortcuts);
 
   return (
-    <div className={styles.app}>
-      {/* 左侧导航栏 — macOS 红绿灯 + 图标导航 + 头像 */}
+    <div className={styles.app} onMouseDownCapture={handleTopWindowDrag}>
+      {/* 左侧导航栏 — 图标导航 + 头像 */}
       <ActivityBar />
 
       {/* 二级侧栏 — 搜索 + 连接列表 */}

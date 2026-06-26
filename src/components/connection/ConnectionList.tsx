@@ -243,7 +243,7 @@ function ConnectionList() {
     <div className={styles.list}>
       {/* Header: Search Bar + Add Button */}
       <div className={styles.header}>
-        <div className={styles.searchWrap}>
+        <div className={styles.searchWrap} data-no-window-drag="true">
           <svg className={styles.searchIcon} viewBox="0 0 24 24">
             <circle cx="11" cy="11" r="7" />
             <path d="m20 20-3.5-3.5" />
@@ -255,9 +255,8 @@ function ConnectionList() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
-          <span className={styles.shortcutHint}>⌘ K</span>
         </div>
-        <div className={styles.addBtnWrap} ref={addMenuRef}>
+        <div className={styles.addBtnWrap} ref={addMenuRef} data-no-window-drag="true">
           <button className={styles.addBtn} title="新建" onClick={() => setAddMenuOpen((v) => !v)}>
             <svg viewBox="0 0 24 24">
               <path d="M12 5v14M5 12h14" />

@@ -1,99 +1,63 @@
 /* ========================================
  * ActivityBar — 左侧一级导航栏 (Rail)
- * 78px width, macOS traffic lights + nav + avatar
+ * 68px width, nav + avatar
  * ======================================== */
 
 .activityBar {
   width: var(--layout-activity-bar);
-  background: var(--bg-tertiary);
+  background: var(--rail-bg);
   display: flex;
   flex-direction: column;
   align-items: center;
   position: relative;
   border-right: 1px solid var(--border-primary);
-  -webkit-app-region: drag;
-}
-
-/* ---- macOS 红绿灯 ---- */
-.traffic {
-  height: 54px;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  -webkit-app-region: drag;
-}
-
-.tdot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-}
-
-.close {
-  background: #f2635b;
-}
-
-.min {
-  background: #f6be4f;
-}
-
-.max {
-  background: #5bc85f;
 }
 
 .navItems {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   width: 100%;
-  padding: 10px 8px 14px;
-  -webkit-app-region: no-drag;
+  padding: 60px 6px 10px;
 }
 
 .navItem {
-  width: 58px;
-  height: 58px;
+  width: 48px;
+  height: 48px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  border-radius: 17px;
+  gap: 3px;
+  border-radius: 12px;
   cursor: pointer;
-  color: var(--text-tertiary);
+  color: var(--rail-text);
   transition:
     background var(--dur-normal) var(--ease-out),
-    box-shadow var(--dur-normal) var(--ease-out),
-    transform var(--dur-normal) var(--ease-out),
     color var(--dur-normal) var(--ease-out);
 }
 
 .navItem:hover {
-  background: var(--bg-primary);
-  box-shadow: 0 8px 20px rgb(15 23 42 / 6%);
+  background: var(--rail-hover);
   color: var(--text-primary);
-  transform: translateY(-1px);
 }
 
 .navItem.active {
-  background: var(--bg-primary);
+  background: var(--rail-active);
   color: var(--text-primary);
-  box-shadow: 0 10px 24px rgb(15 23 42 / 8%);
 }
 
 .navItem svg {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   stroke: currentColor;
   fill: none;
 }
 
 .navLabel {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 10px;
+  font-weight: 600;
   line-height: 1;
   color: inherit;
 }
@@ -109,20 +73,19 @@
   gap: 12px;
   padding-bottom: 14px;
   width: 100%;
-  -webkit-app-region: no-drag;
 }
 
 .avatar {
-  width: 42px;
-  height: 42px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: linear-gradient(135deg, #dadada, #8b8179);
   display: flex;
   align-items: center;
   justify-content: center;
   color: #fff;
-  font-weight: 800;
-  font-size: 18px;
+  font-weight: 700;
+  font-size: 14px;
   position: relative;
 }
 
@@ -131,9 +94,9 @@
   position: absolute;
   right: 1px;
   bottom: 1px;
-  width: 11px;
-  height: 11px;
+  width: 9px;
+  height: 9px;
   background: var(--accent-green);
-  border: 2px solid var(--bg-tertiary);
+  border: 2px solid var(--rail-bg);
   border-radius: 50%;
 }
