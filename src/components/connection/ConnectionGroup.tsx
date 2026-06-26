@@ -8,6 +8,9 @@ interface ConnectionGroupProps {
   onToggle: () => void;
   onAddToGroup?: () => void;
   onRename?: () => void;
+  editing?: boolean;
+  onRenameSubmit?: (name: string) => Promise<void> | void;
+  onRenameCancel?: () => void;
   onExport?: () => void;
   onDelete?: () => void;
   children: ReactNode;
@@ -20,17 +23,55 @@ function ConnectionGroup({
   onToggle,
   onAddToGroup,
   onRename,
+  editing = false,
+  onRenameSubmit,
+  onRenameCancel,
   onExport,
   onDelete,
   children,
 }: ConnectionGroupProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [draftName, setDraftName] = useState(name);
   const menuRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const committingRef = useRef(false);
+  const hasMenuActions = Boolean(onAddToGroup || onRename || onExport || onDelete);
 
-  const handleMoreClick = useCallback((e: React.MouseEvent) => {
-    e.stopPropagation();
-    setMenuOpen((v) => !v);
-  }, []);
+  const handleMoreClick = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation();
+      if (!hasMenuActions) return;
+      setMenuOpen((v) => !v);
+    },
+    [hasMenuActions]
+  );
+
+  const handleHeaderContextMenu = useCallback(
+    (e: React.MouseEvent) => {
+      if (!hasMenuActions) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setMenuOpen(true);
+    },
+    [hasMenuActions]
+  );
+
+  const commitRename = useCallback(async () => {
+    if (committingRef.current) return;
+
+    const nextName = draftName.trim();
+    if (!nextName || nextName === name) {
+      onRenameCancel?.();
+      return;
+    }
+
+    committingRef.current = true;
+    try {
+      await onRenameSubmit?.(nextName);
+    } finally {
+      committingRef.current = false;
+    }
+  }, [draftName, name, onRenameCancel, onRenameSubmit]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -43,27 +84,69 @@ function ConnectionGroup({
     return () => document.removeEventListener('mousedown', handleClick);
   }, [menuOpen]);
 
+  useEffect(() => {
+    setDraftName(name);
+  }, [name]);
+
+  useEffect(() => {
+    if (!editing) return;
+    const input = inputRef.current;
+    input?.focus();
+    input?.select();
+  }, [editing]);
+
   return (
     <div className={styles.group}>
-      <div className={styles.groupHeader} onClick={onToggle}>
+      <div
+        className={styles.groupHeader}
+        onClick={editing ? undefined : onToggle}
+        onContextMenu={handleHeaderContextMenu}
+      >
         <span className={`${styles.arrow} ${expanded ? styles.expanded : ''}`}>
           <svg viewBox="0 0 24 24">
             <path d="m6 9 6 6 6-6" />
           </svg>
         </span>
-        <span className={styles.groupName}>{name}</span>
+        {editing ? (
+          <input
+            ref={inputRef}
+            className={styles.groupNameInput}
+            value={draftName}
+            onChange={(e) => setDraftName(e.target.value)}
+            onClick={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}
+            onBlur={() => {
+              void commitRename();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                void commitRename();
+              }
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                setDraftName(name);
+                onRenameCancel?.();
+              }
+            }}
+          />
+        ) : (
+          <span className={styles.groupName}>{name}</span>
+        )}
         <span className={styles.count}>{count}</span>
-        <button className={styles.moreBtn} onClick={handleMoreClick} title="分组操作">
-          <svg viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="1.5" />
-            <circle cx="19" cy="12" r="1.5" />
-            <circle cx="5" cy="12" r="1.5" />
-          </svg>
-        </button>
+        {hasMenuActions && (
+          <button className={styles.moreBtn} onClick={handleMoreClick} title="分组操作">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="1.5" />
+              <circle cx="19" cy="12" r="1.5" />
+              <circle cx="5" cy="12" r="1.5" />
+            </svg>
+          </button>
+        )}
       </div>
 
       {/* More menu */}
-      {menuOpen && (
+      {menuOpen && hasMenuActions && (
         <div ref={menuRef} className={styles.menu}>
           {onAddToGroup && (
             <button

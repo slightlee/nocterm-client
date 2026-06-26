@@ -8,6 +8,7 @@ export interface ServerConnection {
   host: string;
   port: number;
   username: string;
+  groupId: string | null;
   authType: AuthType;
   groupName: string | null;
   remark: string | null;
@@ -28,12 +29,25 @@ export interface ConnectionSaveDTO {
   authType: AuthType;
   password?: string;
   privateKey?: string;
-  groupName: string;
+  groupId?: string;
   remark: string;
 }
 
 /** 连接分组 */
 export interface ConnectionGroup {
-  name: string;
-  connections: ServerConnection[];
+  groupId: string;
+  groupName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** 创建连接分组请求体 */
+export interface ConnectionGroupCreateDTO {
+  groupName: string;
+}
+
+/** 更新连接分组请求体 */
+export interface ConnectionGroupUpdateDTO {
+  groupId: string;
+  groupName: string;
 }

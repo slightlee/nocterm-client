@@ -20,12 +20,12 @@ const DEFAULT_FORM: ConnectionSaveDTO = {
   username: 'root',
   authType: 1,
   password: '',
-  groupName: 'Default',
+  groupId: '',
   remark: '',
 };
 
 function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnectionModalProps) {
-  const { addConnection, editConnection } = useConnectionStore();
+  const { addConnection, editConnection, groups, loadConnections } = useConnectionStore();
   const [form, setForm] = useState<ConnectionSaveDTO>(DEFAULT_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -45,6 +45,13 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
   };
 
   useEffect(() => {
+    if (open && groups.length === 0) {
+      loadConnections();
+    }
+  }, [groups.length, loadConnections, open]);
+
+  useEffect(() => {
+    const fallbackGroupId = groups[0]?.groupId ?? '';
     if (editing) {
       setForm({
         connectionId: editing.connectionId,
@@ -54,16 +61,16 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
         username: editing.username,
         authType: editing.authType,
         password: '',
-        groupName: editing.groupName || 'Default',
+        groupId: editing.groupId ?? fallbackGroupId,
         remark: editing.remark || '',
       });
     } else {
-      setForm({ ...DEFAULT_FORM, ...initialValues });
+      setForm({ ...DEFAULT_FORM, groupId: fallbackGroupId, ...initialValues });
     }
     setError('');
     setShowPassword(false);
     setKeyFileName('');
-  }, [editing, initialValues, open]);
+  }, [editing, groups, initialValues, open]);
 
   const updateField = <K extends keyof ConnectionSaveDTO>(key: K, value: ConnectionSaveDTO[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -215,6 +222,23 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
                     密钥
                   </button>
                 </div>
+              </div>
+
+              {/* 分组 */}
+              <div className={styles.field}>
+                <label className={styles.label}>分组</label>
+                <select
+                  className={styles.input}
+                  value={form.groupId ?? ''}
+                  onChange={(e) => updateField('groupId', e.target.value)}
+                >
+                  <option value="">未分组</option>
+                  {groups.map((group) => (
+                    <option key={group.groupId} value={group.groupId}>
+                      {group.groupName}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {/* 密码 / 私钥 */}

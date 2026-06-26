@@ -1,25 +1,65 @@
 import { useEffect, useMemo, useCallback, useState, useRef } from 'react';
 import { useConnectionStore } from './connection-store';
-import type { ServerConnection } from './connection-types';
+import type { ConnectionSaveDTO, ServerConnection } from './connection-types';
 import ConnectionGroup from './ConnectionGroup';
 import ConnectionItem from './ConnectionItem';
 import NewConnectionModal from './NewConnectionModal';
 import styles from './ConnectionList.module.css';
 
-/** 按 groupName 分组 */
-function groupConnections(connections: ServerConnection[]): Map<string, ServerConnection[]> {
-  const groups = new Map<string, ServerConnection[]>();
-  for (const conn of connections) {
-    const group = conn.groupName || 'Default';
-    if (!groups.has(group)) groups.set(group, []);
-    groups.get(group)!.push(conn);
+const UNGROUPED_ID = '__ungrouped__';
+const UNGROUPED_NAME = '未分组';
+
+interface ConnectionGroupView {
+  groupId: string;
+  groupName: string;
+  connections: ServerConnection[];
+}
+
+/** 按后端分组信息组织连接列表 */
+function groupConnections(
+  connections: ServerConnection[],
+  groups: { groupId: string; groupName: string }[]
+): ConnectionGroupView[] {
+  const groupMap = new Map<string, ConnectionGroupView>();
+
+  for (const group of groups) {
+    groupMap.set(group.groupId, {
+      groupId: group.groupId,
+      groupName: group.groupName,
+      connections: [],
+    });
   }
-  return groups;
+
+  for (const connection of connections) {
+    const groupId = connection.groupId || UNGROUPED_ID;
+    const groupName = connection.groupName || UNGROUPED_NAME;
+    if (!groupMap.has(groupId)) {
+      groupMap.set(groupId, { groupId, groupName, connections: [] });
+    }
+    groupMap.get(groupId)!.connections.push(connection);
+  }
+
+  return Array.from(groupMap.values()).filter(
+    (group) => group.connections.length > 0 || group.groupId !== UNGROUPED_ID
+  );
+}
+
+function getNextGroupName(groups: { groupName: string }[]) {
+  const existingNames = new Set(groups.map((group) => group.groupName));
+  const baseName = '新建分组';
+  if (!existingNames.has(baseName)) return baseName;
+
+  let index = 2;
+  while (existingNames.has(`${baseName} ${index}`)) {
+    index += 1;
+  }
+  return `${baseName} ${index}`;
 }
 
 function ConnectionList() {
   const {
     connections,
+    groups: connectionGroups,
     loading,
     connectingId,
     selectedId,
@@ -33,10 +73,15 @@ function ConnectionList() {
     disconnectFromServer,
     removeConnection,
     addConnection,
+    addGroup,
+    renameGroup,
+    removeGroup,
   } = useConnectionStore();
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ServerConnection | null>(null);
+  const [modalInitialValues, setModalInitialValues] = useState<Partial<ConnectionSaveDTO>>({});
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const addMenuRef = useRef<HTMLDivElement>(null);
   const [backupMenuOpen, setBackupMenuOpen] = useState(false);
@@ -98,7 +143,10 @@ function ConnectionList() {
     );
   }, [connections, searchQuery]);
 
-  const groups = useMemo(() => groupConnections(filtered), [filtered]);
+  const groups = useMemo(
+    () => groupConnections(filtered, connectionGroups),
+    [connectionGroups, filtered]
+  );
 
   const handleClick = useCallback(
     (conn: ServerConnection) => {
@@ -117,8 +165,9 @@ function ConnectionList() {
     [selectConnection, connectToServer]
   );
 
-  const handleNew = useCallback(() => {
+  const handleNew = useCallback((groupId?: string) => {
     setEditing(null);
+    setModalInitialValues(groupId ? { groupId } : {});
     setModalOpen(true);
   }, []);
 
@@ -146,16 +195,43 @@ function ConnectionList() {
         username: conn.username,
         authType: conn.authType,
         password: '',
-        groupName: conn.groupName || 'Default',
+        groupId: conn.groupId ?? undefined,
         remark: conn.remark || '',
       });
     },
     [addConnection]
   );
 
+  const handleCreateGroup = useCallback(async () => {
+    const group = await addGroup(getNextGroupName(connectionGroups));
+    setEditingGroupId(group.groupId);
+  }, [addGroup, connectionGroups]);
+
+  const handleRenameGroup = useCallback(
+    async (groupId: string, groupName: string) => {
+      await renameGroup(groupId, groupName);
+      setEditingGroupId(null);
+    },
+    [renameGroup]
+  );
+
+  const handleDeleteGroup = useCallback(
+    async (groupId: string, groupName: string, count: number) => {
+      if (groupId === UNGROUPED_ID) return;
+      if (count > 0) {
+        window.alert('请先移走或删除该分组下的连接');
+        return;
+      }
+      if (!window.confirm(`确定删除分组「${groupName}」吗？`)) return;
+      await removeGroup(groupId);
+    },
+    [removeGroup]
+  );
+
   const handleModalClose = useCallback(() => {
     setModalOpen(false);
     setEditing(null);
+    setModalInitialValues({});
   }, []);
 
   const handleLocalTerminal = useCallback(() => {
@@ -206,7 +282,7 @@ function ConnectionList() {
                 className={styles.addMenuItem}
                 onClick={() => {
                   setAddMenuOpen(false);
-                  // TODO: 新建分组
+                  void handleCreateGroup();
                 }}
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -250,7 +326,7 @@ function ConnectionList() {
           <div className={styles.empty}>
             <span className={styles.emptyText}>加载中…</span>
           </div>
-        ) : groups.size === 0 ? (
+        ) : groups.length === 0 ? (
           <div className={styles.empty}>
             <svg className={styles.emptyIcon} viewBox="0 0 24 24">
               <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
@@ -260,19 +336,30 @@ function ConnectionList() {
             <span className={styles.emptyHint}>点击 + 按钮添加第一个连接</span>
           </div>
         ) : (
-          Array.from(groups.entries()).map(([groupName, conns]) => (
+          groups.map((group) => (
             <ConnectionGroup
-              key={groupName}
-              name={groupName}
-              count={conns.length}
-              expanded={expandedGroups.has(groupName)}
-              onToggle={() => toggleGroup(groupName)}
-              onAddToGroup={handleNew}
-              onRename={() => console.log('Rename group:', groupName)}
-              onExport={() => console.log('Export group:', groupName)}
-              onDelete={() => console.log('Delete group:', groupName)}
+              key={group.groupId}
+              name={group.groupName}
+              count={group.connections.length}
+              expanded={expandedGroups.has(group.groupId)}
+              onToggle={() => toggleGroup(group.groupId)}
+              onAddToGroup={
+                group.groupId === UNGROUPED_ID ? undefined : () => handleNew(group.groupId)
+              }
+              onDelete={
+                group.groupId === UNGROUPED_ID
+                  ? undefined
+                  : () =>
+                      handleDeleteGroup(group.groupId, group.groupName, group.connections.length)
+              }
+              onRename={
+                group.groupId === UNGROUPED_ID ? undefined : () => setEditingGroupId(group.groupId)
+              }
+              editing={editingGroupId === group.groupId}
+              onRenameSubmit={(name) => handleRenameGroup(group.groupId, name)}
+              onRenameCancel={() => setEditingGroupId(null)}
             >
-              {conns.map((conn) => (
+              {group.connections.map((conn) => (
                 <ConnectionItem
                   key={conn.connectionId}
                   connection={conn}
@@ -359,17 +446,17 @@ function ConnectionList() {
           ref={contextMenuRef}
           className={styles.contextMenu}
           style={{ left: contextMenu.x, top: contextMenu.y }}
+          onMouseDown={(e) => e.stopPropagation()}
         >
           <button
             className={styles.contextMenuItem}
             onClick={() => {
               setContextMenu(null);
-              handleNew();
+              void handleCreateGroup();
             }}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <line x1="12" y1="5" x2="12" y2="19" />
-              <line x1="5" y1="12" x2="19" y2="12" />
+              <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2.5h6.5A2.5 2.5 0 0 1 21 10v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17z" />
             </svg>
             新建分组
           </button>
@@ -391,7 +478,12 @@ function ConnectionList() {
       )}
 
       {/* Modal */}
-      <NewConnectionModal open={modalOpen} editing={editing} onClose={handleModalClose} />
+      <NewConnectionModal
+        open={modalOpen}
+        editing={editing}
+        initialValues={modalInitialValues}
+        onClose={handleModalClose}
+      />
     </div>
   );
 }

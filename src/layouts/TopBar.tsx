@@ -158,7 +158,6 @@ function TopBar({
       host: parsed.host,
       port: parsed.port,
       username: parsed.username,
-      groupName: '快速连接',
       remark: '通过快速连接创建',
     });
     setModalOpen(true);
