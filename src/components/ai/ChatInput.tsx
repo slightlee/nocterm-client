@@ -32,7 +32,7 @@ function ChatInput({ onSend, disabled }: ChatInputProps) {
       // 获取当前活跃终端信息
       const activeId = useTerminalStore.getState().activeId;
       const session = sessions.find((s) => s.connectionId === activeId);
-      const connectionName = session?.connectionName ?? 'Terminal';
+      const connectionName = session?.connectionName ?? '终端';
       const lineCount = text.trim().split('\n').length;
 
       const ref: TerminalReference = {
@@ -61,7 +61,7 @@ function ChatInput({ onSend, disabled }: ChatInputProps) {
 
     // 拼接引用内容和用户输入
     const refText = references
-      .map((r) => `[${r.connectionName} - ${r.lineCount} lines]\n${r.text}`)
+      .map((r) => `[${r.connectionName} - ${r.lineCount} 行]\n${r.text}`)
       .join('\n\n');
 
     const message = refText
@@ -113,7 +113,7 @@ function ChatInput({ onSend, disabled }: ChatInputProps) {
                 <button
                   className={styles.refRemove}
                   onClick={() => removeReference(ref.id)}
-                  title="Remove"
+                  title="移除"
                 >
                   ×
                 </button>
@@ -124,19 +124,19 @@ function ChatInput({ onSend, disabled }: ChatInputProps) {
         <textarea
           ref={textareaRef}
           className={styles.input}
-          placeholder="Ask Nocterm anything..."
+          placeholder="询问 Nocterm..."
           rows={1}
           disabled={disabled}
           onKeyDown={handleKeyDown}
           onInput={handleInput}
         />
         <div className={styles.controls}>
-          <span className={styles.hint}>Enter to send, Shift+Enter for new line</span>
+          <span className={styles.hint}>Enter 发送，Shift+Enter 换行</span>
           <button
             className={styles.sendBtn}
             onClick={handleSubmit}
             disabled={disabled}
-            title="Send"
+            title="发送"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <line x1="22" y1="2" x2="11" y2="13" />

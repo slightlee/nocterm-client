@@ -142,7 +142,7 @@ function TerminalTabs() {
   const writeTerminalError = useCallback(
     (connectionId: string, msg: TerminalError) => {
       const handle = terminalRefsMap.current.get(connectionId);
-      handle?.write(`\r\n\x1b[31m[Error] ${msg.message}\x1b[0m\r\n`);
+      handle?.write(`\r\n\x1b[31m[错误] ${msg.message}\x1b[0m\r\n`);
       setWsStatus(connectionId, 'error');
     },
     [setWsStatus]
@@ -337,7 +337,7 @@ function TerminalTabs() {
           <img
             className={styles.toggleIcon}
             src={sidebarCollapsed ? '/assets/toggle-left.svg' : '/assets/toggle-right.svg'}
-            alt="toggle sidebar"
+            alt="切换连接面板"
           />
         </button>
 
@@ -387,7 +387,7 @@ function TerminalTabs() {
           <img
             className={styles.toggleIcon}
             src={aiPanelCollapsed ? '/assets/toggle-right.svg' : '/assets/toggle-left.svg'}
-            alt="toggle agent"
+            alt="切换 Nocterm 面板"
           />
         </button>
       </div>
@@ -415,12 +415,12 @@ function TerminalTabs() {
               fallback={
                 <div className={styles.errorFallback}>
                   <span className={styles.errorIcon}>⚠</span>
-                  <span>Terminal crashed</span>
+                  <span>终端异常</span>
                   <button
                     className={styles.reconnectBtn}
                     onClick={() => handleReconnect(s.connectionId)}
                   >
-                    Reconnect
+                    重新连接
                   </button>
                 </div>
               }
@@ -436,12 +436,12 @@ function TerminalTabs() {
 
             {(s.wsStatus === 'closed' || s.wsStatus === 'error') && (
               <div className={styles.disconnectBanner}>
-                <span className={styles.disconnectText}>Connection lost</span>
+                <span className={styles.disconnectText}>连接已断开</span>
                 <button
                   className={styles.reconnectBtn}
                   onClick={() => handleReconnect(s.connectionId)}
                 >
-                  Reconnect
+                  重新连接
                 </button>
               </div>
             )}

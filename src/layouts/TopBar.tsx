@@ -158,8 +158,8 @@ function TopBar({
       host: parsed.host,
       port: parsed.port,
       username: parsed.username,
-      groupName: 'Quick Connect',
-      remark: 'Created via Quick Connect',
+      groupName: '快速连接',
+      remark: '通过快速连接创建',
     });
     setModalOpen(true);
   };
@@ -215,7 +215,7 @@ function TopBar({
           ref={inputRef}
           type="text"
           className={styles.quickConnectInput}
-          placeholder="Search or Quick Connect"
+          placeholder="搜索或快速连接"
           spellCheck={false}
           value={quickConnectValue}
           onChange={(e) => setQuickConnectValue(e.target.value)}
@@ -260,7 +260,7 @@ function TopBar({
                 >
                   <span className={styles.createIcon}>＋</span>
                   <div className={styles.itemInfo}>
-                    <span className={styles.itemName}>Create & Connect: {quickConnectValue}</span>
+                    <span className={styles.itemName}>创建并连接：{quickConnectValue}</span>
                   </div>
                 </div>
               </>
@@ -272,7 +272,7 @@ function TopBar({
       <div className={styles.topbarRight}>
         <button
           className={`${styles.topbarBtn} ${!sidebarCollapsed ? styles.active : ''}`}
-          title="Toggle Sidebar (⌘B)"
+          title="切换连接面板 (⌘B)"
           onClick={onToggleSidebar}
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -290,7 +290,7 @@ function TopBar({
         </button>
         <button
           className={`${styles.topbarBtn} ${!aiPanelCollapsed ? styles.active : ''}`}
-          title="Toggle Nocterm Panel (⌘⇧A)"
+          title="切换 Nocterm 面板 (⌘⇧A)"
           onClick={onToggleAIPanel}
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">

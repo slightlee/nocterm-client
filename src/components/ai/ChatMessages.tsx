@@ -61,14 +61,14 @@ function CodeHeader({
           className={clsx(styles.codeActionBtn, copied && styles.copied)}
           onClick={handleCopy}
         >
-          {copied ? '✓ Copied' : '📋 Copy'}
+          {copied ? '✓ 已复制' : '📋 复制'}
         </button>
         {onApplyFix && (
           <button
             className={clsx(styles.codeActionBtn, styles.applyBtn)}
             onClick={() => onApplyFix(code)}
           >
-            ▶ Apply
+            ▶ 应用
           </button>
         )}
       </div>
@@ -116,7 +116,7 @@ const MessageItem = memo(function MessageItem({
 }) {
   const isUser = message.role === 'user';
   const isTool = message.role === 'tool';
-  const name = isUser ? 'You' : isTool ? 'Tool' : 'Nocterm';
+  const name = isUser ? '你' : isTool ? '工具' : 'Nocterm';
   const text = getTextContent(message);
   const isStreaming = message.status === 'streaming';
   const isError = message.status === 'error';
@@ -294,7 +294,7 @@ function ChatMessages({ onToolAction }: ChatMessagesProps) {
       {messages.length === 0 && (
         <div className={styles.empty}>
           <div className={styles.emptyIcon}>✦</div>
-          <div className={styles.emptyText}>Ask Nocterm anything</div>
+          <div className={styles.emptyText}>向 Nocterm 提问</div>
         </div>
       )}
       {messages.map((msg) => (

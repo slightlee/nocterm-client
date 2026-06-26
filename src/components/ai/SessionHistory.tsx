@@ -47,8 +47,8 @@ function SessionHistory({ onClose }: SessionHistoryProps) {
   return (
     <div className={styles.container}>
       <div className={styles.header}>
-        <span className={styles.title}>History</span>
-        <button className={styles.closeBtn} onClick={onClose} title="Close">
+        <span className={styles.title}>历史会话</span>
+        <button className={styles.closeBtn} onClick={onClose} title="关闭">
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -67,28 +67,28 @@ function SessionHistory({ onClose }: SessionHistoryProps) {
         <input
           className={styles.searchInput}
           type="text"
-          placeholder="Search sessions..."
+          placeholder="搜索会话..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
       </div>
 
       <div className={styles.list}>
-        {filtered.length === 0 && <div className={styles.empty}>No sessions</div>}
+        {filtered.length === 0 && <div className={styles.empty}>暂无会话</div>}
         {filtered.map((s) => (
           <div
             key={s.sessionId}
             className={`${styles.item} ${s.sessionId === activeSessionId ? styles.active : ''}`}
             onClick={() => handleSelect(s)}
           >
-            <div className={styles.itemTitle}>{s.title || 'Untitled'}</div>
+            <div className={styles.itemTitle}>{s.title || '未命名会话'}</div>
             <div className={styles.itemMeta}>
               <span>{s.model}</span>
             </div>
             <button
               className={styles.deleteBtn}
               onClick={(e) => handleDelete(e, s.sessionId)}
-              title="Delete"
+              title="删除"
             >
               <svg
                 viewBox="0 0 24 24"

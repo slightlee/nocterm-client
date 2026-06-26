@@ -12,7 +12,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   {
     id: 'connections',
-    title: 'Connections',
+    title: '连接',
     path: '/connections',
     label: '连接',
     icon: (
@@ -31,7 +31,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'sftp',
-    title: 'SFTP File Manager',
+    title: 'SFTP 文件管理',
     path: '/sftp',
     label: '文件',
     icon: (
@@ -49,7 +49,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'monitor',
-    title: 'Server Monitor',
+    title: '服务器监控',
     path: '/monitor',
     label: '监控',
     icon: (
@@ -68,7 +68,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     id: 'snippets',
-    title: 'Command Snippets',
+    title: '命令片段',
     path: '/snippets',
     label: '片段',
     icon: (
@@ -122,7 +122,7 @@ function ActivityBar() {
       <div className={styles.bottomSection}>
         <button
           className={styles.navItem}
-          title="Settings"
+          title="设置"
           onClick={() => {
             /* Settings modal — 后续实现 */
           }}
@@ -141,7 +141,7 @@ function ActivityBar() {
           <span className={styles.navLabel}>设置</span>
         </button>
 
-        <div className={styles.avatar} title="Account">
+        <div className={styles.avatar} title="账号">
           D
         </div>
       </div>

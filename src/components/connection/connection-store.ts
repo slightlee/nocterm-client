@@ -58,7 +58,7 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
       const connections = await fetchConnections();
       set({ connections, loading: false });
     } catch (err) {
-      showToast('error', `Failed to load connections: ${(err as Error).message}`);
+      showToast('error', `加载连接列表失败：${(err as Error).message}`);
       set({ loading: false });
     }
   },
@@ -67,10 +67,10 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
     try {
       const connectionId = await createConnection(dto);
       await get().loadConnections();
-      showToast('success', 'Connection created');
+      showToast('success', '连接已创建');
       return connectionId;
     } catch (err) {
-      showToast('error', `Failed to create: ${(err as Error).message}`);
+      showToast('error', `创建连接失败：${(err as Error).message}`);
       throw err;
     }
   },
@@ -79,9 +79,9 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
     try {
       await updateConnection(dto);
       await get().loadConnections();
-      showToast('success', 'Connection updated');
+      showToast('success', '连接已更新');
     } catch (err) {
-      showToast('error', `Failed to update: ${(err as Error).message}`);
+      showToast('error', `更新连接失败：${(err as Error).message}`);
       throw err;
     }
   },
@@ -91,9 +91,9 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
       await deleteConnection(id);
       if (get().selectedId === id) set({ selectedId: null });
       await get().loadConnections();
-      showToast('success', 'Connection deleted');
+      showToast('success', '连接已删除');
     } catch (err) {
-      showToast('error', `Failed to delete: ${(err as Error).message}`);
+      showToast('error', `删除连接失败：${(err as Error).message}`);
       throw err;
     }
   },
@@ -103,9 +103,9 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
     try {
       await connectSession(id);
       await get().loadConnections();
-      showToast('success', 'Connected');
+      showToast('success', '连接成功');
     } catch (err) {
-      showToast('error', `Connection failed: ${(err as Error).message}`);
+      showToast('error', `连接失败：${(err as Error).message}`);
     } finally {
       set({ connectingId: null });
     }
@@ -115,9 +115,9 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
     try {
       await disconnectSession(id);
       await get().loadConnections();
-      showToast('success', 'Disconnected');
+      showToast('success', '已断开连接');
     } catch (err) {
-      showToast('error', `Disconnect failed: ${(err as Error).message}`);
+      showToast('error', `断开连接失败：${(err as Error).message}`);
     }
   },
 }));

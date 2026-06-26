@@ -5,7 +5,7 @@ function StatusBar() {
     <footer className={styles.statusbar}>
       <div className={styles.statusItem}>
         <div className={`${styles.statusDot} ${styles.green}`} />
-        <span>0 Connected</span>
+        <span>0 个连接</span>
       </div>
       <div className={styles.spacer} />
       <div className={styles.statusRight}>

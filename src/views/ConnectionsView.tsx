@@ -24,10 +24,8 @@ function ConnectionsView() {
         <polyline points="6 9 10 13 6 17" />
         <line x1="14" y1="17" x2="18" y2="17" />
       </svg>
-      <div className={styles.emptyTitle}>No Terminal</div>
-      <div className={styles.emptyDesc}>
-        Select a connection from the sidebar or use Quick Connect to start a session.
-      </div>
+      <div className={styles.emptyTitle}>暂无终端</div>
+      <div className={styles.emptyDesc}>从左侧选择连接，或使用快速连接开始会话。</div>
     </div>
   );
 }
