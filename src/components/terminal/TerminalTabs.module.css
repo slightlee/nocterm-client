@@ -170,52 +170,6 @@
   color: var(--text-primary);
 }
 
-/* ---- Session Bar ---- */
-.sessionBar {
-  height: 38px;
-  background: var(--term-panel);
-  border-bottom: 1px solid var(--term-border);
-  display: flex;
-  align-items: center;
-  padding: 0 14px;
-  color: var(--term-muted);
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-  gap: 12px;
-  flex-shrink: 0;
-}
-
-.sessionPill {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-tertiary);
-  border: 1px solid var(--term-border);
-  max-width: 420px;
-  min-width: 0;
-  color: var(--term-text);
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.sessionPath {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-
-.sessionDot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent-green);
-  flex-shrink: 0;
-}
-
 .localTerminalButton {
   height: 38px;
   min-width: 150px;

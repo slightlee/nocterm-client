@@ -29,6 +29,16 @@ const EXTRA_LOCAL_CONNECTION_ID_PREFIX = 'local:extra:';
 /* eslint-disable no-control-regex */
 /** 从终端输出中解析当前工作目录 */
 function extractCwd(data: string): string | null {
+  const osc7Matches = [...data.matchAll(/\x1b]7;file:\/\/[^/]*(\/[^\x07\x1b]*)/g)];
+  const lastOsc7 = osc7Matches[osc7Matches.length - 1];
+  if (lastOsc7?.[1]) {
+    try {
+      return decodeURIComponent(lastOsc7[1]);
+    } catch {
+      return lastOsc7[1];
+    }
+  }
+
   // 先清除 ANSI 转义序列（OSC、CSI 等），避免干扰正则
   const clean = data
     .replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '') // CSI 序列
@@ -39,22 +49,23 @@ function extractCwd(data: string): string | null {
   const lines = clean.split('\n');
   let lastPath: string | null = null;
   for (const line of lines) {
-    const match = line.match(/[\w.-]+@[\w.-]+:([^\n$#]+)[$#]/);
-    if (match) {
-      const path = match[1].trim();
+    const remotePrompt = line.match(/[\w.-]+@[\w.-]+:([^\r\n$#]+)[$#]/);
+    if (remotePrompt) {
+      const path = remotePrompt[1].trim();
+      lastPath = path || '~';
+      continue;
+    }
+
+    // 常见本地 zsh/oh-my-zsh 提示符: ➜  ~ 或 ➜  project git:(main)
+    const zshPrompt = line.match(/(?:^|\r)\s*(?:➜|❯|❱|>)\s+([~./][^\r\n$#%]*)/);
+    if (zshPrompt) {
+      const path = zshPrompt[1].replace(/\s+git:\(.+$/, '').trim();
       lastPath = path || '~';
     }
   }
   return lastPath;
 }
 /* eslint-enable no-control-regex */
-
-/** 路径中间截断：/var/www/.../nocterm */
-function truncatePath(path: string, maxLen = 36): string {
-  if (path.length <= maxLen) return path;
-  const half = Math.floor((maxLen - 3) / 2);
-  return path.slice(0, half) + '...' + path.slice(-half);
-}
 
 interface SessionWs {
   ws: WsManager;
@@ -85,7 +96,6 @@ function TerminalTabs() {
   );
 
   const connectionIds = sessions.map((s) => s.connectionId).join(',');
-  const activeSession = sessions.find((s) => s.connectionId === activeId);
   const primaryLocalSession = sessions.find((s) => s.connectionId === PRIMARY_LOCAL_CONNECTION_ID);
   const tabSessions = sessions.filter((s) => s.connectionId !== PRIMARY_LOCAL_CONNECTION_ID);
 
@@ -674,15 +684,6 @@ function TerminalTabs() {
           />
         </button>
       </div>
-
-      {sessions.length > 0 && (
-        <div className={styles.sessionBar}>
-          <div className={styles.sessionPill} title={activeSession?.cwd || ''}>
-            <span className={styles.sessionDot} />
-            <span className={styles.sessionPath}>{truncatePath(activeSession?.cwd || '')}</span>
-          </div>
-        </div>
-      )}
 
       <div className={styles.terminalArea}>
         {sessions.length === 0 ? (
