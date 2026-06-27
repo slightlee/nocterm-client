@@ -87,25 +87,15 @@
 }
 
 .tabDot.dotConnecting {
-  background: var(--accent-orange);
-  border: none;
-  animation: pulse 1s ease-in-out infinite;
+  background: transparent;
+  border: 2px solid var(--term-border);
+  border-top-color: var(--accent-green);
+  animation: terminal-spin 0.8s linear infinite;
 }
 
 .tabDot.dotError {
   background: var(--accent-red);
   border: none;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-
-  50% {
-    opacity: 0.4;
-  }
 }
 
 .tabName {
@@ -260,6 +250,12 @@
   color: var(--term-text);
 }
 
+.localTerminalActive {
+  background: var(--bg-primary);
+  color: var(--term-text);
+  border-color: var(--accent-green);
+}
+
 .localTerminalButton svg {
   width: 18px;
   height: 18px;
@@ -407,6 +403,12 @@
   color: var(--text-tertiary);
   max-width: 280px;
   line-height: 1.5;
+}
+
+@keyframes terminal-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* ---- Disconnect Banner ---- */

@@ -1,0 +1,53 @@
+import { invoke } from '@tauri-apps/api/core';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+
+interface OpenLocalTerminalResponse {
+  terminalId: string;
+}
+
+interface LocalTerminalOutputEvent {
+  terminalId: string;
+  data: string;
+}
+
+interface LocalTerminalExitEvent {
+  terminalId: string;
+  code: number | null;
+}
+
+export function isLocalTerminalAvailable(): boolean {
+  return Boolean('__TAURI_INTERNALS__' in window);
+}
+
+export async function openLocalTerminal(cols: number, rows: number): Promise<string> {
+  const data = await invoke<OpenLocalTerminalResponse>('open_local_terminal', { cols, rows });
+  return data.terminalId;
+}
+
+export function writeLocalTerminal(terminalId: string, data: string): Promise<void> {
+  return invoke<void>('write_local_terminal', { terminalId, data });
+}
+
+export function resizeLocalTerminal(terminalId: string, cols: number, rows: number): Promise<void> {
+  return invoke<void>('resize_local_terminal', { terminalId, cols, rows });
+}
+
+export function closeLocalTerminal(terminalId: string): Promise<void> {
+  return invoke<void>('close_local_terminal', { terminalId });
+}
+
+export function onLocalTerminalOutput(
+  handler: (event: LocalTerminalOutputEvent) => void
+): Promise<UnlistenFn> {
+  return listen<LocalTerminalOutputEvent>('local-terminal-output', (event) => {
+    handler(event.payload);
+  });
+}
+
+export function onLocalTerminalExit(
+  handler: (event: LocalTerminalExitEvent) => void
+): Promise<UnlistenFn> {
+  return listen<LocalTerminalExitEvent>('local-terminal-exit', (event) => {
+    handler(event.payload);
+  });
+}

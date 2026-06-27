@@ -9,6 +9,8 @@ interface TerminalState {
 
   /** 打开新 Tab（如果已存在则切换） */
   openSession: (connectionId: string, connectionName: string, host: string) => void;
+  /** 打开本地终端 Tab */
+  openLocalSession: (connectionId: string, connectionName: string) => void;
   /** 关闭 Tab */
   closeSession: (connectionId: string) => void;
   /** 切换活跃 Tab */
@@ -43,6 +45,38 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
       connectionId,
       connectionName,
       host,
+      kind: 'remote',
+      terminalId: null,
+      wsStatus: 'closed',
+      cols: 80,
+      rows: 24,
+      active: true,
+      cwd: '~',
+    };
+
+    set({
+      sessions: [...sessions.map((s) => ({ ...s, active: false })), newSession],
+      activeId: connectionId,
+    });
+  },
+
+  openLocalSession: (connectionId, connectionName) => {
+    const { sessions } = get();
+    const existing = sessions.find((s) => s.connectionId === connectionId);
+
+    if (existing) {
+      set({
+        activeId: connectionId,
+        sessions: sessions.map((s) => ({ ...s, active: s.connectionId === connectionId })),
+      });
+      return;
+    }
+
+    const newSession: TerminalSession = {
+      connectionId,
+      connectionName,
+      host: 'localhost',
+      kind: 'local',
       terminalId: null,
       wsStatus: 'closed',
       cols: 80,

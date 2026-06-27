@@ -1,6 +1,15 @@
-import { useEffect, useRef, useCallback, type WheelEvent } from 'react';
+import { useEffect, useRef, useCallback, useState, type WheelEvent } from 'react';
 import { useTerminalStore } from './terminal-store';
 import { openTerminal, closeTerminal } from './terminal-api';
+import {
+  closeLocalTerminal,
+  isLocalTerminalAvailable,
+  onLocalTerminalExit,
+  onLocalTerminalOutput,
+  openLocalTerminal,
+  resizeLocalTerminal,
+  writeLocalTerminal,
+} from './local-terminal-api';
 import { useAppStore } from '../../shared/store/useAppStore';
 import { useConnectionStore } from '../connection/connection-store';
 import { BASE_URL } from '../../shared/api/http-client';
@@ -14,6 +23,8 @@ import styles from './TerminalTabs.module.css';
 
 const CWD_PARSE_DELAY_MS = 150;
 const CWD_PARSE_BUFFER_LIMIT = 8192;
+const PRIMARY_LOCAL_CONNECTION_ID = 'local:default';
+const EXTRA_LOCAL_CONNECTION_ID_PREFIX = 'local:extra:';
 
 /* eslint-disable no-control-regex */
 /** 从终端输出中解析当前工作目录 */
@@ -57,6 +68,7 @@ function TerminalTabs() {
   const activeId = useTerminalStore((s) => s.activeId);
   const setActive = useTerminalStore((s) => s.setActive);
   const closeSession = useTerminalStore((s) => s.closeSession);
+  const openLocalSession = useTerminalStore((s) => s.openLocalSession);
   const setTerminalId = useTerminalStore((s) => s.setTerminalId);
   const setWsStatus = useTerminalStore((s) => s.setWsStatus);
   const setCwd = useTerminalStore((s) => s.setCwd);
@@ -68,8 +80,14 @@ function TerminalTabs() {
   const cwdBuffersRef = useRef<Map<string, string>>(new Map());
   const cwdTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const replayedOutputRef = useRef<Set<string>>(new Set());
+  const [localTerminalEventsReady, setLocalTerminalEventsReady] = useState(
+    !isLocalTerminalAvailable()
+  );
 
   const connectionIds = sessions.map((s) => s.connectionId).join(',');
+  const activeSession = sessions.find((s) => s.connectionId === activeId);
+  const primaryLocalSession = sessions.find((s) => s.connectionId === PRIMARY_LOCAL_CONNECTION_ID);
+  const tabSessions = sessions.filter((s) => s.connectionId !== PRIMARY_LOCAL_CONNECTION_ID);
 
   /** 关闭 Tab：关闭终端、断开 SSH 连接、移除前端 session */
   const handleCloseTab = useCallback(
@@ -79,10 +97,14 @@ function TerminalTabs() {
         .sessions.find((s) => s.connectionId === connectionId);
       const entry = wsMapRef.current.get(connectionId);
 
-      if (session?.terminalId) {
+      if (session?.kind === 'local' && session.terminalId) {
+        closeLocalTerminal(session.terminalId).catch(() => {});
+      } else if (session?.terminalId) {
         closeTerminal(session.terminalId).catch(() => {});
       }
-      disconnectFromServer(connectionId).catch(() => {});
+      if (session?.kind !== 'local') {
+        disconnectFromServer(connectionId).catch(() => {});
+      }
 
       if (entry) {
         entry.ws.close();
@@ -208,9 +230,38 @@ function TerminalTabs() {
         .sessions.find((s) => s.connectionId === connectionId);
       if (!session) return;
 
+      if (session.kind === 'local' && !localTerminalEventsReady) {
+        setWsStatus(connectionId, 'connecting');
+        return;
+      }
+
       setWsStatus(connectionId, 'connecting');
       const token = Symbol(connectionId);
       pendingOpenRef.current.set(connectionId, token);
+
+      if (session.kind === 'local') {
+        if (!isLocalTerminalAvailable()) {
+          clearPendingOpen(connectionId, token);
+          setWsStatus(connectionId, 'error');
+          return;
+        }
+
+        openLocalTerminal(session.cols, session.rows)
+          .then((terminalId) => {
+            if (!mountedRef.current || !isOpenCurrent(connectionId, token)) {
+              closeLocalTerminal(terminalId).catch(() => {});
+              clearPendingOpen(connectionId, token);
+              return;
+            }
+            clearPendingOpen(connectionId, token);
+            setTerminalId(connectionId, terminalId);
+          })
+          .catch(() => {
+            clearPendingOpen(connectionId, token);
+            setWsStatus(connectionId, 'error');
+          });
+        return;
+      }
 
       // openTerminal（后端会复用或创建新终端）
       openTerminal(connectionId)
@@ -230,7 +281,14 @@ function TerminalTabs() {
           setWsStatus(connectionId, 'error');
         });
     },
-    [clearPendingOpen, createWsHandler, isOpenCurrent, setTerminalId, setWsStatus]
+    [
+      clearPendingOpen,
+      createWsHandler,
+      isOpenCurrent,
+      localTerminalEventsReady,
+      setTerminalId,
+      setWsStatus,
+    ]
   );
 
   // 组件卸载时清理所有连接
@@ -241,6 +299,11 @@ function TerminalTabs() {
     const cwdBuffers = cwdBuffersRef.current;
     return () => {
       mountedRef.current = false;
+      for (const session of useTerminalStore.getState().sessions) {
+        if (session.kind === 'local' && session.terminalId) {
+          closeLocalTerminal(session.terminalId).catch(() => {});
+        }
+      }
       for (const [, entry] of wsMap) {
         entry.ws.close();
       }
@@ -258,6 +321,37 @@ function TerminalTabs() {
     const currentSessions = useTerminalStore.getState().sessions;
 
     for (const session of currentSessions) {
+      if (session.kind === 'local') {
+        if (!localTerminalEventsReady) continue;
+        if (session.terminalId || pendingOpenRef.current.has(session.connectionId)) continue;
+
+        setWsStatus(session.connectionId, 'connecting');
+        const token = Symbol(session.connectionId);
+        pendingOpenRef.current.set(session.connectionId, token);
+
+        if (!isLocalTerminalAvailable()) {
+          clearPendingOpen(session.connectionId, token);
+          setWsStatus(session.connectionId, 'error');
+          continue;
+        }
+
+        openLocalTerminal(session.cols, session.rows)
+          .then((terminalId) => {
+            if (!mountedRef.current || !isOpenCurrent(session.connectionId, token)) {
+              closeLocalTerminal(terminalId).catch(() => {});
+              clearPendingOpen(session.connectionId, token);
+              return;
+            }
+            clearPendingOpen(session.connectionId, token);
+            setTerminalId(session.connectionId, terminalId);
+          })
+          .catch(() => {
+            clearPendingOpen(session.connectionId, token);
+            setWsStatus(session.connectionId, 'error');
+          });
+        continue;
+      }
+
       if (wsMapRef.current.has(session.connectionId)) continue;
       if (pendingOpenRef.current.has(session.connectionId)) continue;
 
@@ -301,7 +395,66 @@ function TerminalTabs() {
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [connectionIds]);
+  }, [connectionIds, localTerminalEventsReady]);
+
+  useEffect(() => {
+    if (!isLocalTerminalAvailable()) return;
+
+    let disposed = false;
+    let unlistenOutput: (() => void) | null = null;
+    let unlistenExit: (() => void) | null = null;
+
+    const outputListener = onLocalTerminalOutput(({ terminalId, data }) => {
+      const session = useTerminalStore
+        .getState()
+        .sessions.find((s) => s.kind === 'local' && s.terminalId === terminalId);
+      if (!session) return;
+
+      if (session.wsStatus !== 'open') {
+        setWsStatus(session.connectionId, 'open');
+      }
+      appendOutputBuffer(session.connectionId, data);
+      terminalRefsMap.current.get(session.connectionId)?.write(data);
+      scheduleCwdParse(session.connectionId, data);
+    }).then((unlisten) => {
+      if (disposed) {
+        unlisten();
+        return;
+      }
+      unlistenOutput = unlisten;
+    });
+
+    const exitListener = onLocalTerminalExit(({ terminalId }) => {
+      const session = useTerminalStore
+        .getState()
+        .sessions.find((s) => s.kind === 'local' && s.terminalId === terminalId);
+      if (!session) return;
+
+      setWsStatus(session.connectionId, 'closed');
+      terminalRefsMap.current
+        .get(session.connectionId)
+        ?.write('\r\n\x1b[33m[本地终端已退出]\x1b[0m\r\n');
+    }).then((unlisten) => {
+      if (disposed) {
+        unlisten();
+        return;
+      }
+      unlistenExit = unlisten;
+    });
+
+    Promise.all([outputListener, exitListener]).then(() => {
+      if (!disposed) {
+        setLocalTerminalEventsReady(true);
+      }
+    });
+
+    return () => {
+      disposed = true;
+      setLocalTerminalEventsReady(false);
+      unlistenOutput?.();
+      unlistenExit?.();
+    };
+  }, [scheduleCwdParse, setWsStatus]);
 
   // Terminal ref 回调
   const handleTerminalRef = useCallback((connectionId: string, handle: TerminalHandle | null) => {
@@ -319,26 +472,72 @@ function TerminalTabs() {
     }
   }, []);
 
-  const handleSend = useCallback((connectionId: string, data: string) => {
-    const entry = wsMapRef.current.get(connectionId);
-    if (entry?.ws.isConnected) {
-      const msg = { type: 'input', data } as const;
-      entry.ws.send(JSON.stringify(msg));
-    }
-  }, []);
+  const handleSend = useCallback(
+    (connectionId: string, data: string) => {
+      const session = useTerminalStore
+        .getState()
+        .sessions.find((s) => s.connectionId === connectionId);
+      if (session?.kind === 'local') {
+        if (session.terminalId && session.wsStatus !== 'closed' && session.wsStatus !== 'error') {
+          writeLocalTerminal(session.terminalId, data).catch(() => {
+            setWsStatus(connectionId, 'error');
+          });
+        }
+        return;
+      }
 
-  const handleResize = useCallback((connectionId: string, cols: number, rows: number) => {
-    const entry = wsMapRef.current.get(connectionId);
-    if (entry?.ws.isConnected) {
-      const msg = { type: 'resize', cols, rows } as const;
-      entry.ws.send(JSON.stringify(msg));
-    }
-  }, []);
+      const entry = wsMapRef.current.get(connectionId);
+      if (entry?.ws.isConnected) {
+        const msg = { type: 'input', data } as const;
+        entry.ws.send(JSON.stringify(msg));
+      }
+    },
+    [setWsStatus]
+  );
 
-  const handleLocalTerminal = useCallback(() => {
-    // TODO: 接入本地终端会话创建接口。
-    console.log('Open local terminal');
-  }, []);
+  const handleResize = useCallback(
+    (connectionId: string, cols: number, rows: number) => {
+      const session = useTerminalStore
+        .getState()
+        .sessions.find((s) => s.connectionId === connectionId);
+      if (session?.kind === 'local') {
+        if (session.terminalId && session.wsStatus !== 'closed' && session.wsStatus !== 'error') {
+          resizeLocalTerminal(session.terminalId, cols, rows).catch(() => {
+            setWsStatus(connectionId, 'error');
+          });
+        }
+        return;
+      }
+
+      const entry = wsMapRef.current.get(connectionId);
+      if (entry?.ws.isConnected) {
+        const msg = { type: 'resize', cols, rows } as const;
+        entry.ws.send(JSON.stringify(msg));
+      }
+    },
+    [setWsStatus]
+  );
+
+  const createLocalTerminalSession = useCallback(() => {
+    const localCount = useTerminalStore
+      .getState()
+      .sessions.filter((s) => s.kind === 'local').length;
+    const connectionId = `${EXTRA_LOCAL_CONNECTION_ID_PREFIX}${Date.now()}`;
+    const connectionName = localCount === 0 ? '本地终端' : `本地终端 ${localCount + 1}`;
+    openLocalSession(connectionId, connectionName);
+  }, [openLocalSession]);
+
+  const handleOpenLocalTerminal = useCallback(() => {
+    const primaryLocalSession = useTerminalStore
+      .getState()
+      .sessions.find((s) => s.connectionId === PRIMARY_LOCAL_CONNECTION_ID);
+    if (primaryLocalSession) {
+      setActive(primaryLocalSession.connectionId);
+      return;
+    }
+
+    openLocalSession(PRIMARY_LOCAL_CONNECTION_ID, '本地终端');
+  }, [openLocalSession, setActive]);
 
   const handleTabWheel = useCallback((event: WheelEvent<HTMLDivElement>) => {
     if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
@@ -372,19 +571,47 @@ function TerminalTabs() {
         >
           <div className={styles.remoteTabTrack}>
             <button
-              className={styles.localTerminalButton}
-              title="打开本地终端"
+              className={`${styles.localTerminalButton} ${
+                activeId === PRIMARY_LOCAL_CONNECTION_ID ? styles.localTerminalActive : ''
+              }`}
+              title={primaryLocalSession ? '切换本地终端' : '打开本地终端'}
               data-no-window-drag="true"
-              onClick={handleLocalTerminal}
+              onClick={handleOpenLocalTerminal}
             >
+              {primaryLocalSession && (
+                <span
+                  className={`${styles.tabDot} ${
+                    primaryLocalSession.wsStatus === 'open'
+                      ? styles.dotConnected
+                      : primaryLocalSession.wsStatus === 'closed' ||
+                          primaryLocalSession.wsStatus === 'error'
+                        ? styles.dotError
+                        : primaryLocalSession.wsStatus === 'connecting'
+                          ? styles.dotConnecting
+                          : ''
+                  }`}
+                />
+              )}
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <polyline points="4 17 10 11 4 5" />
                 <line x1="12" y1="19" x2="20" y2="19" />
               </svg>
-              <span>打开本地终端</span>
+              <span>{primaryLocalSession ? '本地终端' : '打开本地终端'}</span>
+              {primaryLocalSession && (
+                <span
+                  className={styles.tabClose}
+                  title="关闭本地终端"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleCloseTab(primaryLocalSession.connectionId);
+                  }}
+                >
+                  ×
+                </span>
+              )}
             </button>
-            {sessions.map((s) => {
-              const isProd = /prod|生产/i.test(s.connectionName);
+            {tabSessions.map((s) => {
+              const isProd = s.kind !== 'local' && /prod|生产/i.test(s.connectionName);
               return (
                 <div
                   key={s.connectionId}
@@ -418,21 +645,20 @@ function TerminalTabs() {
                 </div>
               );
             })}
+            {sessions.length > 0 && (
+              <button
+                className={styles.newLocalTabButton}
+                title="新建本地终端"
+                data-no-window-drag="true"
+                onClick={createLocalTerminalSession}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </button>
+            )}
           </div>
         </div>
-
-        {sessions.length > 0 && (
-          <button
-            className={styles.newLocalTabButton}
-            title="新建本地终端"
-            data-no-window-drag="true"
-            onClick={handleLocalTerminal}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-          </button>
-        )}
 
         {/* AI 面板折叠按钮 */}
         <button
@@ -451,14 +677,9 @@ function TerminalTabs() {
 
       {sessions.length > 0 && (
         <div className={styles.sessionBar}>
-          <div
-            className={styles.sessionPill}
-            title={sessions.find((s) => s.connectionId === activeId)?.cwd || ''}
-          >
+          <div className={styles.sessionPill} title={activeSession?.cwd || ''}>
             <span className={styles.sessionDot} />
-            <span className={styles.sessionPath}>
-              {truncatePath(sessions.find((s) => s.connectionId === activeId)?.cwd || '')}
-            </span>
+            <span className={styles.sessionPath}>{truncatePath(activeSession?.cwd || '')}</span>
           </div>
         </div>
       )}

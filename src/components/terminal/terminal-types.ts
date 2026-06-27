@@ -3,6 +3,8 @@ export interface TerminalSession {
   connectionId: string;
   connectionName: string;
   host: string;
+  /** 终端类型：远程 SSH 或本地 PTY */
+  kind: 'remote' | 'local';
   /** 后端返回的 terminalId，用于 WebSocket 连接 */
   terminalId: string | null;
   /** WebSocket 连接状态 */
