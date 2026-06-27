@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, type WheelEvent } from 'react';
 import { useTerminalStore } from './terminal-store';
 import { openTerminal, closeTerminal } from './terminal-api';
 import { useAppStore } from '../../shared/store/useAppStore';
@@ -335,9 +335,18 @@ function TerminalTabs() {
     }
   }, []);
 
-  const { sidebarCollapsed, aiPanelCollapsed, toggleSidebar, toggleAIPanel } = useAppStore();
+  const handleLocalTerminal = useCallback(() => {
+    // TODO: 接入本地终端会话创建接口。
+    console.log('Open local terminal');
+  }, []);
 
-  if (sessions.length === 0) return null;
+  const handleTabWheel = useCallback((event: WheelEvent<HTMLDivElement>) => {
+    if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+    event.currentTarget.scrollLeft += event.deltaY;
+    event.preventDefault();
+  }, []);
+
+  const { sidebarCollapsed, aiPanelCollapsed, toggleSidebar, toggleAIPanel } = useAppStore();
 
   return (
     <div className={styles.container}>
@@ -356,43 +365,74 @@ function TerminalTabs() {
           />
         </button>
 
-        {sessions.map((s) => {
-          const isProd = /prod|生产/i.test(s.connectionName);
-          return (
-            <div
-              key={s.connectionId}
-              className={`${styles.tab} ${s.connectionId === activeId ? styles.active : ''}`}
+        <div
+          className={styles.remoteTabViewport}
+          data-no-window-drag="true"
+          onWheel={handleTabWheel}
+        >
+          <div className={styles.remoteTabTrack}>
+            <button
+              className={styles.localTerminalButton}
+              title="打开本地终端"
               data-no-window-drag="true"
-              onClick={() => setActive(s.connectionId)}
+              onClick={handleLocalTerminal}
             >
-              <span
-                className={`${styles.tabDot} ${
-                  s.wsStatus === 'open'
-                    ? styles.dotConnected
-                    : s.wsStatus === 'closed' || s.wsStatus === 'error'
-                      ? styles.dotError
-                      : s.wsStatus === 'connecting'
-                        ? styles.dotConnecting
-                        : ''
-                }`}
-              />
-              <span className={styles.tabName}>{s.connectionName}</span>
-              {isProd && <span className={styles.tabBadge}>PROD</span>}
-              <span
-                className={styles.tabClose}
-                title="关闭终端"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleCloseTab(s.connectionId);
-                }}
-              >
-                ×
-              </span>
-            </div>
-          );
-        })}
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <polyline points="4 17 10 11 4 5" />
+                <line x1="12" y1="19" x2="20" y2="19" />
+              </svg>
+              <span>打开本地终端</span>
+            </button>
+            {sessions.map((s) => {
+              const isProd = /prod|生产/i.test(s.connectionName);
+              return (
+                <div
+                  key={s.connectionId}
+                  className={`${styles.tab} ${s.connectionId === activeId ? styles.active : ''}`}
+                  data-no-window-drag="true"
+                  onClick={() => setActive(s.connectionId)}
+                >
+                  <span
+                    className={`${styles.tabDot} ${
+                      s.wsStatus === 'open'
+                        ? styles.dotConnected
+                        : s.wsStatus === 'closed' || s.wsStatus === 'error'
+                          ? styles.dotError
+                          : s.wsStatus === 'connecting'
+                            ? styles.dotConnecting
+                            : ''
+                    }`}
+                  />
+                  <span className={styles.tabName}>{s.connectionName}</span>
+                  {isProd && <span className={styles.tabBadge}>PROD</span>}
+                  <span
+                    className={styles.tabClose}
+                    title="关闭终端"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleCloseTab(s.connectionId);
+                    }}
+                  >
+                    ×
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
-        <div className={styles.tabSpacer} />
+        {sessions.length > 0 && (
+          <button
+            className={styles.newLocalTabButton}
+            title="新建本地终端"
+            data-no-window-drag="true"
+            onClick={handleLocalTerminal}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </button>
+        )}
 
         {/* AI 面板折叠按钮 */}
         <button
@@ -409,30 +449,69 @@ function TerminalTabs() {
         </button>
       </div>
 
-      {/* Session Bar — 连接信息栏 */}
-      <div className={styles.sessionBar}>
-        <div
-          className={styles.sessionPill}
-          title={sessions.find((s) => s.connectionId === activeId)?.cwd || ''}
-        >
-          <span className={styles.sessionDot} />
-          <span className={styles.sessionPath}>
-            {truncatePath(sessions.find((s) => s.connectionId === activeId)?.cwd || '')}
-          </span>
+      {sessions.length > 0 && (
+        <div className={styles.sessionBar}>
+          <div
+            className={styles.sessionPill}
+            title={sessions.find((s) => s.connectionId === activeId)?.cwd || ''}
+          >
+            <span className={styles.sessionDot} />
+            <span className={styles.sessionPath}>
+              {truncatePath(sessions.find((s) => s.connectionId === activeId)?.cwd || '')}
+            </span>
+          </div>
         </div>
-      </div>
+      )}
 
       <div className={styles.terminalArea}>
-        {sessions.map((s) => (
-          <div
-            key={s.connectionId}
-            className={`${styles.terminalWrapper} ${s.connectionId === activeId ? '' : styles.hidden}`}
-          >
-            <ErrorBoundary
-              fallback={
-                <div className={styles.errorFallback}>
-                  <span className={styles.errorIcon}>⚠</span>
-                  <span>终端异常</span>
+        {sessions.length === 0 ? (
+          <div className={styles.emptyState}>
+            <svg
+              className={styles.emptyIcon}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            >
+              <rect x="2" y="3" width="20" height="18" rx="2" />
+              <polyline points="6 9 10 13 6 17" />
+              <line x1="14" y1="17" x2="18" y2="17" />
+            </svg>
+            <div className={styles.emptyTitle}>暂无终端</div>
+            <div className={styles.emptyDesc}>从左侧连接远程服务器，或打开本地终端开始会话。</div>
+          </div>
+        ) : (
+          sessions.map((s) => (
+            <div
+              key={s.connectionId}
+              className={`${styles.terminalWrapper} ${s.connectionId === activeId ? '' : styles.hidden}`}
+            >
+              <ErrorBoundary
+                fallback={
+                  <div className={styles.errorFallback}>
+                    <span className={styles.errorIcon}>⚠</span>
+                    <span>终端异常</span>
+                    <button
+                      className={styles.reconnectBtn}
+                      onClick={() => handleReconnect(s.connectionId)}
+                    >
+                      重新连接
+                    </button>
+                  </div>
+                }
+              >
+                <Terminal
+                  ref={(handle) => handleTerminalRef(s.connectionId, handle)}
+                  session={s}
+                  onSend={(data) => handleSend(s.connectionId, data)}
+                  onResize={(cols, rows) => handleResize(s.connectionId, cols, rows)}
+                  isActive={s.connectionId === activeId}
+                />
+              </ErrorBoundary>
+
+              {(s.wsStatus === 'closed' || s.wsStatus === 'error') && (
+                <div className={styles.disconnectBanner}>
+                  <span className={styles.disconnectText}>连接已断开</span>
                   <button
                     className={styles.reconnectBtn}
                     onClick={() => handleReconnect(s.connectionId)}
@@ -440,30 +519,10 @@ function TerminalTabs() {
                     重新连接
                   </button>
                 </div>
-              }
-            >
-              <Terminal
-                ref={(handle) => handleTerminalRef(s.connectionId, handle)}
-                session={s}
-                onSend={(data) => handleSend(s.connectionId, data)}
-                onResize={(cols, rows) => handleResize(s.connectionId, cols, rows)}
-                isActive={s.connectionId === activeId}
-              />
-            </ErrorBoundary>
-
-            {(s.wsStatus === 'closed' || s.wsStatus === 'error') && (
-              <div className={styles.disconnectBanner}>
-                <span className={styles.disconnectText}>连接已断开</span>
-                <button
-                  className={styles.reconnectBtn}
-                  onClick={() => handleReconnect(s.connectionId)}
-                >
-                  重新连接
-                </button>
-              </div>
-            )}
-          </div>
-        ))}
+              )}
+            </div>
+          ))
+        )}
       </div>
     </div>
   );

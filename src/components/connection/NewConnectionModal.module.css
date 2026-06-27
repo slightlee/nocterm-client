@@ -7,9 +7,7 @@
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgb(15 23 42 / 42%);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgb(248 250 252 / 52%);
   z-index: var(--z-modal-backdrop);
   animation: fade-in var(--dur-normal) var(--ease-out);
 }

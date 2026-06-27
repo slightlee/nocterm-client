@@ -19,12 +19,10 @@
   border-bottom: 1px solid var(--term-border);
   padding: 6px 10px 6px 12px;
   gap: 10px;
-  overflow-x: auto;
+  overflow: hidden;
   flex-shrink: 0;
-}
-
-.tabBar::-webkit-scrollbar {
-  display: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .tab {
@@ -38,15 +36,21 @@
   border-radius: var(--radius-md);
   cursor: pointer;
   user-select: none;
+  -webkit-user-select: none;
   transition:
     background var(--dur-fast),
     color var(--dur-fast);
   white-space: nowrap;
   flex-shrink: 0;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--term-muted);
   background: var(--term-panel);
+}
+
+.tab * {
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .tab svg {
@@ -109,6 +113,31 @@
   color: inherit;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.remoteTabViewport {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, #000, #000 calc(100% - 18px), transparent);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.remoteTabViewport::-webkit-scrollbar {
+  display: none;
+}
+
+.remoteTabTrack {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  min-width: 100%;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* ---- Tab PROD Badge ---- */
@@ -197,9 +226,77 @@
   flex-shrink: 0;
 }
 
-/* ---- Tab Spacer ---- */
-.tabSpacer {
-  flex: 1;
+.localTerminalButton {
+  height: 38px;
+  min-width: 150px;
+  padding: 0 14px;
+  border: 1px solid var(--term-border);
+  border-radius: var(--radius-md);
+  background: var(--term-panel);
+  color: var(--term-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast),
+    border-color var(--dur-fast);
+}
+
+.localTerminalButton * {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.localTerminalButton:hover {
+  background: var(--bg-tertiary);
+  color: var(--term-text);
+}
+
+.localTerminalButton svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  flex-shrink: 0;
+}
+
+.newLocalTabButton {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-tertiary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: none;
+}
+
+.newLocalTabButton:hover {
+  background: transparent;
+  color: var(--text-tertiary);
+}
+
+.newLocalTabButton svg {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  fill: none;
 }
 
 /* ---- Panel Toggle Button ---- */
@@ -266,6 +363,7 @@
   flex: 1;
   position: relative;
   min-height: 0;
+  background: var(--bg-primary);
 }
 
 .terminalWrapper {
@@ -276,6 +374,39 @@
 
 .terminalWrapper.hidden {
   display: none;
+}
+
+.emptyState {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  text-align: center;
+}
+
+.emptyIcon {
+  width: 48px;
+  height: 48px;
+  color: var(--text-tertiary);
+  margin-bottom: 16px;
+  opacity: 0.4;
+}
+
+.emptyTitle {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.emptyDesc {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  max-width: 280px;
+  line-height: 1.5;
 }
 
 /* ---- Disconnect Banner ---- */

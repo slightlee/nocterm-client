@@ -82,8 +82,6 @@ function ConnectionList() {
   const [editing, setEditing] = useState<ServerConnection | null>(null);
   const [modalInitialValues, setModalInitialValues] = useState<Partial<ConnectionSaveDTO>>({});
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
-  const [addMenuOpen, setAddMenuOpen] = useState(false);
-  const addMenuRef = useRef<HTMLDivElement>(null);
   const [backupMenuOpen, setBackupMenuOpen] = useState(false);
   const backupMenuRef = useRef<HTMLDivElement>(null);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
@@ -92,18 +90,6 @@ function ConnectionList() {
   useEffect(() => {
     loadConnections();
   }, [loadConnections]);
-
-  // Close add menu on outside click
-  useEffect(() => {
-    if (!addMenuOpen) return;
-    const handleClick = (e: MouseEvent) => {
-      if (addMenuRef.current && !addMenuRef.current.contains(e.target as Node)) {
-        setAddMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
-  }, [addMenuOpen]);
 
   // Close backup menu on outside click
   useEffect(() => {
@@ -234,11 +220,6 @@ function ConnectionList() {
     setModalInitialValues({});
   }, []);
 
-  const handleLocalTerminal = useCallback(() => {
-    // TODO: 打开本地终端会话
-    console.log('Open local terminal');
-  }, []);
-
   return (
     <div className={styles.list}>
       {/* Header: Search Bar + Add Button */}
@@ -256,55 +237,12 @@ function ConnectionList() {
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
-        <div className={styles.addBtnWrap} ref={addMenuRef} data-no-window-drag="true">
-          <button className={styles.addBtn} title="新建" onClick={() => setAddMenuOpen((v) => !v)}>
+        <div className={styles.addBtnWrap} data-no-window-drag="true">
+          <button className={styles.addBtn} title="新建远程连接" onClick={() => handleNew()}>
             <svg viewBox="0 0 24 24">
               <path d="M12 5v14M5 12h14" />
             </svg>
           </button>
-          {addMenuOpen && (
-            <div className={styles.addMenu}>
-              <button
-                className={styles.addMenuItem}
-                onClick={() => {
-                  setAddMenuOpen(false);
-                  handleNew();
-                }}
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <rect x="5" y="4" width="14" height="16" rx="2" />
-                  <path d="M8 8h4M8 13h2" />
-                </svg>
-                新建远程连接
-              </button>
-              <button
-                className={styles.addMenuItem}
-                onClick={() => {
-                  setAddMenuOpen(false);
-                  void handleCreateGroup();
-                }}
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H10l2 2.5h6.5A2.5 2.5 0 0 1 21 10v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17z" />
-                </svg>
-                新建分组
-              </button>
-              <div className={styles.menuSeparator} />
-              <button
-                className={styles.addMenuItem}
-                onClick={() => {
-                  setAddMenuOpen(false);
-                  handleLocalTerminal();
-                }}
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <polyline points="4 17 10 11 4 5" />
-                  <line x1="12" y1="19" x2="20" y2="19" />
-                </svg>
-                打开本地终端
-              </button>
-            </div>
-          )}
         </div>
       </div>
 
