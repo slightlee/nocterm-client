@@ -731,7 +731,7 @@ function TerminalTabs() {
                 />
               </ErrorBoundary>
 
-              {(s.wsStatus === 'closed' || s.wsStatus === 'error') && (
+              {s.kind !== 'local' && (s.wsStatus === 'closed' || s.wsStatus === 'error') && (
                 <div className={styles.disconnectBanner}>
                   <span className={styles.disconnectText}>连接已断开</span>
                   <button
@@ -739,6 +739,20 @@ function TerminalTabs() {
                     onClick={() => handleReconnect(s.connectionId)}
                   >
                     重新连接
+                  </button>
+                </div>
+              )}
+
+              {s.kind === 'local' && (s.wsStatus === 'closed' || s.wsStatus === 'error') && (
+                <div className={styles.disconnectBanner}>
+                  <span className={styles.disconnectText}>
+                    {s.wsStatus === 'error' ? '本地终端启动失败' : '本地终端已退出'}
+                  </span>
+                  <button
+                    className={styles.reconnectBtn}
+                    onClick={() => handleReconnect(s.connectionId)}
+                  >
+                    重新打开
                   </button>
                 </div>
               )}
