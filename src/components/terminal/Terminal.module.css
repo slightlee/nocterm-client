@@ -3,6 +3,8 @@
  * ======================================== */
 
 .terminal {
+  --terminal-content-inset-x: 6px;
+
   position: relative;
   flex: 1;
   min-height: 0;
@@ -13,15 +15,56 @@
 
 /* xterm.js 全局样式覆盖 */
 .terminal :global(.xterm) {
+  box-sizing: border-box;
   height: 100%;
-  padding: 0;
+  padding-inline: var(--terminal-content-inset-x);
+  background: var(--term);
 }
 
 .terminal :global(.xterm-viewport) {
+  left: var(--terminal-content-inset-x) !important;
+  right: var(--terminal-content-inset-x) !important;
   overflow-y: auto !important;
+  background: var(--term) !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: var(--border-primary) transparent;
 }
 
-/* 隐藏 xterm canvas 下方的黑色间隙（行数取整导致） */
+/* xterm 行高取整时会露出 viewport/screen 背景，保持和终端主题一致 */
 .terminal :global(.xterm-screen) {
   height: 100% !important;
+  background: var(--term);
+}
+
+.terminal :global(.xterm .xterm-viewport::-webkit-scrollbar) {
+  width: 4px !important;
+}
+
+.terminal :global(.xterm .xterm-viewport::-webkit-scrollbar-track) {
+  background: transparent;
+}
+
+.terminal :global(.xterm .xterm-viewport::-webkit-scrollbar-thumb) {
+  background: var(--border-primary) !important;
+  border-radius: 4px !important;
+}
+
+.terminal :global(.xterm .xterm-viewport::-webkit-scrollbar-thumb:hover) {
+  background: var(--text-tertiary) !important;
+}
+
+.terminal :global(.xterm .xterm-scrollable-element > .scrollbar) {
+  width: 4px !important;
+  background: transparent !important;
+}
+
+.terminal :global(.xterm .xterm-scrollable-element > .scrollbar > .slider) {
+  width: 4px !important;
+  border-radius: 4px !important;
+  background: var(--border-primary) !important;
+}
+
+.terminal :global(.xterm .xterm-scrollable-element > .scrollbar > .scra),
+.terminal :global(.xterm .xterm-scrollable-element > .shadow) {
+  display: none !important;
 }

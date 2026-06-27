@@ -17,7 +17,7 @@
   height: var(--layout-tab);
   background: var(--term-panel);
   border-bottom: 1px solid var(--term-border);
-  padding: 8px 12px 8px 14px;
+  padding: 6px 10px 6px 12px;
   gap: 10px;
   overflow-x: auto;
   flex-shrink: 0;
@@ -204,21 +204,18 @@
 
 /* ---- Panel Toggle Button ---- */
 .panelToggle {
-  width: 32px;
-  min-width: 32px;
-  height: 32px;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 10px;
   background: transparent;
-  color: var(--term-muted);
+  color: var(--text-tertiary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition:
-    background var(--dur-fast),
-    color var(--dur-fast);
   overflow: visible;
   box-shadow: none;
   opacity: 1;
@@ -226,37 +223,42 @@
 }
 
 .panelToggle:hover {
-  background: var(--bg-tertiary);
-  color: var(--term-text);
+  background: transparent;
+  color: var(--text-tertiary);
 }
 
 .panelToggle.on {
   background: transparent;
   box-shadow: none;
-  color: var(--term-text);
+  color: var(--text-tertiary);
 }
 
 .panelToggle.on:hover {
-  background: var(--bg-tertiary);
-  color: var(--term-text);
-}
-
-.panelToggle svg {
-  width: 20px;
-  height: 20px;
+  background: transparent;
+  color: var(--text-tertiary);
 }
 
 .toggleIcon {
-  width: 24px;
-  height: 24px;
+  width: 30px;
+  height: 30px;
   display: block;
-  object-fit: contain;
-  max-width: none;
   flex: none;
+  background: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+.toggleIconLeft {
+  mask-image: url('/assets/toggle-left.svg');
+}
+
+.toggleIconRight {
+  mask-image: url('/assets/toggle-right.svg');
 }
 
 .aiToggle {
-  margin-right: 2px;
+  margin-right: 0;
 }
 
 /* ---- Terminal Area ---- */

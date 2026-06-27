@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useConnectionStore } from '../connection/connection-store';
 import { useTerminalStore } from './terminal-store';
+import { clearOutputBuffer } from './terminal-output-buffer';
 
 /** 监听连接状态变化，自动打开/关闭终端 Tab */
 export function useTerminalBridge() {
@@ -24,6 +25,7 @@ export function useTerminalBridge() {
 
       // 连接断开 → 关闭终端
       if (conn.status === 0 && prevConn?.status === 1) {
+        clearOutputBuffer(conn.connectionId);
         closeSession(conn.connectionId);
       }
     }

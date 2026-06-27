@@ -36,71 +36,57 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 16px;
-  font-weight: 800;
   color: var(--text-primary);
-  letter-spacing: -0.2px;
   min-width: 0;
 }
 
 .logo {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-md);
-  background: var(--accent-blue-soft);
-  border: 1px solid var(--border-secondary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  font-size: 12px;
-  color: var(--accent-blue);
+  width: 36px;
+  height: 36px;
+  display: block;
   flex-shrink: 0;
-  overflow: hidden;
+  object-fit: contain;
 }
 
-.badge {
-  background: linear-gradient(135deg, var(--ai-start), var(--ai-end));
-  color: #fff;
-  font-size: 9px;
+.titleText {
+  min-width: 0;
+  font-size: 17px;
   font-weight: 700;
-  padding: 2px 6px;
-  border-radius: var(--radius-sm);
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
+  line-height: 1.1;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 
 .headerActions {
   display: flex;
-  gap: 8px;
+  gap: 6px;
 }
 
 .headerBtn {
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: var(--radius-md);
-  color: var(--accent-blue);
+  border-radius: 10px;
+  color: var(--text-tertiary);
   cursor: pointer;
-  border: 1px solid var(--border-primary);
-  background: var(--bg-primary);
-  transition:
-    background var(--dur-fast),
-    color var(--dur-fast);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .headerBtn:hover {
-  background: var(--accent-blue-soft);
+  background: transparent;
+  color: var(--text-tertiary);
 }
 
 .headerBtn svg {
-  width: 16px;
-  height: 16px;
+  width: 21px;
+  height: 21px;
   stroke: currentColor;
   fill: none;
-  stroke-width: 1.9;
+  stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
 }

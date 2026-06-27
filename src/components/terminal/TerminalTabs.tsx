@@ -9,6 +9,7 @@ import ErrorBoundary from '../../shared/components/ErrorBoundary';
 import Terminal from './Terminal';
 import type { TerminalHandle } from './Terminal';
 import type { TerminalError, WsTerminalMessage } from './terminal-types';
+import { appendOutputBuffer, clearOutputBuffer, readOutputBuffer } from './terminal-output-buffer';
 import styles from './TerminalTabs.module.css';
 
 const CWD_PARSE_DELAY_MS = 150;
@@ -66,6 +67,7 @@ function TerminalTabs() {
   const pendingOpenRef = useRef<Map<string, OpenToken>>(new Map());
   const cwdBuffersRef = useRef<Map<string, string>>(new Map());
   const cwdTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const replayedOutputRef = useRef<Set<string>>(new Set());
 
   const connectionIds = sessions.map((s) => s.connectionId).join(',');
 
@@ -88,6 +90,8 @@ function TerminalTabs() {
       }
       pendingOpenRef.current.delete(connectionId);
       terminalRefsMap.current.delete(connectionId);
+      replayedOutputRef.current.delete(connectionId);
+      clearOutputBuffer(connectionId);
       cwdBuffersRef.current.delete(connectionId);
       const cwdTimer = cwdTimersRef.current.get(connectionId);
       if (cwdTimer) {
@@ -171,6 +175,7 @@ function TerminalTabs() {
             if (!handle) return;
 
             if (msg.type === 'output') {
+              appendOutputBuffer(connectionId, msg.data);
               handle.write(msg.data);
               scheduleCwdParse(connectionId, msg.data);
             }
@@ -285,6 +290,8 @@ function TerminalTabs() {
         wsMapRef.current.delete(connId);
         pendingOpenRef.current.delete(connId);
         terminalRefsMap.current.delete(connId);
+        replayedOutputRef.current.delete(connId);
+        clearOutputBuffer(connId);
         cwdBuffersRef.current.delete(connId);
         const cwdTimer = cwdTimersRef.current.get(connId);
         if (cwdTimer) {
@@ -300,6 +307,13 @@ function TerminalTabs() {
   const handleTerminalRef = useCallback((connectionId: string, handle: TerminalHandle | null) => {
     if (handle) {
       terminalRefsMap.current.set(connectionId, handle);
+      if (!replayedOutputRef.current.has(connectionId)) {
+        replayedOutputRef.current.add(connectionId);
+        const buffered = readOutputBuffer(connectionId);
+        if (buffered) {
+          window.setTimeout(() => handle.write(buffered), 0);
+        }
+      }
     } else {
       terminalRefsMap.current.delete(connectionId);
     }
@@ -334,10 +348,11 @@ function TerminalTabs() {
           title={sidebarCollapsed ? '显示连接面板' : '隐藏连接面板'}
           onClick={toggleSidebar}
         >
-          <img
-            className={styles.toggleIcon}
-            src={sidebarCollapsed ? '/assets/toggle-left.svg' : '/assets/toggle-right.svg'}
-            alt="切换连接面板"
+          <span
+            className={`${styles.toggleIcon} ${
+              sidebarCollapsed ? styles.toggleIconLeft : styles.toggleIconRight
+            }`}
+            aria-hidden="true"
           />
         </button>
 
@@ -385,10 +400,11 @@ function TerminalTabs() {
           title={aiPanelCollapsed ? '显示 Nocterm Agent' : '隐藏 Nocterm Agent'}
           onClick={toggleAIPanel}
         >
-          <img
-            className={styles.toggleIcon}
-            src={aiPanelCollapsed ? '/assets/toggle-right.svg' : '/assets/toggle-left.svg'}
-            alt="切换 Nocterm 面板"
+          <span
+            className={`${styles.toggleIcon} ${
+              aiPanelCollapsed ? styles.toggleIconRight : styles.toggleIconLeft
+            }`}
+            aria-hidden="true"
           />
         </button>
       </div>

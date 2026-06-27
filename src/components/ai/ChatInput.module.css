@@ -68,37 +68,40 @@
 }
 
 .sendBtn {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: var(--accent-blue);
-  color: #fff;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
   cursor: pointer;
   border: none;
   flex-shrink: 0;
-  box-shadow: var(--shadow-primary);
+  box-shadow: none;
   transition: background var(--dur-fast);
 }
 
 .sendBtn:hover {
-  background: var(--accent-blue-hover);
+  background: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 .sendBtn:disabled {
   background: var(--bg-tertiary);
+  color: var(--text-tertiary);
   box-shadow: none;
   cursor: not-allowed;
 }
 
 .sendBtn svg {
-  width: 18px;
-  height: 18px;
+  width: 19px;
+  height: 19px;
+  transform: translate(-1px, 1px);
   stroke: currentColor;
   fill: none;
-  stroke-width: 2;
+  stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
 }

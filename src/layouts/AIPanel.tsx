@@ -45,9 +45,8 @@ function AIPanel({
         {/* Header */}
         <div className={styles.header}>
           <div className={styles.headerTitle}>
-            <div className={styles.logo}>N</div>
-            Nocterm
-            <span className={styles.badge}>BETA</span>
+            <img className={styles.logo} src="/assets/nocterm-agent.png" alt="" />
+            <span className={styles.titleText}>Nocterm Agent</span>
           </div>
           <div className={styles.headerActions}>
             <button
@@ -55,13 +54,13 @@ function AIPanel({
               title="历史会话"
               onClick={() => setShowHistory(!showHistory)}
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
                 <circle cx="12" cy="12" r="10" />
                 <polyline points="12 6 12 12 16 14" />
               </svg>
             </button>
             <button className={styles.headerBtn} title="新建对话" onClick={handleNewChat}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
                 <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25z" />
                 <path d="M20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
               </svg>

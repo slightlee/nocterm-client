@@ -67,29 +67,27 @@
   width: 40px;
   height: 40px;
   flex-shrink: 0;
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-full);
-  background: var(--bg-primary);
-  color: var(--accent-blue);
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-tertiary);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition:
-    background var(--dur-fast),
-    border-color var(--dur-fast);
+  box-shadow: none;
 }
 
 .addBtn:hover {
-  background: var(--accent-blue-soft);
-  border-color: var(--accent-blue);
+  background: transparent;
+  color: var(--text-tertiary);
 }
 
 .addBtn svg {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   stroke: currentColor;
-  stroke-width: 2.2;
+  stroke-width: 1.9;
   fill: none;
 }
 
