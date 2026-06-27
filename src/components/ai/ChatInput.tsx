@@ -15,11 +15,13 @@ interface TerminalReference {
 interface ChatInputProps {
   /** 发送回调 */
   onSend: (message: string) => void;
-  /** 是否禁用（streaming 中） */
-  disabled?: boolean;
+  /** 停止当前流式输出 */
+  onStop: () => void;
+  /** 是否正在流式输出 */
+  isStreaming: boolean;
 }
 
-function ChatInput({ onSend, disabled }: ChatInputProps) {
+function ChatInput({ onSend, onStop, isStreaming }: ChatInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [references, setReferences] = useState<TerminalReference[]>([]);
   const sessions = useTerminalStore((s) => s.sessions);
@@ -57,7 +59,7 @@ function ChatInput({ onSend, disabled }: ChatInputProps) {
 
   const handleSubmit = useCallback(() => {
     const userInput = textareaRef.current?.value.trim();
-    if ((!userInput && references.length === 0) || disabled) return;
+    if (!userInput && references.length === 0) return;
 
     // 拼接引用内容和用户输入
     const refText = references
@@ -78,16 +80,24 @@ function ChatInput({ onSend, disabled }: ChatInputProps) {
       textareaRef.current.style.height = 'auto';
     }
     setReferences([]);
-  }, [onSend, disabled, references]);
+  }, [onSend, references]);
+
+  const handlePrimaryAction = useCallback(() => {
+    if (isStreaming) {
+      onStop();
+      return;
+    }
+    handleSubmit();
+  }, [handleSubmit, isStreaming, onStop]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
+      if (e.key === 'Enter' && !e.shiftKey && !isStreaming) {
         e.preventDefault();
         handleSubmit();
       }
     },
-    [handleSubmit]
+    [handleSubmit, isStreaming]
   );
 
   /** 自动调整高度 */
@@ -126,7 +136,6 @@ function ChatInput({ onSend, disabled }: ChatInputProps) {
           className={styles.input}
           placeholder="询问 Nocterm..."
           rows={1}
-          disabled={disabled}
           onKeyDown={handleKeyDown}
           onInput={handleInput}
         />
@@ -134,14 +143,22 @@ function ChatInput({ onSend, disabled }: ChatInputProps) {
           <span className={styles.hint}>Enter 发送，Shift+Enter 换行</span>
           <button
             className={styles.sendBtn}
-            onClick={handleSubmit}
-            disabled={disabled}
-            title="发送"
+            onClick={handlePrimaryAction}
+            title={isStreaming ? '停止生成' : '发送'}
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <line x1="22" y1="2" x2="11" y2="13" />
-              <polygon points="22 2 15 22 11 13 2 9 22 2" />
-            </svg>
+            {isStreaming ? (
+              <span className={styles.stopIcon} aria-hidden="true" />
+            ) : (
+              <svg
+                className={styles.sendIcon}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+              >
+                <line x1="22" y1="2" x2="11" y2="13" />
+                <polygon points="22 2 15 22 11 13 2 9 22 2" />
+              </svg>
+            )}
           </button>
         </div>
       </div>

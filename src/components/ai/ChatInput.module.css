@@ -98,12 +98,22 @@
 .sendBtn svg {
   width: 19px;
   height: 19px;
-  transform: translate(-1px, 1px);
   stroke: currentColor;
   fill: none;
   stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.sendIcon {
+  transform: translate(-1px, 1px);
+}
+
+.stopIcon {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: currentColor;
 }
 
 /* ---- 引用标签 ---- */

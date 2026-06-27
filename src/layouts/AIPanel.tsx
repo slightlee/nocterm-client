@@ -31,7 +31,7 @@ function AIPanel({
   });
 
   const [showHistory, setShowHistory] = useState(false);
-  const { handleSend, handleToolAction, isStreaming, activeConnection } = useAiChat();
+  const { handleSend, handleStop, handleToolAction, isStreaming, activeConnection } = useAiChat();
 
   const handleNewChat = useCallback(() => {
     useAiStore.getState().setActiveSession('');
@@ -77,7 +77,7 @@ function AIPanel({
         ) : (
           <>
             <ChatMessages onToolAction={handleToolAction} />
-            <ChatInput onSend={handleSend} disabled={isStreaming} />
+            <ChatInput onSend={handleSend} onStop={handleStop} isStreaming={isStreaming} />
           </>
         )}
       </div>

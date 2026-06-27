@@ -9,6 +9,7 @@ import type { AiMessage, AiStreamChunk, ToolCall, ToolConfirmAction } from './ai
  * 从 AIPanel 中抽取，保持组件只关注布局。
  */
 export function useAiChat() {
+  const abortControllerRef = useRef<AbortController | null>(null);
   // 保存当前流式上下文，供 handleToolAction 闭包访问
   const streamCtxRef = useRef<{
     aiMessageId: string;
@@ -33,7 +34,23 @@ export function useAiChat() {
   /** 统一清理流式上下文 */
   const clearStreamCtx = useCallback(() => {
     streamCtxRef.current = null;
+    abortControllerRef.current = null;
   }, []);
+
+  /** 停止当前流式输出 */
+  const handleStop = useCallback(() => {
+    abortControllerRef.current?.abort();
+  }, []);
+
+  /** 用户主动停止后的收尾逻辑 */
+  const handleStreamAbort = useCallback(() => {
+    const ctx = streamCtxRef.current;
+    clearStreamCtx();
+    if (ctx) {
+      updateMessage(ctx.aiMessageId, { status: 'done' });
+    }
+    setStreaming(false);
+  }, [clearStreamCtx, updateMessage, setStreaming]);
 
   /** 将流式错误写入消息并停止 */
   const handleStreamError = useCallback(
@@ -81,7 +98,11 @@ export function useAiChat() {
   /** 发送消息并启动流式接收 */
   const handleSend = useCallback(
     (text: string) => {
+      if (useAiStore.getState().isStreaming) return;
+
       const sessionId = activeSessionId || undefined;
+      const abortController = new AbortController();
+      abortControllerRef.current = abortController;
 
       // 用户消息
       const userMessage: AiMessage = {
@@ -142,64 +163,68 @@ export function useAiChat() {
           }
         : undefined;
 
-      chatStream({ sessionId, message: text, model, context }, (chunk: AiStreamChunk) => {
-        // 后端在每个 chunk 都带 sessionId，新会话时用它更新 ref
-        if (chunk.sessionId && streamCtxRef.current && !streamCtxRef.current.sessionId) {
-          streamCtxRef.current.sessionId = chunk.sessionId;
-        }
+      chatStream(
+        { sessionId, message: text, model, context },
+        (chunk: AiStreamChunk) => {
+          // 后端在每个 chunk 都带 sessionId，新会话时用它更新 ref
+          if (chunk.sessionId && streamCtxRef.current && !streamCtxRef.current.sessionId) {
+            streamCtxRef.current.sessionId = chunk.sessionId;
+          }
 
-        if (chunk.type === 'thinking' && chunk.content) {
-          fullThinking += chunk.content;
-          updateMessage(aiMessageId, { thinking: fullThinking });
-        } else if (chunk.type === 'text' && chunk.content) {
-          fullText += chunk.content;
-          const currentOrder = orderIdx++;
-          updateMessage(aiMessageId, (prev) => {
-            const chunks = [
-              ...(prev.streamChunks ?? []),
-              { text: chunk.content!, order: currentOrder },
-            ];
-            return {
-              content: [{ type: 'text', text: fullText }],
-              streamChunks: chunks,
+          if (chunk.type === 'thinking' && chunk.content) {
+            fullThinking += chunk.content;
+            updateMessage(aiMessageId, { thinking: fullThinking });
+          } else if (chunk.type === 'text' && chunk.content) {
+            fullText += chunk.content;
+            const currentOrder = orderIdx++;
+            updateMessage(aiMessageId, (prev) => {
+              const chunks = [
+                ...(prev.streamChunks ?? []),
+                { text: chunk.content!, order: currentOrder },
+              ];
+              return {
+                content: [{ type: 'text', text: fullText }],
+                streamChunks: chunks,
+              };
+            });
+          } else if (chunk.type === 'tool_call' && chunk.toolName) {
+            const tc: ToolCall = {
+              id: crypto.randomUUID(),
+              toolCallId: chunk.toolCallId,
+              name: chunk.toolName,
+              arguments: chunk.content ?? '',
+              description: chunk.description ?? '',
+              riskLevel: chunk.riskLevel ?? 'medium',
+              requiresApproval: chunk.requiresApproval ?? true,
+              status: chunk.riskLevel === 'high' ? 'blocked' : 'pending',
+              order: orderIdx++,
             };
-          });
-        } else if (chunk.type === 'tool_call' && chunk.toolName) {
-          const tc: ToolCall = {
-            id: crypto.randomUUID(),
-            toolCallId: chunk.toolCallId,
-            name: chunk.toolName,
-            arguments: chunk.content ?? '',
-            description: chunk.description ?? '',
-            riskLevel: chunk.riskLevel ?? 'medium',
-            requiresApproval: chunk.requiresApproval ?? true,
-            status: chunk.riskLevel === 'high' ? 'blocked' : 'pending',
-            order: orderIdx++,
-          };
-          toolCalls.push(tc);
-          updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
+            toolCalls.push(tc);
+            updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
 
-          // 不需要确认的工具，自动标记为 running（后端会自动执行并返回 tool_result）
-          if (!chunk.requiresApproval) {
-            tc.status = 'running';
-            updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
+            // 不需要确认的工具，自动标记为 running（后端会自动执行并返回 tool_result）
+            if (!chunk.requiresApproval) {
+              tc.status = 'running';
+              updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
+            }
+          } else if (chunk.type === 'tool_result' && chunk.toolCallId) {
+            // 根据 toolCallId 匹配工具调用
+            const tc = toolCalls.find(
+              (t) => t.toolCallId === chunk.toolCallId || t.id === chunk.toolCallId
+            );
+            if (tc) {
+              tc.result = chunk.toolResult;
+              tc.status = chunk.status ?? 'success';
+              updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
+            }
+          } else if (chunk.type === 'done') {
+            onDone(chunk.sessionId);
+          } else if (chunk.type === 'error') {
+            handleStreamError(aiMessageId, chunk.content ?? '请求失败');
           }
-        } else if (chunk.type === 'tool_result' && chunk.toolCallId) {
-          // 根据 toolCallId 匹配工具调用
-          const tc = toolCalls.find(
-            (t) => t.toolCallId === chunk.toolCallId || t.id === chunk.toolCallId
-          );
-          if (tc) {
-            tc.result = chunk.toolResult;
-            tc.status = chunk.status ?? 'success';
-            updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
-          }
-        } else if (chunk.type === 'done') {
-          onDone(chunk.sessionId);
-        } else if (chunk.type === 'error') {
-          handleStreamError(aiMessageId, chunk.content ?? '请求失败');
-        }
-      })
+        },
+        abortController.signal
+      )
         .then(() => {
           // 流正常结束但没收到 done 事件
           if (useAiStore.getState().isStreaming) {
@@ -207,6 +232,10 @@ export function useAiChat() {
           }
         })
         .catch((err: Error) => {
+          if (err.name === 'AbortError') {
+            handleStreamAbort();
+            return;
+          }
           handleStreamError(aiMessageId, err.message || '请求失败');
         });
     },
@@ -221,11 +250,13 @@ export function useAiChat() {
       initSession,
       clearStreamCtx,
       handleStreamError,
+      handleStreamAbort,
     ]
   );
 
   return {
     handleSend,
+    handleStop,
     handleToolAction,
     isStreaming,
     activeSessionId,
