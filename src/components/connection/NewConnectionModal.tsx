@@ -228,7 +228,7 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
               <div className={styles.field}>
                 <label className={styles.label}>分组</label>
                 <select
-                  className={styles.input}
+                  className={`${styles.input} ${styles.select}`}
                   value={form.groupId ?? ''}
                   onChange={(e) => updateField('groupId', e.target.value)}
                 >
