@@ -8,7 +8,12 @@ interface TerminalState {
   activeId: string | null;
 
   /** 打开新 Tab（如果已存在则切换） */
-  openSession: (connectionId: string, connectionName: string, host: string) => void;
+  openSession: (
+    connectionId: string,
+    connectionName: string,
+    host: string,
+    executionTarget?: TerminalSession['executionTarget']
+  ) => void;
   /** 打开本地终端 Tab */
   openLocalSession: (connectionId: string, connectionName: string) => void;
   /** 关闭 Tab */
@@ -17,7 +22,7 @@ interface TerminalState {
   setActive: (connectionId: string) => void;
   /** 设置 terminalId（后端返回后调用） */
   setTerminalId: (connectionId: string, terminalId: string) => void;
-  /** 更新 WebSocket 状态 */
+  /** 更新终端连接状态 */
   setWsStatus: (connectionId: string, status: TerminalSession['wsStatus']) => void;
   /** 更新终端尺寸 */
   updateSize: (connectionId: string, cols: number, rows: number) => void;
@@ -29,7 +34,7 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
   sessions: [],
   activeId: null,
 
-  openSession: (connectionId, connectionName, host) => {
+  openSession: (connectionId, connectionName, host, executionTarget = 'remote_terminal') => {
     const { sessions } = get();
     const existing = sessions.find((s) => s.connectionId === connectionId);
 
@@ -46,6 +51,7 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
       connectionName,
       host,
       kind: 'remote',
+      executionTarget,
       terminalId: null,
       wsStatus: 'closed',
       cols: 80,
@@ -77,6 +83,7 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
       connectionName,
       host: 'localhost',
       kind: 'local',
+      executionTarget: 'local_terminal',
       terminalId: null,
       wsStatus: 'closed',
       cols: 80,

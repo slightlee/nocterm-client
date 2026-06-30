@@ -20,7 +20,7 @@ export function useTerminalBridge() {
 
       // 新连接上线 → 打开终端
       if (conn.status === 1 && (!prevConn || prevConn.status !== 1)) {
-        openSession(conn.connectionId, conn.connectionName, conn.host);
+        openSession(conn.connectionId, conn.connectionName, conn.host, conn.executionTarget);
       }
 
       // 连接断开 → 关闭终端

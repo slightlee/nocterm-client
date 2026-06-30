@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+/** 应用主题模式。 */
 export type Theme = 'light' | 'dark' | 'system';
 
 interface AppState {

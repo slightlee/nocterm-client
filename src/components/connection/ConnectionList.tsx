@@ -4,6 +4,7 @@ import type { ConnectionSaveDTO, ServerConnection } from './connection-types';
 import ConnectionGroup from './ConnectionGroup';
 import ConnectionItem from './ConnectionItem';
 import NewConnectionModal from './NewConnectionModal';
+import { showToast } from '../../shared/components/Toast';
 import styles from './ConnectionList.module.css';
 
 const UNGROUPED_ID = '__ungrouped__';
@@ -180,6 +181,8 @@ function ConnectionList() {
         port: conn.port,
         username: conn.username,
         authType: conn.authType,
+        credentialKind: conn.credentialKind,
+        executionTarget: conn.executionTarget,
         password: '',
         groupId: conn.groupId ?? undefined,
         remark: conn.remark || '',
@@ -213,6 +216,11 @@ function ConnectionList() {
     },
     [removeGroup]
   );
+
+  const showBackupUnavailable = useCallback(() => {
+    setBackupMenuOpen(false);
+    showToast('info', '备份与恢复功能尚未开放');
+  }, []);
 
   const handleModalClose = useCallback(() => {
     setModalOpen(false);
@@ -329,13 +337,7 @@ function ConnectionList() {
           {backupMenuOpen && (
             <div className={styles.backupMenu}>
               <div className={styles.backupMenuHeader}>备份与恢复</div>
-              <button
-                className={styles.backupMenuItem}
-                onClick={() => {
-                  setBackupMenuOpen(false);
-                  // TODO: 导入连接
-                }}
-              >
+              <button className={styles.backupMenuItem} onClick={showBackupUnavailable}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                   <polyline points="7 10 12 15 17 10" />
@@ -343,13 +345,7 @@ function ConnectionList() {
                 </svg>
                 导入连接…
               </button>
-              <button
-                className={styles.backupMenuItem}
-                onClick={() => {
-                  setBackupMenuOpen(false);
-                  // TODO: 导出连接
-                }}
-              >
+              <button className={styles.backupMenuItem} onClick={showBackupUnavailable}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                   <polyline points="17 8 12 3 7 8" />
@@ -358,13 +354,7 @@ function ConnectionList() {
                 导出连接…
               </button>
               <div className={styles.menuSeparator} />
-              <button
-                className={styles.backupMenuItem}
-                onClick={() => {
-                  setBackupMenuOpen(false);
-                  // TODO: 从本机 SSH 配置导入
-                }}
-              >
+              <button className={styles.backupMenuItem} onClick={showBackupUnavailable}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <line x1="4" y1="6" x2="20" y2="6" />
                   <line x1="4" y1="12" x2="20" y2="12" />

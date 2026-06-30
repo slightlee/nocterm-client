@@ -2,6 +2,7 @@ import * as ContextMenuPrimitive from '@radix-ui/react-context-menu';
 import type { ReactNode } from 'react';
 import styles from './ContextMenu.module.css';
 
+/** 右键菜单条目配置。 */
 export interface ContextMenuItem {
   label: string;
   icon?: ReactNode;

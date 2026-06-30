@@ -15,19 +15,14 @@
 .header {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
+  gap: 8px;
+  padding: 10px 12px 6px;
   font-size: 12px;
-}
-
-.icon {
-  font-size: 14px;
 }
 
 .name {
   font-weight: 700;
   color: var(--text-primary);
-  font-family: var(--font-mono);
 }
 
 .risk {
@@ -39,8 +34,16 @@
   font-weight: 700;
 }
 
+.executor {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-blue-soft);
+  color: var(--accent-blue);
+  font-weight: 700;
+}
+
 .status {
-  margin-left: auto;
   font-size: 11px;
   padding: 2px 8px;
   border-radius: var(--radius-sm);
@@ -59,8 +62,8 @@
 }
 
 .statusSuccess {
-  background: var(--accent-green-soft);
-  color: var(--accent-green);
+  background: transparent;
+  color: var(--text-tertiary);
 }
 
 .statusError {
@@ -89,6 +92,61 @@
   font-size: 12px;
   color: var(--text-secondary);
   line-height: 1.5;
+}
+
+.summary {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.summary > span:not(.status) {
+  padding: 2px 0;
+}
+
+.commandLine {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 0 12px 10px;
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
+
+.commandLine span {
+  padding-top: 2px;
+  font-weight: 600;
+}
+
+.commandLine code {
+  min-width: 0;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.args {
+  margin: 0 12px 8px;
+  padding: 8px;
+  max-height: 120px;
+  overflow: auto;
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-sm);
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* ---- 确认按钮 ---- */
@@ -138,6 +196,22 @@
   border-top: 1px solid var(--border-primary);
   font-size: 12px;
   color: var(--accent-red);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 12px 10px;
+}
+
+.meta span {
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 700;
 }
 
 /* ---- 结果区域 ---- */

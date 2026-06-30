@@ -2,7 +2,7 @@ import { useState, useEffect, type FormEvent } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useConnectionStore } from './connection-store';
 import { useFilePicker } from '../../shared/hooks/useFilePicker';
-import type { ServerConnection, ConnectionSaveDTO, AuthType } from './connection-types';
+import type { ServerConnection, ConnectionSaveDTO } from './connection-types';
 import styles from './NewConnectionModal.module.css';
 
 interface NewConnectionModalProps {
@@ -19,17 +19,23 @@ const DEFAULT_FORM: ConnectionSaveDTO = {
   port: 22,
   username: 'root',
   authType: 1,
+  credentialKind: 'password',
+  executionTarget: 'remote_terminal',
   password: '',
   groupId: '',
   remark: '',
 };
+
+function resolveCredentialKind(form: ConnectionSaveDTO) {
+  if (form.credentialKind) return form.credentialKind;
+  return form.authType === 1 ? 'password' : 'private_key';
+}
 
 function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnectionModalProps) {
   const { addConnection, editConnection, groups, loadConnections } = useConnectionStore();
   const [form, setForm] = useState<ConnectionSaveDTO>(DEFAULT_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const { pickFile, fileInputRef } = useFilePicker({
     filters: [{ name: 'SSH Keys', extensions: ['pem', 'key', 'pub', 'txt', 'ppk'] }],
   });
@@ -40,6 +46,7 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
     const result = await pickFile();
     if (result) {
       updateField('privateKey', result.content);
+      updateField('privateKeyPath', result.path);
       setKeyFileName(result.path);
     }
   };
@@ -60,6 +67,9 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
         port: editing.port,
         username: editing.username,
         authType: editing.authType,
+        credentialKind:
+          editing.credentialKind ?? (editing.authType === 1 ? 'password' : 'private_key'),
+        executionTarget: editing.executionTarget ?? 'remote_terminal',
         password: '',
         groupId: editing.groupId ?? fallbackGroupId,
         remark: editing.remark || '',
@@ -68,22 +78,45 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
       setForm({ ...DEFAULT_FORM, groupId: fallbackGroupId, ...initialValues });
     }
     setError('');
-    setShowPassword(false);
-    setKeyFileName('');
+    setKeyFileName(
+      editing?.credentialKind === 'private_key' && editing.credentialStatus === 'bound'
+        ? '已绑定本机私钥'
+        : ''
+    );
   }, [editing, groups, initialValues, open]);
 
   const updateField = <K extends keyof ConnectionSaveDTO>(key: K, value: ConnectionSaveDTO[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
+  const updateCredentialKind = (
+    credentialKind: NonNullable<ConnectionSaveDTO['credentialKind']>
+  ) => {
+    setForm((prev) => ({
+      ...prev,
+      credentialKind,
+      authType: credentialKind === 'password' ? 1 : 2,
+      password: credentialKind === 'password' ? prev.password : '',
+      privateKey: credentialKind === 'private_key' ? prev.privateKey : '',
+      privateKeyPath: credentialKind === 'private_key' ? prev.privateKeyPath : '',
+    }));
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+    const credentialKind = resolveCredentialKind(form);
 
     if (!form.connectionName.trim()) return setError('请填写连接名称');
     if (!form.host.trim()) return setError('请填写主机地址');
     if (!form.username.trim()) return setError('请填写用户名');
-    if (form.authType === 1 && !form.password) return setError('请填写密码');
+    if (
+      credentialKind === 'private_key' &&
+      !form.privateKey &&
+      editing?.credentialStatus !== 'bound'
+    ) {
+      return setError('请选择本机私钥文件');
+    }
 
     setSubmitting(true);
     try {
@@ -201,8 +234,10 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
                 <div className={styles.segGroup}>
                   <button
                     type="button"
-                    className={`${styles.segBtn} ${form.authType === 1 ? styles.segActive : ''}`}
-                    onClick={() => updateField('authType', 1 as AuthType)}
+                    className={`${styles.segBtn} ${
+                      resolveCredentialKind(form) === 'password' ? styles.segActive : ''
+                    }`}
+                    onClick={() => updateCredentialKind('password')}
                   >
                     <svg viewBox="0 0 24 24">
                       <rect x="5" y="11" width="14" height="9" rx="2" />
@@ -212,8 +247,10 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
                   </button>
                   <button
                     type="button"
-                    className={`${styles.segBtn} ${form.authType === 2 ? styles.segActive : ''}`}
-                    onClick={() => updateField('authType', 2 as AuthType)}
+                    className={`${styles.segBtn} ${
+                      resolveCredentialKind(form) === 'private_key' ? styles.segActive : ''
+                    }`}
+                    onClick={() => updateCredentialKind('private_key')}
                   >
                     <svg viewBox="0 0 24 24">
                       <circle cx="8" cy="15" r="4" />
@@ -242,9 +279,9 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
               </div>
 
               {/* 密码 / 私钥 */}
-              {form.authType === 1 ? (
+              {resolveCredentialKind(form) === 'password' ? (
                 <div className={styles.field}>
-                  <label className={styles.label}>密码</label>
+                  <label className={styles.label}>密码认证</label>
                   <div className={styles.inputWrap}>
                     <svg className={styles.inputIcon} viewBox="0 0 24 24">
                       <rect x="5" y="11" width="14" height="9" rx="2" />
@@ -252,34 +289,13 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
                     </svg>
                     <input
                       className={`${styles.input} ${styles.inputWithIcon} ${styles.mono}`}
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder="留空则使用已保存的凭据"
-                      value={form.password ?? ''}
-                      onChange={(e) => updateField('password', e.target.value)}
+                      type="text"
+                      value="终端交互输入"
+                      readOnly
                     />
-                    <button
-                      type="button"
-                      className={styles.eyeBtn}
-                      onClick={() => setShowPassword(!showPassword)}
-                      aria-label={showPassword ? '隐藏密码' : '显示密码'}
-                    >
-                      <svg viewBox="0 0 24 24">
-                        {showPassword ? (
-                          <>
-                            <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z" />
-                            <circle cx="12" cy="12" r="3" />
-                          </>
-                        ) : (
-                          <>
-                            <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z" />
-                            <line x1="2" y1="2" x2="22" y2="22" />
-                          </>
-                        )}
-                      </svg>
-                    </button>
                   </div>
                 </div>
-              ) : (
+              ) : resolveCredentialKind(form) === 'private_key' ? (
                 <div className={styles.authRow}>
                   <div className={styles.field}>
                     <label className={styles.label}>
@@ -305,22 +321,6 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
                       </button>
                     </div>
                   </div>
-                  <div className={styles.field}>
-                    <label className={styles.label}>
-                      密钥口令<span className={styles.labelOpt}>（可选）</span>
-                    </label>
-                    <div className={styles.inputWrap}>
-                      <svg className={styles.inputIcon} viewBox="0 0 24 24">
-                        <rect x="5" y="11" width="14" height="9" rx="2" />
-                        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-                      </svg>
-                      <input
-                        className={`${styles.input} ${styles.inputWithIcon} ${styles.mono}`}
-                        type="password"
-                        placeholder="私钥未加密则留空"
-                      />
-                    </div>
-                  </div>
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -329,7 +329,7 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
                     tabIndex={-1}
                   />
                 </div>
-              )}
+              ) : null}
 
               {/* 远程初始路径 */}
               <div className={styles.field}>
@@ -355,9 +355,6 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
           <div className={styles.modalFoot}>
             <span className={styles.footInfo}>填写服务器信息以建立连接</span>
             <div className={styles.footActions}>
-              <button type="button" className={styles.btnTest} onClick={() => {}}>
-                测试连接
-              </button>
               <button type="button" className={styles.btnGhost} onClick={onClose}>
                 取消
               </button>
@@ -370,7 +367,7 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
                 <svg viewBox="0 0 24 24">
                   <path d="M12 5v14M5 12h14" />
                 </svg>
-                {submitting ? '连接中…' : '保存并连接'}
+                {submitting ? '保存中…' : '保存'}
               </button>
             </div>
           </div>

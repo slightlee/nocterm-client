@@ -1,30 +1,39 @@
 import { useEffect, useRef, useCallback, useState, type WheelEvent } from 'react';
 import { useTerminalStore } from './terminal-store';
-import { openTerminal, closeTerminal } from './terminal-api';
 import {
-  closeLocalTerminal,
   isLocalTerminalAvailable,
   onLocalTerminalExit,
   onLocalTerminalOutput,
-  openLocalTerminal,
   resizeLocalTerminal,
   writeLocalTerminal,
 } from './local-terminal-api';
+import {
+  onTauriSshTerminalExit,
+  onTauriSshTerminalOutput,
+  resizeTauriSshTerminal,
+  writeTauriSshTerminal,
+} from './tauri-ssh-terminal-api';
 import { useAppStore } from '../../shared/store/useAppStore';
 import { useConnectionStore } from '../connection/connection-store';
-import { BASE_URL } from '../../shared/api/http-client';
-import { WsManager } from '../../shared/api/ws-manager';
 import ErrorBoundary from '../../shared/components/ErrorBoundary';
 import Terminal from './Terminal';
 import type { TerminalHandle } from './Terminal';
-import type { TerminalError, WsTerminalMessage } from './terminal-types';
+import type { TerminalAppendOutputEvent } from './terminal-types';
 import { appendOutputBuffer, clearOutputBuffer, readOutputBuffer } from './terminal-output-buffer';
+import { resolveTerminalSessionProvider } from './terminal-session-provider';
+import { TERMINAL_APPEND_OUTPUT_EVENT } from './terminal-ui-events';
 import styles from './TerminalTabs.module.css';
 
 const CWD_PARSE_DELAY_MS = 150;
 const CWD_PARSE_BUFFER_LIMIT = 8192;
 const PRIMARY_LOCAL_CONNECTION_ID = 'local:default';
 const EXTRA_LOCAL_CONNECTION_ID_PREFIX = 'local:extra:';
+
+function isTauriSshSession(
+  session: ReturnType<typeof useTerminalStore.getState>['sessions'][number] | undefined
+): boolean {
+  return session?.kind === 'remote';
+}
 
 /* eslint-disable no-control-regex */
 /** 从终端输出中解析当前工作目录 */
@@ -67,13 +76,9 @@ function extractCwd(data: string): string | null {
 }
 /* eslint-enable no-control-regex */
 
-interface SessionWs {
-  ws: WsManager;
-}
-
 type OpenToken = symbol;
 
-/** 终端 Tab 容器，管理多 Tab 切换和 WebSocket 分发 */
+/** 终端 Tab 容器，管理多 Tab 切换和输入分发 */
 function TerminalTabs() {
   const sessions = useTerminalStore((s) => s.sessions);
   const activeId = useTerminalStore((s) => s.activeId);
@@ -85,7 +90,6 @@ function TerminalTabs() {
   const setCwd = useTerminalStore((s) => s.setCwd);
   const disconnectFromServer = useConnectionStore((s) => s.disconnectFromServer);
   const mountedRef = useRef(false);
-  const wsMapRef = useRef<Map<string, SessionWs>>(new Map());
   const terminalRefsMap = useRef<Map<string, TerminalHandle>>(new Map());
   const pendingOpenRef = useRef<Map<string, OpenToken>>(new Map());
   const cwdBuffersRef = useRef<Map<string, string>>(new Map());
@@ -105,21 +109,16 @@ function TerminalTabs() {
       const session = useTerminalStore
         .getState()
         .sessions.find((s) => s.connectionId === connectionId);
-      const entry = wsMapRef.current.get(connectionId);
 
-      if (session?.kind === 'local' && session.terminalId) {
-        closeLocalTerminal(session.terminalId).catch(() => {});
-      } else if (session?.terminalId) {
-        closeTerminal(session.terminalId).catch(() => {});
+      if (session?.terminalId) {
+        resolveTerminalSessionProvider(session.kind)
+          .close(session.terminalId)
+          .catch(() => {});
       }
       if (session?.kind !== 'local') {
         disconnectFromServer(connectionId).catch(() => {});
       }
 
-      if (entry) {
-        entry.ws.close();
-        wsMapRef.current.delete(connectionId);
-      }
       pendingOpenRef.current.delete(connectionId);
       terminalRefsMap.current.delete(connectionId);
       replayedOutputRef.current.delete(connectionId);
@@ -175,64 +174,21 @@ function TerminalTabs() {
     [setCwd]
   );
 
-  const writeTerminalError = useCallback(
-    (connectionId: string, msg: TerminalError) => {
+  const writeConnectionOpenError = useCallback(
+    (connectionId: string, err: unknown) => {
+      const message = err instanceof Error ? err.message : String(err);
+      const data = `\r\n\x1b[31m[连接失败] ${message}\x1b[0m\r\n`;
+      appendOutputBuffer(connectionId, data);
       const handle = terminalRefsMap.current.get(connectionId);
-      handle?.write(`\r\n\x1b[31m[错误] ${msg.message}\x1b[0m\r\n`);
+      handle?.write(data);
       setWsStatus(connectionId, 'error');
     },
     [setWsStatus]
   );
 
-  /** 创建 WsManager，统一消息处理逻辑 */
-  const createWsHandler = useCallback(
-    (connectionId: string, terminalId: string) => {
-      const ws = new WsManager({
-        url: `${BASE_URL.replace(/^http/, 'ws')}/ws/terminal?terminalId=${terminalId}`,
-        maxRetries: 0,
-        onMessage: (raw) => {
-          try {
-            const msg = JSON.parse(raw) as WsTerminalMessage;
-            if (msg.type === 'ready') {
-              setWsStatus(connectionId, 'open');
-              return;
-            }
-
-            if (msg.type === 'error') {
-              writeTerminalError(connectionId, msg);
-              return;
-            }
-
-            const handle = terminalRefsMap.current.get(connectionId);
-            if (!handle) return;
-
-            if (msg.type === 'output') {
-              appendOutputBuffer(connectionId, msg.data);
-              handle.write(msg.data);
-              scheduleCwdParse(connectionId, msg.data);
-            }
-          } catch {
-            // 忽略非 JSON 消息
-          }
-        },
-        onStatus: (status) => {
-          setWsStatus(connectionId, status);
-        },
-      });
-      return ws;
-    },
-    [setWsStatus, scheduleCwdParse, writeTerminalError]
-  );
-
-  /** 重建 WebSocket 连接（终端不存在时创建新终端） */
+  /** 重建终端连接（终端不存在时创建新终端） */
   const handleReconnect = useCallback(
     (connectionId: string) => {
-      // 关闭旧 WebSocket
-      const oldEntry = wsMapRef.current.get(connectionId);
-      if (oldEntry) {
-        oldEntry.ws.close();
-        wsMapRef.current.delete(connectionId);
-      }
       pendingOpenRef.current.delete(connectionId);
 
       const session = useTerminalStore
@@ -250,31 +206,42 @@ function TerminalTabs() {
       pendingOpenRef.current.set(connectionId, token);
 
       if (session.kind === 'local') {
-        if (!isLocalTerminalAvailable()) {
+        const provider = resolveTerminalSessionProvider(session.kind);
+        if (!provider.isAvailable()) {
           clearPendingOpen(connectionId, token);
           setWsStatus(connectionId, 'error');
           return;
         }
 
-        openLocalTerminal(session.cols, session.rows)
+        provider
+          .open({
+            connectionId: session.connectionId,
+            cols: session.cols,
+            rows: session.rows,
+          })
           .then((terminalId) => {
             if (!mountedRef.current || !isOpenCurrent(connectionId, token)) {
-              closeLocalTerminal(terminalId).catch(() => {});
+              provider.close(terminalId).catch(() => {});
               clearPendingOpen(connectionId, token);
               return;
             }
             clearPendingOpen(connectionId, token);
             setTerminalId(connectionId, terminalId);
           })
-          .catch(() => {
+          .catch((err: unknown) => {
             clearPendingOpen(connectionId, token);
-            setWsStatus(connectionId, 'error');
+            writeConnectionOpenError(connectionId, err);
           });
         return;
       }
 
-      // openTerminal（后端会复用或创建新终端）
-      openTerminal(connectionId)
+      const provider = resolveTerminalSessionProvider(session.kind);
+      provider
+        .open({
+          connectionId,
+          cols: session.cols,
+          rows: session.rows,
+        })
         .then((terminalId) => {
           if (!mountedRef.current || !isOpenCurrent(connectionId, token)) {
             clearPendingOpen(connectionId, token);
@@ -282,42 +249,38 @@ function TerminalTabs() {
           }
           clearPendingOpen(connectionId, token);
           setTerminalId(connectionId, terminalId);
-          const ws = createWsHandler(connectionId, terminalId);
-          ws.connect();
-          wsMapRef.current.set(connectionId, { ws });
+          setWsStatus(connectionId, 'open');
         })
-        .catch(() => {
+        .catch((err: unknown) => {
           clearPendingOpen(connectionId, token);
-          setWsStatus(connectionId, 'error');
+          writeConnectionOpenError(connectionId, err);
         });
     },
     [
       clearPendingOpen,
-      createWsHandler,
       isOpenCurrent,
       localTerminalEventsReady,
       setTerminalId,
       setWsStatus,
+      writeConnectionOpenError,
     ]
   );
 
   // 组件卸载时清理所有连接
   useEffect(() => {
     mountedRef.current = true;
-    const wsMap = wsMapRef.current;
     const cwdTimers = cwdTimersRef.current;
     const cwdBuffers = cwdBuffersRef.current;
     return () => {
       mountedRef.current = false;
       for (const session of useTerminalStore.getState().sessions) {
-        if (session.kind === 'local' && session.terminalId) {
-          closeLocalTerminal(session.terminalId).catch(() => {});
+        if (session.terminalId) {
+          resolveTerminalSessionProvider(session.kind)
+            .close(session.terminalId)
+            .catch(() => {});
         }
+        clearOutputBuffer(session.connectionId);
       }
-      for (const [, entry] of wsMap) {
-        entry.ws.close();
-      }
-      wsMap.clear();
       for (const [, timer] of cwdTimers) {
         clearTimeout(timer);
       }
@@ -326,7 +289,7 @@ function TerminalTabs() {
     };
   }, []);
 
-  // 为新 session 建立 WebSocket 连接
+  // 为新 session 建立终端连接
   useEffect(() => {
     const currentSessions = useTerminalStore.getState().sessions;
 
@@ -339,37 +302,48 @@ function TerminalTabs() {
         const token = Symbol(session.connectionId);
         pendingOpenRef.current.set(session.connectionId, token);
 
-        if (!isLocalTerminalAvailable()) {
+        const provider = resolveTerminalSessionProvider(session.kind);
+        if (!provider.isAvailable()) {
           clearPendingOpen(session.connectionId, token);
           setWsStatus(session.connectionId, 'error');
           continue;
         }
 
-        openLocalTerminal(session.cols, session.rows)
+        provider
+          .open({
+            connectionId: session.connectionId,
+            cols: session.cols,
+            rows: session.rows,
+          })
           .then((terminalId) => {
             if (!mountedRef.current || !isOpenCurrent(session.connectionId, token)) {
-              closeLocalTerminal(terminalId).catch(() => {});
+              provider.close(terminalId).catch(() => {});
               clearPendingOpen(session.connectionId, token);
               return;
             }
             clearPendingOpen(session.connectionId, token);
             setTerminalId(session.connectionId, terminalId);
           })
-          .catch(() => {
+          .catch((err: unknown) => {
             clearPendingOpen(session.connectionId, token);
-            setWsStatus(session.connectionId, 'error');
+            writeConnectionOpenError(session.connectionId, err);
           });
         continue;
       }
 
-      if (wsMapRef.current.has(session.connectionId)) continue;
       if (pendingOpenRef.current.has(session.connectionId)) continue;
 
       setWsStatus(session.connectionId, 'connecting');
       const token = Symbol(session.connectionId);
       pendingOpenRef.current.set(session.connectionId, token);
 
-      openTerminal(session.connectionId)
+      const provider = resolveTerminalSessionProvider(session.kind);
+      provider
+        .open({
+          connectionId: session.connectionId,
+          cols: session.cols,
+          rows: session.rows,
+        })
         .then((terminalId) => {
           if (!mountedRef.current || !isOpenCurrent(session.connectionId, token)) {
             clearPendingOpen(session.connectionId, token);
@@ -377,21 +351,17 @@ function TerminalTabs() {
           }
           clearPendingOpen(session.connectionId, token);
           setTerminalId(session.connectionId, terminalId);
-          const ws = createWsHandler(session.connectionId, terminalId);
-          ws.connect();
-          wsMapRef.current.set(session.connectionId, { ws });
+          setWsStatus(session.connectionId, 'open');
         })
-        .catch(() => {
+        .catch((err: unknown) => {
           clearPendingOpen(session.connectionId, token);
-          setWsStatus(session.connectionId, 'error');
+          writeConnectionOpenError(session.connectionId, err);
         });
     }
 
     // 清理已移除的 session
-    for (const [connId, entry] of wsMapRef.current) {
+    for (const connId of [...terminalRefsMap.current.keys()]) {
       if (!currentSessions.find((s) => s.connectionId === connId)) {
-        entry.ws.close();
-        wsMapRef.current.delete(connId);
         pendingOpenRef.current.delete(connId);
         terminalRefsMap.current.delete(connId);
         replayedOutputRef.current.delete(connId);
@@ -405,7 +375,7 @@ function TerminalTabs() {
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [connectionIds, localTerminalEventsReady]);
+  }, [connectionIds, localTerminalEventsReady, writeConnectionOpenError]);
 
   useEffect(() => {
     if (!isLocalTerminalAvailable()) return;
@@ -466,6 +436,69 @@ function TerminalTabs() {
     };
   }, [scheduleCwdParse, setWsStatus]);
 
+  useEffect(() => {
+    let disposed = false;
+    let unlistenOutput: (() => void) | null = null;
+    let unlistenExit: (() => void) | null = null;
+
+    onTauriSshTerminalOutput(({ terminalId, data }) => {
+      const session = useTerminalStore
+        .getState()
+        .sessions.find((s) => isTauriSshSession(s) && s.terminalId === terminalId);
+      if (!session) return;
+
+      if (session.wsStatus !== 'open') {
+        setWsStatus(session.connectionId, 'open');
+      }
+      appendOutputBuffer(session.connectionId, data);
+      terminalRefsMap.current.get(session.connectionId)?.write(data);
+      scheduleCwdParse(session.connectionId, data);
+    }).then((unlisten) => {
+      if (disposed) {
+        unlisten();
+        return;
+      }
+      unlistenOutput = unlisten;
+    });
+
+    onTauriSshTerminalExit(({ terminalId }) => {
+      const session = useTerminalStore
+        .getState()
+        .sessions.find((s) => isTauriSshSession(s) && s.terminalId === terminalId);
+      if (!session) return;
+
+      setWsStatus(session.connectionId, 'closed');
+      const handle = terminalRefsMap.current.get(session.connectionId);
+      handle?.write('\r\n\x1b[33m[SSH] 连接已关闭\x1b[0m\r\n');
+    }).then((unlisten) => {
+      if (disposed) {
+        unlisten();
+        return;
+      }
+      unlistenExit = unlisten;
+    });
+
+    return () => {
+      disposed = true;
+      unlistenOutput?.();
+      unlistenExit?.();
+    };
+  }, [scheduleCwdParse, setWsStatus]);
+
+  useEffect(() => {
+    const handleAppendOutput = (event: Event) => {
+      const detail = (event as CustomEvent<TerminalAppendOutputEvent>).detail;
+      if (!detail?.connectionId || !detail.data) return;
+      appendOutputBuffer(detail.connectionId, detail.data);
+      terminalRefsMap.current.get(detail.connectionId)?.write(detail.data);
+    };
+
+    window.addEventListener(TERMINAL_APPEND_OUTPUT_EVENT, handleAppendOutput);
+    return () => {
+      window.removeEventListener(TERMINAL_APPEND_OUTPUT_EVENT, handleAppendOutput);
+    };
+  }, []);
+
   // Terminal ref 回调
   const handleTerminalRef = useCallback((connectionId: string, handle: TerminalHandle | null) => {
     if (handle) {
@@ -496,10 +529,12 @@ function TerminalTabs() {
         return;
       }
 
-      const entry = wsMapRef.current.get(connectionId);
-      if (entry?.ws.isConnected) {
-        const msg = { type: 'input', data } as const;
-        entry.ws.send(JSON.stringify(msg));
+      if (isTauriSshSession(session)) {
+        if (session?.terminalId && session.wsStatus !== 'closed' && session.wsStatus !== 'error') {
+          writeTauriSshTerminal(session.terminalId, data).catch(() => {
+            setWsStatus(connectionId, 'error');
+          });
+        }
       }
     },
     [setWsStatus]
@@ -519,10 +554,12 @@ function TerminalTabs() {
         return;
       }
 
-      const entry = wsMapRef.current.get(connectionId);
-      if (entry?.ws.isConnected) {
-        const msg = { type: 'resize', cols, rows } as const;
-        entry.ws.send(JSON.stringify(msg));
+      if (isTauriSshSession(session)) {
+        if (session?.terminalId && session.wsStatus !== 'closed' && session.wsStatus !== 'error') {
+          resizeTauriSshTerminal(session.terminalId, cols, rows).catch(() => {
+            setWsStatus(connectionId, 'error');
+          });
+        }
       }
     },
     [setWsStatus]

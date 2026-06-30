@@ -5,6 +5,7 @@ import type {
   AiStreamChunk,
   ChatRequest,
   ToolActionRequest,
+  ToolResultRequest,
 } from './ai-types';
 
 /**
@@ -116,4 +117,9 @@ export function deleteSession(sessionId: string): Promise<void> {
 /** 提交工具审批结果 */
 export function postToolAction(request: ToolActionRequest): Promise<void> {
   return post<void>('/api/v1/ai/tool-actions', request);
+}
+
+/** 提交客户端工具执行结果 */
+export function postToolResult(request: ToolResultRequest): Promise<void> {
+  return post<void>('/api/v1/ai/tool-results', request);
 }

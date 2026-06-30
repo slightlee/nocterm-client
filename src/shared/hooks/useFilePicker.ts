@@ -2,7 +2,7 @@ import { useRef, useCallback } from 'react';
 
 /** Tauri 环境检测 */
 function isTauri(): boolean {
-  return typeof window !== 'undefined' && '__TAURI__' in window;
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
 
 interface UseFilePickerOptions {
@@ -57,10 +57,7 @@ async function pickFileTauri(
   if (!selected || typeof selected !== 'string') return null;
 
   const content = await readTextFile(selected);
-  // selected 是完整路径，取文件名展示
-  const path = selected.split('/').pop() ?? selected;
-
-  return { content, path };
+  return { content, path: selected };
 }
 
 /** 浏览器回退：<input type="file"> + FileReader */

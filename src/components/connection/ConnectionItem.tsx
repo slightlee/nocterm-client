@@ -126,13 +126,19 @@ function ConnectionItem({
   const [toast, setToast] = useState('');
 
   const { color, icon } = getIconStyle(connection);
+  const address = `${connection.host}:${connection.port}`;
+  const credentialNeedsAttention =
+    connection.credentialKind !== 'ssh_agent' &&
+    (connection.credentialStatus === 'missing' || connection.credentialStatus === 'metadata_only');
+  const readinessTitle = credentialNeedsAttention
+    ? '连接未就绪：请在编辑中补全凭据'
+    : '连接配置已就绪';
 
   const handleCopyAddress = useCallback(() => {
-    const address = `${connection.host}:${connection.port}`;
     navigator.clipboard.writeText(address);
     setToast(`已复制: ${address}`);
     setTimeout(() => setToast(''), 2000);
-  }, [connection.host, connection.port]);
+  }, [address]);
 
   const menuItems: (ContextMenuItem | 'separator')[] = [
     isConnected
@@ -206,17 +212,30 @@ function ConnectionItem({
         className={`${styles.item} ${connecting ? styles.loading : ''} ${selected ? styles.selected : ''}`}
         onClick={onClick}
         onDoubleClick={onDoubleClick}
+        title={`${connection.connectionName}\n${connection.username}@${address}\n${readinessTitle}`}
       >
         <div className={`${styles.iconContainer} ${styles[color]}`}>{icon}</div>
         <div className={styles.itemInfo}>
           <span className={styles.itemName}>{connection.connectionName}</span>
-          <span className={styles.itemHost}>
-            {connecting
-              ? '连接中…'
-              : `${connection.username}@${connection.host} · ${connection.port}`}
-          </span>
+          {connecting ? (
+            <span className={styles.itemHost}>连接中…</span>
+          ) : (
+            <span className={styles.endpoint}>
+              <span className={styles.endpointUser}>{connection.username}</span>
+              <span className={styles.endpointAt}>@</span>
+              <span className={styles.endpointHost}>{connection.host}</span>
+              <span className={styles.endpointPort}>{connection.port}</span>
+            </span>
+          )}
         </div>
-        {isConnected && <span className={styles.onlineDot} />}
+        {credentialNeedsAttention && (
+          <span
+            className={styles.readinessDot}
+            title={readinessTitle}
+            aria-label={readinessTitle}
+          />
+        )}
+        {isConnected && <span className={styles.onlineDot} aria-label="已连接" />}
         {toast && <span className={styles.toast}>{toast}</span>}
       </div>
     </ContextMenu>

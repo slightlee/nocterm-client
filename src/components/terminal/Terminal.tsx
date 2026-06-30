@@ -9,13 +9,14 @@ import { emit } from '../../shared/utils/event-bus';
 import FloatingAIButton from './FloatingAIButton';
 import styles from './Terminal.module.css';
 
+/** 终端组件暴露给父组件的命令接口。 */
 export interface TerminalHandle {
   write: (data: string) => void;
 }
 
 interface TerminalProps {
   session: TerminalSession;
-  /** WebSocket 发送函数，外部注入 */
+  /** 终端输入发送函数，外部注入 */
   onSend: (data: string) => void;
   /** 终端大小变更回调 */
   onResize: (cols: number, rows: number) => void;
@@ -119,7 +120,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
     // 同步初始尺寸
     notifySizeIfChanged(term.cols, term.rows);
 
-    // 用户输入 → 仅活跃 Tab 才发送到 WebSocket
+    // 用户输入 → 仅活跃 Tab 才发送到底层终端
     // xterm 的键盘监听绑定在 document 上，多个实例同时挂载时
     // 非活跃 Tab 也会捕获键盘事件，导致输入被重复发送
     term.onData((data) => {

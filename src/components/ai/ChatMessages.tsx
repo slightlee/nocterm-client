@@ -7,6 +7,7 @@ import { useAiStore } from './ai-store';
 import { useTerminalStore } from '../terminal/terminal-store';
 import ToolCallBlock from './ToolCallBlock';
 import type { AiMessage, ToolConfirmAction } from './ai-types';
+import { showToast } from '../../shared/components/Toast';
 import styles from './ChatMessages.module.css';
 
 interface ChatMessagesProps {
@@ -244,16 +245,18 @@ function ChatMessages({ onToolAction }: ChatMessagesProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  // Apply Fix：将代码发送到当前活跃终端
+  // Apply Fix：当前版本先复制代码，由用户确认后粘贴执行。
   const handleApplyFix = useCallback(
     (code: string) => {
-      if (!activeId) return;
-      // 通过 Event Bus 发送到终端（需要 3.8 Event Bus 实现后完善）
-      // 暂时通过 clipboard + toast 提示用户手动粘贴
+      if (!activeId) {
+        showToast('info', '请先打开一个终端');
+        return;
+      }
       copyToClipboard(code).then((ok) => {
         if (ok) {
-          // TODO: 通过 Event Bus 发送 terminal:send-to-ai 事件
-          console.log('[ApplyFix] Code copied, terminal integration pending:', code);
+          showToast('success', '代码已复制，可粘贴到当前终端执行');
+        } else {
+          showToast('error', '复制失败，请手动选择代码');
         }
       });
     },

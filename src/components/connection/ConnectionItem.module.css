@@ -7,7 +7,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 40px;
+  min-height: 42px;
   padding: 6px 10px;
   border-radius: var(--radius-full);
   cursor: pointer;
@@ -107,6 +107,59 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.endpoint {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  gap: 2px;
+  color: var(--text-tertiary);
+  font-size: 11px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.endpointUser {
+  max-width: 54px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-secondary);
+  flex-shrink: 1;
+}
+
+.endpointAt {
+  color: var(--text-tertiary);
+  opacity: 0.65;
+  flex-shrink: 0;
+}
+
+.endpointHost {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-tertiary);
+}
+
+.endpointPort {
+  margin-left: 5px;
+  padding-left: 6px;
+  border-left: 1px solid var(--border-primary);
+  color: var(--text-tertiary);
+  opacity: 0.82;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+
+.readinessDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-orange-soft);
+  border: 1.5px solid var(--accent-orange);
+  flex-shrink: 0;
 }
 
 /* ---- Online Dot (right side) ---- */

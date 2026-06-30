@@ -5,6 +5,7 @@ export const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8
 /** 后端统一成功响应码 */
 const SUCCESS_CODE = '000000';
 
+/** API 请求失败时抛出的统一错误。 */
 export class ApiError extends Error {
   code: string;
 

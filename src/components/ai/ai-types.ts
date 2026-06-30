@@ -28,7 +28,7 @@ export interface ToolCall {
   id: string;
   /** 后端 toolCallId（用于 tool-action 回传） */
   toolCallId?: string;
-  /** 工具名称，如 execute_command、read_file */
+  /** 工具名称，如 execute_command */
   name: string;
   /** 工具参数（JSON 字符串） */
   arguments: string;
@@ -38,10 +38,29 @@ export interface ToolCall {
   riskLevel?: 'low' | 'medium' | 'high';
   /** 是否需要用户确认 */
   requiresApproval?: boolean;
+  /** 工具执行目标 */
+  executionTarget?: 'remote_terminal' | 'local_terminal';
+  /** 工具调用生成时绑定的连接 ID，审批时必须使用该目标，避免 Tab 切换误发 */
+  targetConnectionId?: string;
+  /** 工具调用生成时绑定的终端 ID */
+  targetTerminalId?: string;
   /** 执行结果，tool_result 类型消息填充 */
   result?: string;
+  exitCode?: number | null;
+  durationMs?: number;
+  truncated?: boolean;
+  redacted?: boolean;
   /** 执行状态 */
-  status: 'pending' | 'running' | 'success' | 'error' | 'rejected' | 'blocked' | 'expired';
+  status:
+    | 'pending'
+    | 'running'
+    | 'success'
+    | 'error'
+    | 'timeout'
+    | 'cancelled'
+    | 'rejected'
+    | 'blocked'
+    | 'expired';
   /** 流式到达顺序，用于与 text 交错排列 */
   order?: number;
 }
@@ -79,7 +98,15 @@ export interface AiSession {
 // ====== SSE 流式响应 ======
 
 /** 流式块类型 */
-export type StreamChunkType = 'thinking' | 'text' | 'tool_call' | 'tool_result' | 'error' | 'done';
+export type StreamChunkType =
+  | 'thinking'
+  | 'text'
+  | 'tool_call'
+  | 'tool_status'
+  | 'tool_output'
+  | 'tool_result'
+  | 'error'
+  | 'done';
 
 /** 流式响应块（对应后端 AiChatStreamChunk） */
 export interface AiStreamChunk {
@@ -98,10 +125,21 @@ export interface AiStreamChunk {
   riskLevel?: 'low' | 'medium' | 'high';
   /** 是否需要用户确认（tool_call 类型） */
   requiresApproval?: boolean;
+  /** 工具执行目标（tool_call 类型） */
+  executionTarget?: 'remote_terminal' | 'local_terminal';
   /** 人类可读描述（tool_call 类型） */
   description?: string;
   /** 工具结果状态（tool_result 类型扩展） */
-  status?: 'success' | 'error' | 'rejected' | 'blocked' | 'expired';
+  status?:
+    | 'pending'
+    | 'running'
+    | 'success'
+    | 'error'
+    | 'timeout'
+    | 'cancelled'
+    | 'rejected'
+    | 'blocked'
+    | 'expired';
 }
 
 // ====== 工具确认 ======
@@ -124,13 +162,26 @@ export interface ToolConfirmRequest {
 }
 
 /** 工具确认响应 */
-export type ToolConfirmAction = 'approve' | 'reject';
+export type ToolConfirmAction = 'approve' | 'reject' | 'cancel';
 
 /** 工具审批请求（POST /ai/tool-actions） */
 export interface ToolActionRequest {
   sessionId: string;
   toolCallId: string;
-  action: 'approve' | 'reject';
+  action: 'approve' | 'reject' | 'cancel';
+}
+
+/** 客户端工具执行结果 */
+export interface ToolResultRequest {
+  sessionId: string;
+  toolCallId: string;
+  status: 'success' | 'error' | 'timeout' | 'cancelled';
+  result?: string;
+  exitCode?: number | null;
+  durationMs?: number;
+  truncated?: boolean;
+  redacted?: boolean;
+  error?: string;
 }
 
 // ====== API 请求/响应 ======
@@ -141,6 +192,8 @@ export interface AiContext {
   connectionId?: string;
   /** 终端 ID（用于终端展示 AI 执行结果） */
   terminalId?: string;
+  /** 当前终端执行目标 */
+  executionTarget?: 'remote_terminal' | 'local_terminal';
   /** 终端选中的文本 */
   terminalOutput?: string;
 }

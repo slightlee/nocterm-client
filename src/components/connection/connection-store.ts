@@ -1,17 +1,14 @@
 import { create } from 'zustand';
 import type { ConnectionGroup, ServerConnection, ConnectionSaveDTO } from './connection-types';
 import {
-  createConnectionGroup,
-  deleteConnectionGroup,
-  updateConnectionGroup,
-  fetchConnections,
-  fetchConnectionGroups,
-  createConnection,
-  updateConnection,
-  deleteConnection,
-  connectSession,
-  disconnectSession,
-} from './connection-api';
+  createLocalConnectionGroup,
+  listLocalConnectionGroups,
+  listLocalConnections,
+  removeLocalConnection,
+  removeLocalConnectionGroup,
+  renameLocalConnectionGroup,
+  saveLocalConnection,
+} from './local-connection-api';
 import { showToast } from '../../shared/components/Toast';
 
 const UNGROUPED_ID = '__ungrouped__';
@@ -69,8 +66,8 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
     set({ loading: true });
     try {
       const [connections, groups] = await Promise.all([
-        fetchConnections(),
-        fetchConnectionGroups(),
+        listLocalConnections(),
+        listLocalConnectionGroups(),
       ]);
       const { expandedGroups, groupsInitialized } = get();
       if (groupsInitialized) {
@@ -99,7 +96,7 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
 
   addConnection: async (dto) => {
     try {
-      const connection = await createConnection(dto);
+      const connection = await saveLocalConnection(dto);
       await get().loadConnections();
       showToast('success', '连接已创建');
       return connection.connectionId;
@@ -111,7 +108,7 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
 
   editConnection: async (dto) => {
     try {
-      await updateConnection(dto);
+      await saveLocalConnection(dto);
       await get().loadConnections();
       showToast('success', '连接已更新');
     } catch (err) {
@@ -122,7 +119,7 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
 
   removeConnection: async (id) => {
     try {
-      await deleteConnection(id);
+      await removeLocalConnection(id);
       if (get().selectedId === id) set({ selectedId: null });
       await get().loadConnections();
       showToast('success', '连接已删除');
@@ -134,7 +131,7 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
 
   addGroup: async (groupName) => {
     try {
-      const group = await createConnectionGroup({ groupName });
+      const group = await createLocalConnectionGroup(groupName);
       await get().loadConnections();
       set((s) => ({ expandedGroups: new Set(s.expandedGroups).add(group.groupId) }));
       showToast('success', '分组已创建');
@@ -147,7 +144,7 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
 
   renameGroup: async (groupId, groupName) => {
     try {
-      await updateConnectionGroup({ groupId, groupName });
+      await renameLocalConnectionGroup(groupId, groupName);
       await get().loadConnections();
       showToast('success', '分组已重命名');
     } catch (err) {
@@ -158,7 +155,7 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
 
   removeGroup: async (groupId) => {
     try {
-      await deleteConnectionGroup(groupId);
+      await removeLocalConnectionGroup(groupId);
       await get().loadConnections();
       set((s) => {
         const next = new Set(s.expandedGroups);
@@ -175,9 +172,12 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
   connectToServer: async (id) => {
     set({ connectingId: id });
     try {
-      await connectSession(id);
-      await get().loadConnections();
-      showToast('success', '连接成功');
+      set((state) => ({
+        connections: state.connections.map((item) =>
+          item.connectionId === id ? { ...item, status: 1 } : item
+        ),
+      }));
+      showToast('success', '本地客户端连接已准备');
     } catch (err) {
       showToast('error', `连接失败：${(err as Error).message}`);
     } finally {
@@ -187,9 +187,12 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
 
   disconnectFromServer: async (id) => {
     try {
-      await disconnectSession(id);
-      await get().loadConnections();
-      showToast('success', '已断开连接');
+      set((state) => ({
+        connections: state.connections.map((item) =>
+          item.connectionId === id ? { ...item, status: 0 } : item
+        ),
+      }));
+      showToast('success', '已断开本地客户端连接');
     } catch (err) {
       showToast('error', `断开连接失败：${(err as Error).message}`);
     }

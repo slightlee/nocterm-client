@@ -1,8 +1,23 @@
 import { useCallback, useRef } from 'react';
 import { useAiStore } from './ai-store';
 import { useTerminalStore } from '../terminal/terminal-store';
-import { chatStream, postToolAction } from './ai-api';
+import { chatStream } from './ai-api';
+import { resolveToolResultReporterClient } from './tool-result-reporter-client';
+import { writeLocalTerminal } from '../terminal/local-terminal-api';
+import { writeTauriSshTerminal } from '../terminal/tauri-ssh-terminal-api';
 import type { AiMessage, AiStreamChunk, ToolCall, ToolConfirmAction } from './ai-types';
+
+const TERMINAL_INJECTED_RESULT = '命令已发送到当前终端执行，输出以终端为准。';
+const CLIENT_TERMINAL_TARGETS = new Set(['remote_terminal', 'local_terminal']);
+
+function extractCommand(argumentsText: string): string | null {
+  try {
+    const args = JSON.parse(argumentsText) as { command?: unknown };
+    return typeof args.command === 'string' && args.command.trim() ? args.command : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * AI 对话核心 hook — 封装流式消息收发、工具调用确认等逻辑。
@@ -10,6 +25,7 @@ import type { AiMessage, AiStreamChunk, ToolCall, ToolConfirmAction } from './ai
  */
 export function useAiChat() {
   const abortControllerRef = useRef<AbortController | null>(null);
+  const injectedToolCallsRef = useRef<Set<string>>(new Set());
   // 保存当前流式上下文，供 handleToolAction 闭包访问
   const streamCtxRef = useRef<{
     aiMessageId: string;
@@ -65,6 +81,57 @@ export function useAiChat() {
     [clearStreamCtx, updateMessage, setStreaming]
   );
 
+  const executeClientTerminalTool = useCallback(
+    async (tc: ToolCall, sessionId: string, aiMessageId: string, toolCalls: ToolCall[]) => {
+      const actionId = tc.toolCallId ?? tc.id;
+      if (injectedToolCallsRef.current.has(actionId)) return;
+      if (!tc.executionTarget || !CLIENT_TERMINAL_TARGETS.has(tc.executionTarget)) return;
+      if (tc.name !== 'execute_command') return;
+      const command = extractCommand(tc.arguments);
+      if (!command || !tc.targetConnectionId) {
+        throw new Error('客户端执行缺少命令或连接上下文');
+      }
+      if (!tc.targetTerminalId) {
+        throw new Error('当前终端尚未就绪');
+      }
+
+      injectedToolCallsRef.current.add(actionId);
+      const resultReporterClient = resolveToolResultReporterClient();
+      try {
+        if (tc.executionTarget === 'local_terminal') {
+          await writeLocalTerminal(tc.targetTerminalId, `${command}\r`);
+        } else {
+          await writeTauriSshTerminal(tc.targetTerminalId, `${command}\r`);
+        }
+        if (tc.status === 'cancelled') return;
+        tc.status = 'success';
+        updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
+        await resultReporterClient.postResult({
+          sessionId,
+          toolCallId: actionId,
+          status: 'success',
+          result: TERMINAL_INJECTED_RESULT,
+        });
+      } catch (err) {
+        injectedToolCallsRef.current.delete(actionId);
+        if (tc.status === 'cancelled') return;
+        const message = err instanceof Error ? err.message : String(err);
+        tc.status = 'error';
+        tc.result = `工具请求失败: ${message}`;
+        updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
+        await resultReporterClient
+          .postResult({
+            sessionId,
+            toolCallId: actionId,
+            status: 'error',
+            error: message,
+          })
+          .catch(() => {});
+      }
+    },
+    [updateMessage]
+  );
+
   /** 处理工具审批（用户点击 Allow / Reject） */
   const handleToolAction = useCallback(
     (toolCallId: string, action: ToolConfirmAction) => {
@@ -73,23 +140,52 @@ export function useAiChat() {
 
       const tc = ctx.toolCalls.find((t) => t.toolCallId === toolCallId || t.id === toolCallId);
       if (!tc) return;
+      const actionId = tc.toolCallId ?? tc.id;
 
       // 更新本地状态
-      tc.status = action === 'approve' ? 'running' : 'rejected';
+      if (action === 'approve') {
+        tc.status = 'running';
+      } else if (action === 'cancel') {
+        tc.status = 'cancelled';
+      } else {
+        tc.status = 'rejected';
+      }
       updateMessage(ctx.aiMessageId, { toolCalls: [...ctx.toolCalls] });
 
-      // 调用后端 API
+      // 提交工具动作
       if (ctx.sessionId) {
-        postToolAction({
-          sessionId: ctx.sessionId,
-          toolCallId: tc.toolCallId ?? tc.id,
-          action,
-        }).catch((err: Error) => {
-          // API 调用失败，回退状态
-          tc.status = 'error';
-          tc.result = `审批请求失败: ${err.message}`;
-          updateMessage(ctx.aiMessageId, { toolCalls: [...ctx.toolCalls] });
-        });
+        const resultReporterClient = resolveToolResultReporterClient();
+        resultReporterClient
+          .postAction({
+            sessionId: ctx.sessionId,
+            toolCallId: actionId,
+            action,
+          })
+          .then(() => {})
+          .catch((err: Error) => {
+            if (tc.status === 'cancelled') {
+              return;
+            }
+            // API 调用失败，回退状态
+            tc.status = 'error';
+            tc.result = `工具请求失败: ${err.message}`;
+            updateMessage(ctx.aiMessageId, { toolCalls: [...ctx.toolCalls] });
+            if (
+              ctx.sessionId &&
+              action === 'approve' &&
+              tc.executionTarget &&
+              CLIENT_TERMINAL_TARGETS.has(tc.executionTarget)
+            ) {
+              resultReporterClient
+                .postResult({
+                  sessionId: ctx.sessionId,
+                  toolCallId: tc.toolCallId ?? tc.id,
+                  status: 'error',
+                  error: err.message,
+                })
+                .catch(() => {});
+            }
+          });
       }
     },
     [updateMessage]
@@ -160,6 +256,7 @@ export function useAiChat() {
         ? {
             connectionId: activeTerminal.connectionId,
             terminalId: activeTerminal.terminalId ?? undefined,
+            executionTarget: activeTerminal.executionTarget,
           }
         : undefined;
 
@@ -188,6 +285,7 @@ export function useAiChat() {
               };
             });
           } else if (chunk.type === 'tool_call' && chunk.toolName) {
+            const requiresApproval = chunk.requiresApproval ?? true;
             const tc: ToolCall = {
               id: crypto.randomUUID(),
               toolCallId: chunk.toolCallId,
@@ -195,16 +293,36 @@ export function useAiChat() {
               arguments: chunk.content ?? '',
               description: chunk.description ?? '',
               riskLevel: chunk.riskLevel ?? 'medium',
-              requiresApproval: chunk.requiresApproval ?? true,
-              status: chunk.riskLevel === 'high' ? 'blocked' : 'pending',
+              requiresApproval,
+              executionTarget: chunk.executionTarget ?? activeTerminal?.executionTarget,
+              targetConnectionId: activeTerminal?.connectionId,
+              targetTerminalId: activeTerminal?.terminalId ?? undefined,
+              status: requiresApproval ? 'pending' : 'running',
               order: orderIdx++,
             };
             toolCalls.push(tc);
             updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
-
-            // 不需要确认的工具，自动标记为 running（后端会自动执行并返回 tool_result）
-            if (!chunk.requiresApproval) {
-              tc.status = 'running';
+          } else if (chunk.type === 'tool_status' && chunk.toolCallId) {
+            const tc = toolCalls.find(
+              (t) => t.toolCallId === chunk.toolCallId || t.id === chunk.toolCallId
+            );
+            if (tc && chunk.status) {
+              tc.status = chunk.status;
+              updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
+              const currentSessionId = streamCtxRef.current?.sessionId;
+              if (chunk.status === 'running' && currentSessionId) {
+                executeClientTerminalTool(tc, currentSessionId, aiMessageId, toolCalls).catch(
+                  () => {}
+                );
+              }
+            }
+          } else if (chunk.type === 'tool_output' && chunk.toolCallId) {
+            const tc = toolCalls.find(
+              (t) => t.toolCallId === chunk.toolCallId || t.id === chunk.toolCallId
+            );
+            if (tc && chunk.content) {
+              tc.status = chunk.status ?? 'running';
+              tc.result = `${tc.result ?? ''}${chunk.content}`;
               updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
             }
           } else if (chunk.type === 'tool_result' && chunk.toolCallId) {
@@ -213,8 +331,10 @@ export function useAiChat() {
               (t) => t.toolCallId === chunk.toolCallId || t.id === chunk.toolCallId
             );
             if (tc) {
-              tc.result = chunk.toolResult;
               tc.status = chunk.status ?? 'success';
+              if (chunk.toolResult !== TERMINAL_INJECTED_RESULT) {
+                tc.result = chunk.toolResult;
+              }
               updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
             }
           } else if (chunk.type === 'done') {
@@ -251,6 +371,7 @@ export function useAiChat() {
       clearStreamCtx,
       handleStreamError,
       handleStreamAbort,
+      executeClientTerminalTool,
     ]
   );
 
