@@ -123,6 +123,25 @@ export interface CredentialBinding {
   updatedAt: number;
 }
 
+export interface ConnectionBackupFile {
+  schema: 'nocterm.connection-backup';
+  version: 1;
+  exportedAt: string;
+  groups: ConnectionGroup[];
+  profiles: LocalConnectionProfile[];
+  credentials: Array<{
+    connectionId: string;
+    credentialKind: CredentialKind;
+    credentialStatus: 'metadata_only' | 'bound';
+  }>;
+}
+
+export interface ConnectionImportResult {
+  groups: number;
+  connections: number;
+  credentials: number;
+}
+
 /** 本机设备身份信息。 */
 export interface DeviceIdentity {
   deviceId: string;

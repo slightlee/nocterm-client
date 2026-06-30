@@ -1,6 +1,9 @@
 import { invoke } from '@tauri-apps/api/core';
 import type {
+  AuthType,
+  ConnectionBackupFile,
   ConnectionGroup,
+  ConnectionImportResult,
   ConnectionSaveDTO,
   CredentialBinding,
   CredentialKind,
@@ -9,6 +12,8 @@ import type {
 } from './connection-types';
 
 const DEFAULT_GROUP_ID = 'default';
+const BACKUP_SCHEMA = 'nocterm.connection-backup';
+const SSH_CONFIG_GROUP_NAME = 'SSH Config';
 
 function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -42,11 +47,178 @@ function isAbsolutePath(path: string): boolean {
   return path.startsWith('/') || /^[A-Za-z]:[\\/]/.test(path);
 }
 
+function isResolvableIdentityFilePath(path: string): boolean {
+  return isAbsolutePath(path) || path.startsWith('~/');
+}
+
+function stripInlineComment(line: string): string {
+  let quote: '"' | "'" | null = null;
+  for (let i = 0; i < line.length; i += 1) {
+    const char = line[i];
+    if ((char === '"' || char === "'") && line[i - 1] !== '\\') {
+      quote = quote === char ? null : quote || char;
+    }
+    if (char === '#' && quote === null) {
+      return line.slice(0, i).trim();
+    }
+  }
+  return line.trim();
+}
+
+function unquote(value: string): string {
+  const trimmed = value.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1);
+  }
+  return trimmed;
+}
+
+function isConcreteHost(pattern: string): boolean {
+  return !pattern.includes('*') && !pattern.includes('?') && !pattern.startsWith('!');
+}
+
+async function expandIdentityFilePath(path: string): Promise<string> {
+  const normalized = unquote(path);
+  if (!normalized.startsWith('~/')) return normalized;
+  const { homeDir } = await import('@tauri-apps/api/path');
+  return `${await homeDir()}${normalized.slice(1)}`;
+}
+
 function nextLocalId(prefix: string): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
     return `${prefix}-${crypto.randomUUID().split('-').join('')}`;
   }
   return `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isAuthType(value: unknown): value is AuthType {
+  return value === 1 || value === 2;
+}
+
+function isCredentialKind(value: unknown): value is CredentialKind {
+  return value === 'password' || value === 'private_key' || value === 'ssh_agent';
+}
+
+function normalizeImportedBackup(value: unknown): ConnectionBackupFile {
+  if (!isRecord(value) || value.schema !== BACKUP_SCHEMA || value.version !== 1) {
+    throw new Error('备份文件格式不受支持');
+  }
+
+  const rawGroups = Array.isArray(value.groups) ? value.groups : [];
+  const rawProfiles = Array.isArray(value.profiles) ? value.profiles : [];
+  const rawCredentials = Array.isArray(value.credentials) ? value.credentials : [];
+
+  const groups: ConnectionGroup[] = rawGroups.flatMap((item) => {
+    if (!isRecord(item)) return [];
+    const { groupId, groupName, createdAt, updatedAt } = item;
+    if (
+      typeof groupId !== 'string' ||
+      typeof groupName !== 'string' ||
+      typeof createdAt !== 'string' ||
+      typeof updatedAt !== 'string'
+    ) {
+      return [];
+    }
+    return [{ groupId, groupName, createdAt, updatedAt }];
+  });
+
+  const profiles: LocalConnectionProfile[] = rawProfiles.flatMap((item) => {
+    if (!isRecord(item)) return [];
+    const { connectionId, connectionName, host, port, username, authType } = item;
+    if (
+      typeof connectionId !== 'string' ||
+      typeof connectionName !== 'string' ||
+      typeof host !== 'string' ||
+      typeof port !== 'number' ||
+      typeof username !== 'string' ||
+      !isAuthType(authType)
+    ) {
+      return [];
+    }
+    return [
+      {
+        connectionId,
+        connectionName,
+        host,
+        port,
+        username,
+        authType,
+        groupId: typeof item.groupId === 'string' ? item.groupId : null,
+        remark: typeof item.remark === 'string' ? item.remark : null,
+        syncMode: 'local_only',
+        executionTarget: 'remote_terminal',
+        remoteInitialPath:
+          typeof item.remoteInitialPath === 'string' ? item.remoteInitialPath : null,
+        updatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : Date.now(),
+      },
+    ];
+  });
+
+  const credentials: ConnectionBackupFile['credentials'] = rawCredentials.flatMap((item) => {
+    if (!isRecord(item)) return [];
+    if (typeof item.connectionId !== 'string' || !isCredentialKind(item.credentialKind)) {
+      return [];
+    }
+    const credentialStatus =
+      item.credentialStatus === 'bound' || item.credentialStatus === 'metadata_only'
+        ? item.credentialStatus
+        : 'metadata_only';
+    return [
+      {
+        connectionId: item.connectionId,
+        credentialKind: item.credentialKind,
+        credentialStatus,
+      },
+    ];
+  });
+
+  return {
+    schema: BACKUP_SCHEMA,
+    version: 1,
+    exportedAt: typeof value.exportedAt === 'string' ? value.exportedAt : new Date().toISOString(),
+    groups,
+    profiles,
+    credentials,
+  };
+}
+
+async function sshConfigBlockToConnections(
+  hosts: string[],
+  options: Partial<ConnectionSaveDTO>,
+  groupId: string,
+  sourcePath: string
+): Promise<ConnectionSaveDTO[]> {
+  const items: ConnectionSaveDTO[] = [];
+  for (const alias of hosts.filter(isConcreteHost)) {
+    const host = options.host || alias;
+    const rawPrivateKeyPath = options.privateKeyPath || '';
+    const privateKeyPath = isResolvableIdentityFilePath(rawPrivateKeyPath)
+      ? await expandIdentityFilePath(rawPrivateKeyPath)
+      : '';
+
+    items.push({
+      connectionName: alias,
+      host,
+      port: options.port || 22,
+      username: options.username || 'root',
+      authType: privateKeyPath ? 2 : 1,
+      credentialKind: privateKeyPath ? 'private_key' : 'password',
+      privateKeyPath,
+      password: '',
+      groupId,
+      executionTarget: 'remote_terminal',
+      remoteInitialPath: '',
+      remark: `从 ${sourcePath} 导入`,
+    });
+  }
+  return items;
 }
 
 function toIsoTime(value: number | string | null | undefined): string {
@@ -316,4 +488,157 @@ export async function removeLocalConnectionGroup(groupId: string): Promise<void>
       .filter((profile) => profile.groupId === groupId)
       .map((profile) => upsertLocalConnectionProfile({ ...profile, groupId: null }))
   );
+}
+
+export async function exportLocalConnectionsToFile(): Promise<string | null> {
+  const [profiles, groups, bindings] = await Promise.all([
+    listLocalConnectionProfiles(),
+    listLocalConnectionGroups(),
+    listLocalCredentialBindings(),
+  ]);
+  const backup: ConnectionBackupFile = {
+    schema: BACKUP_SCHEMA,
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    groups,
+    profiles,
+    credentials: bindings.map((binding) => ({
+      connectionId: binding.connectionId,
+      credentialKind: binding.credentialKind,
+      credentialStatus: binding.credentialStatus,
+    })),
+  };
+  const content = JSON.stringify(backup, null, 2);
+  const filename = `nocterm-connections-${backup.exportedAt.slice(0, 10)}.json`;
+
+  if (!isTauriRuntime()) {
+    const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(url);
+    return filename;
+  }
+
+  const { save } = await import('@tauri-apps/plugin-dialog');
+  const { writeTextFile } = await import('@tauri-apps/plugin-fs');
+  const selected = await save({
+    defaultPath: filename,
+    filters: [{ name: 'Nocterm Connection Backup', extensions: ['json'] }],
+  });
+  if (!selected) return null;
+  await writeTextFile(selected, content);
+  return selected;
+}
+
+export async function importLocalConnectionsFromFile(): Promise<ConnectionImportResult | null> {
+  if (!isTauriRuntime()) return null;
+
+  const { open } = await import('@tauri-apps/plugin-dialog');
+  const { readTextFile } = await import('@tauri-apps/plugin-fs');
+  const selected = await open({
+    multiple: false,
+    filters: [{ name: 'Nocterm Connection Backup', extensions: ['json'] }],
+  });
+  if (!selected || Array.isArray(selected)) return null;
+
+  const backup = normalizeImportedBackup(JSON.parse(await readTextFile(selected)));
+  await Promise.all(backup.groups.map((group) => upsertLocalConnectionGroup(group)));
+  await Promise.all(backup.profiles.map((profile) => upsertLocalConnectionProfile(profile)));
+  await Promise.all(
+    backup.credentials.map((credential) => {
+      const credentialStatus =
+        credential.credentialKind === 'ssh_agent' && credential.credentialStatus === 'bound'
+          ? 'bound'
+          : 'metadata_only';
+      return invoke('upsert_credential_binding', {
+        binding: {
+          connectionId: credential.connectionId,
+          credentialKind: credential.credentialKind,
+          credentialStatus,
+          secretRef: null,
+          updatedAt: Date.now(),
+        } satisfies CredentialBinding,
+      });
+    })
+  );
+
+  return {
+    groups: backup.groups.length,
+    connections: backup.profiles.length,
+    credentials: backup.credentials.length,
+  };
+}
+
+export async function importConnectionsFromSshConfigFile(): Promise<ConnectionImportResult | null> {
+  if (!isTauriRuntime()) return null;
+
+  const { open } = await import('@tauri-apps/plugin-dialog');
+  const { readTextFile } = await import('@tauri-apps/plugin-fs');
+  const selected = await open({
+    multiple: false,
+  });
+  if (!selected || Array.isArray(selected)) return null;
+
+  const content = await readTextFile(selected);
+  const groups = await listLocalConnectionGroups();
+  let group = groups.find((item) => item.groupName === SSH_CONFIG_GROUP_NAME);
+  if (!group) {
+    group = await createLocalConnectionGroup(SSH_CONFIG_GROUP_NAME);
+  }
+
+  const imported: ConnectionSaveDTO[] = [];
+  let currentHosts: string[] = [];
+  let current: Partial<ConnectionSaveDTO> = {};
+
+  const flush = async () => {
+    if (currentHosts.length === 0) return;
+    imported.push(
+      ...(await sshConfigBlockToConnections(currentHosts, current, group!.groupId, selected))
+    );
+  };
+
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = stripInlineComment(rawLine);
+    if (!line) continue;
+
+    const match = /^([^\s]+)\s+(.+)$/.exec(line);
+    if (!match) continue;
+
+    const key = match[1].toLowerCase();
+    const value = match[2].trim();
+    if (key === 'host') {
+      await flush();
+      currentHosts = value.split(/\s+/).map(unquote);
+      current = {};
+      continue;
+    }
+    if (currentHosts.length === 0) continue;
+
+    if (key === 'hostname') current.host = unquote(value);
+    if (key === 'user') current.username = unquote(value);
+    if (key === 'port') {
+      const port = Number(value);
+      if (Number.isInteger(port) && port > 0 && port <= 65535) current.port = port;
+    }
+    if (key === 'identityfile' && !current.privateKeyPath) {
+      current.privateKeyPath = unquote(value);
+    }
+  }
+  await flush();
+
+  if (imported.length === 0) {
+    throw new Error('未找到可导入的 Host 配置');
+  }
+
+  for (const dto of imported) {
+    await saveLocalConnection(dto);
+  }
+
+  return {
+    groups: group ? 1 : 0,
+    connections: imported.length,
+    credentials: imported.filter((item) => item.credentialKind === 'private_key').length,
+  };
 }

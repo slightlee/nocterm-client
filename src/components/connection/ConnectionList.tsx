@@ -5,6 +5,11 @@ import { getConnectionCredentialNotice, isConnectionReady } from './connection-t
 import ConnectionGroup from './ConnectionGroup';
 import ConnectionItem from './ConnectionItem';
 import NewConnectionModal from './NewConnectionModal';
+import {
+  exportLocalConnectionsToFile,
+  importConnectionsFromSshConfigFile,
+  importLocalConnectionsFromFile,
+} from './local-connection-api';
 import styles from './ConnectionList.module.css';
 
 const UNGROUPED_ID = '__ungrouped__';
@@ -91,6 +96,7 @@ function ConnectionList() {
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [backupMenuOpen, setBackupMenuOpen] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [actionMessage, setActionMessage] = useState('');
   const backupMenuRef = useRef<HTMLDivElement>(null);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const contextMenuRef = useRef<HTMLDivElement>(null);
@@ -151,6 +157,7 @@ function ConnectionList() {
 
   const handleEdit = useCallback((conn: ServerConnection, notice = '') => {
     setActionError('');
+    setActionMessage('');
     setEditing(conn);
     setModalCredentialNotice(notice);
     setModalOpen(true);
@@ -172,6 +179,7 @@ function ConnectionList() {
       }
       if (conn.status !== 1) {
         connectToServer(conn.connectionId).catch((err: unknown) => {
+          setActionMessage('');
           setActionError(`连接失败：${getErrorMessage(err)}`);
         });
       }
@@ -188,6 +196,7 @@ function ConnectionList() {
       }
       if (conn.status !== 1) {
         connectToServer(conn.connectionId).catch((err: unknown) => {
+          setActionMessage('');
           setActionError(`连接失败：${getErrorMessage(err)}`);
         });
       }
@@ -197,6 +206,7 @@ function ConnectionList() {
 
   const handleNew = useCallback((groupId?: string) => {
     setActionError('');
+    setActionMessage('');
     setEditing(null);
     setModalCredentialNotice('');
     setModalInitialValues(groupId ? { groupId } : {});
@@ -207,11 +217,13 @@ function ConnectionList() {
     async (conn: ServerConnection) => {
       try {
         setActionError('');
+        setActionMessage('');
         if (conn.status === 1) {
           await disconnectFromServer(conn.connectionId);
         }
         await removeConnection(conn.connectionId);
       } catch (err) {
+        setActionMessage('');
         setActionError(`删除连接失败：${getErrorMessage(err)}`);
       }
     },
@@ -222,6 +234,7 @@ function ConnectionList() {
     async (conn: ServerConnection) => {
       try {
         setActionError('');
+        setActionMessage('');
         await addConnection({
           connectionName: `${conn.connectionName} (copy)`,
           host: conn.host,
@@ -236,6 +249,7 @@ function ConnectionList() {
           remark: conn.remark || '',
         });
       } catch (err) {
+        setActionMessage('');
         setActionError(`克隆连接失败：${getErrorMessage(err)}`);
       }
     },
@@ -245,9 +259,11 @@ function ConnectionList() {
   const handleCreateGroup = useCallback(async () => {
     try {
       setActionError('');
+      setActionMessage('');
       const group = await addGroup(getNextGroupName(connectionGroups));
       setEditingGroupId(group.groupId);
     } catch (err) {
+      setActionMessage('');
       setActionError(`创建分组失败：${getErrorMessage(err)}`);
     }
   }, [addGroup, connectionGroups]);
@@ -256,9 +272,11 @@ function ConnectionList() {
     async (groupId: string, groupName: string) => {
       try {
         setActionError('');
+        setActionMessage('');
         await renameGroup(groupId, groupName);
         setEditingGroupId(null);
       } catch (err) {
+        setActionMessage('');
         setActionError(`重命名分组失败：${getErrorMessage(err)}`);
       }
     },
@@ -275,13 +293,61 @@ function ConnectionList() {
       if (!window.confirm(`确定删除分组「${groupName}」吗？`)) return;
       try {
         setActionError('');
+        setActionMessage('');
         await removeGroup(groupId);
       } catch (err) {
+        setActionMessage('');
         setActionError(`删除分组失败：${getErrorMessage(err)}`);
       }
     },
     [removeGroup]
   );
+
+  const handleExportConnections = useCallback(async () => {
+    setBackupMenuOpen(false);
+    setActionError('');
+    setActionMessage('');
+    try {
+      const path = await exportLocalConnectionsToFile();
+      if (path) {
+        setActionMessage('连接配置已导出。敏感凭据不会写入备份文件。');
+      }
+    } catch (err) {
+      setActionError(`导出连接配置失败：${getErrorMessage(err)}`);
+    }
+  }, []);
+
+  const handleImportConnections = useCallback(async () => {
+    setBackupMenuOpen(false);
+    setActionError('');
+    setActionMessage('');
+    try {
+      const result = await importLocalConnectionsFromFile();
+      if (!result) return;
+      await loadConnections();
+      setActionMessage(
+        `已导入 ${result.connections} 个连接、${result.groups} 个分组。敏感凭据需要在本机重新绑定。`
+      );
+    } catch (err) {
+      setActionError(`导入连接配置失败：${getErrorMessage(err)}`);
+    }
+  }, [loadConnections]);
+
+  const handleImportSshConfig = useCallback(async () => {
+    setBackupMenuOpen(false);
+    setActionError('');
+    setActionMessage('');
+    try {
+      const result = await importConnectionsFromSshConfigFile();
+      if (!result) return;
+      await loadConnections();
+      setActionMessage(
+        `已从 SSH Config 导入 ${result.connections} 个连接。相对私钥路径需要手动绑定。`
+      );
+    } catch (err) {
+      setActionError(`导入 SSH Config 失败：${getErrorMessage(err)}`);
+    }
+  }, [loadConnections]);
 
   const handleModalClose = useCallback(() => {
     setModalOpen(false);
@@ -317,9 +383,9 @@ function ConnectionList() {
       </div>
 
       {/* Connection List */}
-      {(loadError || actionError) && (
-        <div className={styles.inlineError}>
-          <span>{actionError || loadError}</span>
+      {(loadError || actionError || actionMessage) && (
+        <div className={actionError || loadError ? styles.inlineError : styles.inlineMessage}>
+          <span>{actionError || loadError || actionMessage}</span>
           {loadError && (
             <button type="button" onClick={() => void loadConnections()}>
               重试
@@ -389,7 +455,9 @@ function ConnectionList() {
                   onDelete={() => handleDelete(conn)}
                   onDisconnect={() => {
                     setActionError('');
+                    setActionMessage('');
                     disconnectFromServer(conn.connectionId).catch((err: unknown) => {
+                      setActionMessage('');
                       setActionError(`断开连接失败：${getErrorMessage(err)}`);
                     });
                   }}
@@ -415,7 +483,7 @@ function ConnectionList() {
           {backupMenuOpen && (
             <div className={styles.backupMenu}>
               <div className={styles.backupMenuHeader}>备份与恢复</div>
-              <button className={styles.backupMenuItem} disabled title="备份与恢复功能尚未开放">
+              <button className={styles.backupMenuItem} onClick={handleImportConnections}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                   <polyline points="7 10 12 15 17 10" />
@@ -423,7 +491,7 @@ function ConnectionList() {
                 </svg>
                 导入连接…
               </button>
-              <button className={styles.backupMenuItem} disabled title="备份与恢复功能尚未开放">
+              <button className={styles.backupMenuItem} onClick={handleExportConnections}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                   <polyline points="17 8 12 3 7 8" />
@@ -432,7 +500,7 @@ function ConnectionList() {
                 导出连接…
               </button>
               <div className={styles.menuSeparator} />
-              <button className={styles.backupMenuItem} disabled title="备份与恢复功能尚未开放">
+              <button className={styles.backupMenuItem} onClick={handleImportSshConfig}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <line x1="4" y1="6" x2="20" y2="6" />
                   <line x1="4" y1="12" x2="20" y2="12" />
