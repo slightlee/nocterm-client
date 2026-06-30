@@ -28,6 +28,7 @@ function toLocalProfile(
     remark: connection.remark || null,
     syncMode: 'local_only',
     executionTarget: 'remote_terminal',
+    remoteInitialPath: connection.remoteInitialPath?.trim() || null,
     updatedAt: Date.now(),
   };
 }
@@ -60,11 +61,18 @@ function toServerConnection(
   groupMap: Map<string, ConnectionGroup>
 ): ServerConnection {
   const groupId = profile.groupId && groupMap.has(profile.groupId) ? profile.groupId : null;
+  const profileCredentialKind = profile.authType === 1 ? 'password' : binding?.credentialKind;
+  const passwordBinding =
+    profileCredentialKind === 'password' && binding?.credentialKind === 'password'
+      ? binding
+      : undefined;
   const effectiveBinding =
-    binding?.credentialKind === 'private_key' &&
-    (!binding.secretRef || !isAbsolutePath(binding.secretRef))
+    profileCredentialKind === 'password'
       ? undefined
-      : binding;
+      : binding?.credentialKind === 'private_key' &&
+          (!binding.secretRef || !isAbsolutePath(binding.secretRef))
+        ? undefined
+        : binding;
   return {
     connectionId: profile.connectionId,
     connectionName: profile.connectionName,
@@ -79,8 +87,12 @@ function toServerConnection(
     credentialSaved: false,
     syncMode: 'local_only',
     executionTarget: 'remote_terminal',
-    credentialKind: effectiveBinding?.credentialKind,
-    credentialStatus: effectiveBinding?.credentialStatus ?? 'missing',
+    remoteInitialPath: profile.remoteInitialPath ?? null,
+    credentialKind: profileCredentialKind,
+    credentialStatus:
+      profileCredentialKind === 'password'
+        ? (passwordBinding?.credentialStatus ?? 'metadata_only')
+        : (effectiveBinding?.credentialStatus ?? 'missing'),
     createdAt: toIsoTime(profile.updatedAt),
     updatedAt: toIsoTime(profile.updatedAt),
   };
@@ -156,6 +168,26 @@ export async function upsertLocalCredentialBinding(
   }
 
   if (credentialKind === 'password') {
+    if (dto.password) {
+      await invoke<CredentialBinding>('upsert_credential_secret', {
+        connectionId,
+        credentialKind,
+        secret: dto.password,
+      });
+      return;
+    }
+
+    if (dto.connectionId) {
+      const bindings = await listLocalCredentialBindings();
+      const existing = bindings.find(
+        (binding) =>
+          binding.connectionId === connectionId &&
+          binding.credentialKind === 'password' &&
+          binding.credentialStatus === 'bound'
+      );
+      if (existing) return;
+    }
+
     await invoke('upsert_credential_binding', {
       binding: {
         connectionId,

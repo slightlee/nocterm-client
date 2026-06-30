@@ -22,6 +22,8 @@ export interface ServerConnection {
   syncMode?: 'local_only';
   /** 当前执行目标 */
   executionTarget?: 'remote_terminal';
+  /** 连接后进入的远程初始路径 */
+  remoteInitialPath?: string | null;
   /** 凭据状态 */
   credentialStatus?: 'missing' | 'backend_saved' | 'metadata_only' | 'bound';
   /** 本机凭据类型 */
@@ -40,6 +42,7 @@ export interface ConnectionSaveDTO {
   authType: AuthType;
   credentialKind?: CredentialKind;
   executionTarget?: 'remote_terminal';
+  remoteInitialPath?: string;
   password?: string;
   privateKey?: string;
   privateKeyPath?: string;
@@ -78,7 +81,36 @@ export interface LocalConnectionProfile {
   remark: string | null;
   syncMode: 'local_only';
   executionTarget: 'remote_terminal';
+  remoteInitialPath?: string | null;
   updatedAt: number;
+}
+
+/** 私钥连接必须绑定本机私钥；密码连接允许在终端内交互输入。 */
+export function isConnectionReady(connection: ServerConnection): boolean {
+  const credentialKind =
+    connection.credentialKind ?? (connection.authType === 1 ? 'password' : 'private_key');
+
+  if (credentialKind === 'password') return true;
+  if (credentialKind === 'ssh_agent') return connection.credentialStatus === 'bound';
+  return connection.credentialStatus === 'bound';
+}
+
+export function getConnectionReadinessMessage(connection: ServerConnection): string {
+  if (isConnectionReady(connection)) return '连接配置已就绪';
+
+  const credentialKind =
+    connection.credentialKind ?? (connection.authType === 1 ? 'password' : 'private_key');
+  if (credentialKind === 'ssh_agent') return '连接未就绪：请确认 SSH Agent 可用';
+  return '连接未就绪：请在编辑中绑定本机私钥';
+}
+
+export function getConnectionCredentialNotice(connection: ServerConnection): string {
+  const credentialKind =
+    connection.credentialKind ?? (connection.authType === 1 ? 'password' : 'private_key');
+  if (credentialKind === 'ssh_agent') {
+    return '当前连接使用 SSH Agent，请确认本机 Agent 已可用。';
+  }
+  return '当前连接使用密钥认证，需要绑定本机私钥。';
 }
 
 /** 本机凭据绑定元数据，真实 secret 后续接入系统 Keychain */

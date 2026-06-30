@@ -4,6 +4,10 @@ import type {
   ServerConnection,
   ConnectionSaveDTO,
 } from '../components/connection/connection-types';
+import {
+  getConnectionCredentialNotice,
+  isConnectionReady,
+} from '../components/connection/connection-types';
 import NewConnectionModal from '../components/connection/NewConnectionModal';
 import styles from './TopBar.module.css';
 
@@ -99,7 +103,9 @@ function TopBar({
   const [isOpen, setIsOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
+  const [modalEditing, setModalEditing] = useState<ServerConnection | null>(null);
   const [modalInitialValues, setModalInitialValues] = useState<Partial<ConnectionSaveDTO>>({});
+  const [modalCredentialNotice, setModalCredentialNotice] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -145,6 +151,13 @@ function TopBar({
       // 已连接，后续跳转终端页面（当前先提示）
       return;
     }
+    if (!isConnectionReady(conn)) {
+      setModalEditing(conn);
+      setModalInitialValues({});
+      setModalCredentialNotice(getConnectionCredentialNotice(conn));
+      setModalOpen(true);
+      return;
+    }
     await connectToServer(conn.connectionId);
   };
 
@@ -153,6 +166,8 @@ function TopBar({
     if (!parsed) return;
 
     setIsOpen(false);
+    setModalEditing(null);
+    setModalCredentialNotice('');
     setModalInitialValues({
       connectionName: `${parsed.username}@${parsed.host}`,
       host: parsed.host,
@@ -165,6 +180,8 @@ function TopBar({
 
   const handleModalClose = () => {
     setModalOpen(false);
+    setModalEditing(null);
+    setModalCredentialNotice('');
     setQuickConnectValue('');
   };
 
@@ -309,8 +326,9 @@ function TopBar({
 
       <NewConnectionModal
         open={modalOpen}
-        editing={null}
+        editing={modalEditing}
         initialValues={modalInitialValues}
+        credentialNotice={modalCredentialNotice}
         onClose={handleModalClose}
       />
     </header>

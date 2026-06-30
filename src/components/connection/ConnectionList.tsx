@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useCallback, useState, useRef } from 'react';
 import { useConnectionStore } from './connection-store';
 import type { ConnectionSaveDTO, ServerConnection } from './connection-types';
+import { getConnectionCredentialNotice, isConnectionReady } from './connection-types';
 import ConnectionGroup from './ConnectionGroup';
 import ConnectionItem from './ConnectionItem';
 import NewConnectionModal from './NewConnectionModal';
@@ -82,6 +83,7 @@ function ConnectionList() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ServerConnection | null>(null);
   const [modalInitialValues, setModalInitialValues] = useState<Partial<ConnectionSaveDTO>>({});
+  const [modalCredentialNotice, setModalCredentialNotice] = useState('');
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [backupMenuOpen, setBackupMenuOpen] = useState(false);
   const backupMenuRef = useRef<HTMLDivElement>(null);
@@ -142,24 +144,51 @@ function ConnectionList() {
     [selectConnection]
   );
 
+  const handleEdit = useCallback((conn: ServerConnection, notice = '') => {
+    setEditing(conn);
+    setModalCredentialNotice(notice);
+    setModalOpen(true);
+  }, []);
+
+  const handleCredentialRequired = useCallback(
+    (conn: ServerConnection) => {
+      handleEdit(conn, getConnectionCredentialNotice(conn));
+    },
+    [handleEdit]
+  );
+
   const handleDoubleClick = useCallback(
     (conn: ServerConnection) => {
       selectConnection(conn.connectionId);
+      if (!isConnectionReady(conn)) {
+        handleCredentialRequired(conn);
+        return;
+      }
       if (conn.status !== 1) {
         connectToServer(conn.connectionId);
       }
     },
-    [selectConnection, connectToServer]
+    [connectToServer, handleCredentialRequired, selectConnection]
+  );
+
+  const handleConnect = useCallback(
+    (conn: ServerConnection) => {
+      selectConnection(conn.connectionId);
+      if (!isConnectionReady(conn)) {
+        handleCredentialRequired(conn);
+        return;
+      }
+      if (conn.status !== 1) {
+        void connectToServer(conn.connectionId);
+      }
+    },
+    [connectToServer, handleCredentialRequired, selectConnection]
   );
 
   const handleNew = useCallback((groupId?: string) => {
     setEditing(null);
+    setModalCredentialNotice('');
     setModalInitialValues(groupId ? { groupId } : {});
-    setModalOpen(true);
-  }, []);
-
-  const handleEdit = useCallback((conn: ServerConnection) => {
-    setEditing(conn);
     setModalOpen(true);
   }, []);
 
@@ -183,6 +212,7 @@ function ConnectionList() {
         authType: conn.authType,
         credentialKind: conn.credentialKind,
         executionTarget: conn.executionTarget,
+        remoteInitialPath: conn.remoteInitialPath || '',
         password: '',
         groupId: conn.groupId ?? undefined,
         remark: conn.remark || '',
@@ -226,6 +256,7 @@ function ConnectionList() {
     setModalOpen(false);
     setEditing(null);
     setModalInitialValues({});
+    setModalCredentialNotice('');
   }, []);
 
   return (
@@ -312,6 +343,7 @@ function ConnectionList() {
                   selected={selectedId === conn.connectionId}
                   onClick={() => handleClick(conn)}
                   onDoubleClick={() => handleDoubleClick(conn)}
+                  onConnect={() => handleConnect(conn)}
                   onEdit={() => handleEdit(conn)}
                   onDelete={() => handleDelete(conn)}
                   onDisconnect={() => disconnectFromServer(conn.connectionId)}
@@ -409,6 +441,7 @@ function ConnectionList() {
         open={modalOpen}
         editing={editing}
         initialValues={modalInitialValues}
+        credentialNotice={modalCredentialNotice}
         onClose={handleModalClose}
       />
     </div>

@@ -7,11 +7,13 @@ interface TauriSshTerminalOpenResponse {
 
 interface TauriSshTerminalOutput {
   terminalId: string;
+  connectionId: string;
   data: string;
 }
 
 interface TauriSshTerminalExit {
   terminalId: string;
+  connectionId: string;
   code: number | null;
 }
 

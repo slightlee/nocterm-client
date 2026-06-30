@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { ConnectionGroup, ServerConnection, ConnectionSaveDTO } from './connection-types';
+import { isConnectionReady } from './connection-types';
 import {
   createLocalConnectionGroup,
   listLocalConnectionGroups,
@@ -35,6 +36,7 @@ interface ConnectionState {
   removeGroup: (groupId: string) => Promise<void>;
   connectToServer: (id: string) => Promise<void>;
   disconnectFromServer: (id: string) => Promise<void>;
+  markConnectionDisconnected: (id: string) => void;
 }
 
 export const useConnectionStore = create<ConnectionState>()((set, get) => ({
@@ -170,6 +172,15 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
   },
 
   connectToServer: async (id) => {
+    const connection = get().connections.find((item) => item.connectionId === id);
+    if (!connection) {
+      showToast('error', '连接配置不存在');
+      return;
+    }
+    if (!isConnectionReady(connection)) {
+      return;
+    }
+
     set({ connectingId: id });
     try {
       set((state) => ({
@@ -196,5 +207,13 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
     } catch (err) {
       showToast('error', `断开连接失败：${(err as Error).message}`);
     }
+  },
+
+  markConnectionDisconnected: (id) => {
+    set((state) => ({
+      connections: state.connections.map((item) =>
+        item.connectionId === id ? { ...item, status: 0 } : item
+      ),
+    }));
   },
 }));

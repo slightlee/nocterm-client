@@ -5,11 +5,14 @@ import { useFilePicker } from '../../shared/hooks/useFilePicker';
 import type { ServerConnection, ConnectionSaveDTO } from './connection-types';
 import styles from './NewConnectionModal.module.css';
 
+type FieldErrors = Partial<Record<'connectionName' | 'host' | 'username' | 'privateKey', string>>;
+
 interface NewConnectionModalProps {
   open: boolean;
   editing: ServerConnection | null;
   /** 新建时的预填值（Quick Connect 场景） */
   initialValues?: Partial<ConnectionSaveDTO>;
+  credentialNotice?: string;
   onClose: () => void;
 }
 
@@ -21,6 +24,7 @@ const DEFAULT_FORM: ConnectionSaveDTO = {
   authType: 1,
   credentialKind: 'password',
   executionTarget: 'remote_terminal',
+  remoteInitialPath: '',
   password: '',
   groupId: '',
   remark: '',
@@ -31,11 +35,18 @@ function resolveCredentialKind(form: ConnectionSaveDTO) {
   return form.authType === 1 ? 'password' : 'private_key';
 }
 
-function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnectionModalProps) {
+function NewConnectionModal({
+  open,
+  editing,
+  initialValues,
+  credentialNotice,
+  onClose,
+}: NewConnectionModalProps) {
   const { addConnection, editConnection, groups, loadConnections } = useConnectionStore();
   const [form, setForm] = useState<ConnectionSaveDTO>(DEFAULT_FORM);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [formError, setFormError] = useState('');
   const { pickFile, fileInputRef } = useFilePicker({
     filters: [{ name: 'SSH Keys', extensions: ['pem', 'key', 'pub', 'txt', 'ppk'] }],
   });
@@ -70,6 +81,7 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
         credentialKind:
           editing.credentialKind ?? (editing.authType === 1 ? 'password' : 'private_key'),
         executionTarget: editing.executionTarget ?? 'remote_terminal',
+        remoteInitialPath: editing.remoteInitialPath ?? '',
         password: '',
         groupId: editing.groupId ?? fallbackGroupId,
         remark: editing.remark || '',
@@ -77,7 +89,8 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
     } else {
       setForm({ ...DEFAULT_FORM, groupId: fallbackGroupId, ...initialValues });
     }
-    setError('');
+    setFieldErrors({});
+    setFormError('');
     setKeyFileName(
       editing?.credentialKind === 'private_key' && editing.credentialStatus === 'bound'
         ? '已绑定本机私钥'
@@ -87,6 +100,13 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
 
   const updateField = <K extends keyof ConnectionSaveDTO>(key: K, value: ConnectionSaveDTO[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
+    setFieldErrors((prev) => {
+      if (!(key in prev)) return prev;
+      const next = { ...prev };
+      delete next[key as keyof FieldErrors];
+      return next;
+    });
+    setFormError('');
   };
 
   const updateCredentialKind = (
@@ -104,18 +124,25 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setError('');
+    setFieldErrors({});
+    setFormError('');
     const credentialKind = resolveCredentialKind(form);
 
-    if (!form.connectionName.trim()) return setError('请填写连接名称');
-    if (!form.host.trim()) return setError('请填写主机地址');
-    if (!form.username.trim()) return setError('请填写用户名');
+    const nextFieldErrors: FieldErrors = {};
+    if (!form.connectionName.trim()) nextFieldErrors.connectionName = '请填写连接名称';
+    if (!form.host.trim()) nextFieldErrors.host = '请填写主机地址';
+    if (!form.username.trim()) nextFieldErrors.username = '请填写用户名';
     if (
       credentialKind === 'private_key' &&
       !form.privateKey &&
       editing?.credentialStatus !== 'bound'
     ) {
-      return setError('请选择本机私钥文件');
+      nextFieldErrors.privateKey = '请选择本机私钥文件';
+    }
+
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      return;
     }
 
     setSubmitting(true);
@@ -127,7 +154,12 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
       }
       onClose();
     } catch (err) {
-      setError((err as Error).message);
+      const message = (err as Error).message;
+      if (message.includes('私钥')) {
+        setFieldErrors({ privateKey: message });
+        return;
+      }
+      setFormError(message);
     } finally {
       setSubmitting(false);
     }
@@ -165,6 +197,9 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
                   value={form.connectionName}
                   onChange={(e) => updateField('connectionName', e.target.value)}
                 />
+                {fieldErrors.connectionName && (
+                  <div className={styles.fieldError}>{fieldErrors.connectionName}</div>
+                )}
               </div>
 
               {/* 主机 / 端口 */}
@@ -186,6 +221,7 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
                       onChange={(e) => updateField('host', e.target.value)}
                     />
                   </div>
+                  {fieldErrors.host && <div className={styles.fieldError}>{fieldErrors.host}</div>}
                 </div>
                 <div className={styles.field} style={{ maxWidth: 120 }}>
                   <label className={styles.label}>
@@ -226,6 +262,9 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
                     onChange={(e) => updateField('username', e.target.value)}
                   />
                 </div>
+                {fieldErrors.username && (
+                  <div className={styles.fieldError}>{fieldErrors.username}</div>
+                )}
               </div>
 
               {/* 认证方式 */}
@@ -258,6 +297,19 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
                     </svg>
                     密钥
                   </button>
+                  <button
+                    type="button"
+                    className={`${styles.segBtn} ${
+                      resolveCredentialKind(form) === 'ssh_agent' ? styles.segActive : ''
+                    }`}
+                    onClick={() => updateCredentialKind('ssh_agent')}
+                  >
+                    <svg viewBox="0 0 24 24">
+                      <circle cx="8" cy="15" r="4" />
+                      <path d="m11 12 8-8M15 8l1.5 1.5M18 5l1.5 1.5" />
+                    </svg>
+                    Agent
+                  </button>
                 </div>
               </div>
 
@@ -281,7 +333,9 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
               {/* 密码 / 私钥 */}
               {resolveCredentialKind(form) === 'password' ? (
                 <div className={styles.field}>
-                  <label className={styles.label}>密码认证</label>
+                  <label className={styles.label}>
+                    密码<span className={styles.labelOpt}>（可选保存）</span>
+                  </label>
                   <div className={styles.inputWrap}>
                     <svg className={styles.inputIcon} viewBox="0 0 24 24">
                       <rect x="5" y="11" width="14" height="9" rx="2" />
@@ -289,9 +343,14 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
                     </svg>
                     <input
                       className={`${styles.input} ${styles.inputWithIcon} ${styles.mono}`}
-                      type="text"
-                      value="终端交互输入"
-                      readOnly
+                      type="password"
+                      placeholder={
+                        editing?.credentialStatus === 'bound'
+                          ? '留空则保留已保存密码'
+                          : '留空则连接后在终端输入'
+                      }
+                      value={form.password ?? ''}
+                      onChange={(e) => updateField('password', e.target.value)}
                     />
                   </div>
                 </div>
@@ -320,6 +379,12 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
                         选择
                       </button>
                     </div>
+                    {fieldErrors.privateKey && (
+                      <div className={styles.fieldError}>{fieldErrors.privateKey}</div>
+                    )}
+                    {!fieldErrors.privateKey && credentialNotice && (
+                      <div className={styles.fieldNotice}>{credentialNotice}</div>
+                    )}
                   </div>
                   <input
                     ref={fileInputRef}
@@ -328,6 +393,23 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
                     className={styles.hiddenFileInput}
                     tabIndex={-1}
                   />
+                </div>
+              ) : resolveCredentialKind(form) === 'ssh_agent' ? (
+                <div className={styles.field}>
+                  <label className={styles.label}>SSH Agent</label>
+                  <div className={styles.inputWrap}>
+                    <svg className={styles.inputIcon} viewBox="0 0 24 24">
+                      <circle cx="8" cy="15" r="4" />
+                      <path d="m11 12 8-8M15 8l1.5 1.5M18 5l1.5 1.5" />
+                    </svg>
+                    <input
+                      className={`${styles.input} ${styles.inputWithIcon} ${styles.mono}`}
+                      type="text"
+                      value="使用本机 ssh-agent"
+                      readOnly
+                    />
+                  </div>
+                  {credentialNotice && <div className={styles.fieldNotice}>{credentialNotice}</div>}
                 </div>
               ) : null}
 
@@ -344,11 +426,13 @@ function NewConnectionModal({ open, editing, initialValues, onClose }: NewConnec
                     className={`${styles.input} ${styles.inputWithIcon} ${styles.mono}`}
                     type="text"
                     placeholder="连接后默认打开的目录"
+                    value={form.remoteInitialPath ?? ''}
+                    onChange={(e) => updateField('remoteInitialPath', e.target.value)}
                   />
                 </div>
               </div>
 
-              {error && <div className={styles.errorMsg}>{error}</div>}
+              {formError && <div className={styles.errorMsg}>{formError}</div>}
             </form>
           </div>
 

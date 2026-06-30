@@ -25,6 +25,10 @@ export function useTerminalBridge() {
 
       // 连接断开 → 关闭终端
       if (conn.status === 0 && prevConn?.status === 1) {
+        const session = useTerminalStore
+          .getState()
+          .sessions.find((item) => item.connectionId === conn.connectionId);
+        if (session?.wsStatus === 'error' || session?.wsStatus === 'closed') continue;
         clearOutputBuffer(conn.connectionId);
         closeSession(conn.connectionId);
       }

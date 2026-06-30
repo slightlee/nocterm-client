@@ -60,6 +60,7 @@ struct TauriSshTerminalOpenResponse {
 #[serde(rename_all = "camelCase")]
 struct TauriSshTerminalOutput {
     terminal_id: String,
+    connection_id: String,
     data: String,
 }
 
@@ -67,6 +68,7 @@ struct TauriSshTerminalOutput {
 #[serde(rename_all = "camelCase")]
 struct TauriSshTerminalExit {
     terminal_id: String,
+    connection_id: String,
     code: Option<i32>,
 }
 
@@ -83,6 +85,8 @@ struct ConnectionProfile {
     remark: Option<String>,
     sync_mode: String,
     execution_target: String,
+    #[serde(default)]
+    remote_initial_path: Option<String>,
     updated_at: u64,
 }
 
@@ -299,6 +303,11 @@ fn private_key_path_from_binding(binding: &CredentialBinding) -> Option<PathBuf>
     Some(PathBuf::from(path))
 }
 
+fn is_ssh_password_prompt(output: &str) -> bool {
+    let normalized = output.to_ascii_lowercase();
+    normalized.contains("password:") && !normalized.contains("passphrase")
+}
+
 fn ssh_secret_dir(terminal_id: &str) -> PathBuf {
     std::env::temp_dir().join(format!("nocterm-ssh-{terminal_id}"))
 }
@@ -321,7 +330,7 @@ fn build_tauri_ssh_command(
     app: &AppHandle,
     terminal_id: &str,
     connection_id: &str,
-) -> Result<(CommandBuilder, Option<PathBuf>), String> {
+) -> Result<(CommandBuilder, Option<PathBuf>, Option<String>), String> {
     let profile = find_connection_profile(app, connection_id)?;
     let mut cmd = CommandBuilder::new("ssh");
     cmd.args([
@@ -339,7 +348,27 @@ fn build_tauri_ssh_command(
     let mut secret_dir = None;
     let binding = find_credential_binding(app, connection_id)?;
     ensure_tauri_ssh_credential(&profile, binding.as_ref(), false)?;
-    if let Some(binding) = binding.as_ref() {
+    let saved_password = if profile.auth_type == 1 {
+        cmd.args([
+            "-o",
+            "PreferredAuthentications=password,keyboard-interactive",
+            "-o",
+            "PubkeyAuthentication=no",
+        ]);
+        binding
+            .as_ref()
+            .filter(|item| item.credential_kind == "password" && item.credential_status == "bound")
+            .map(|_| read_system_secret(connection_id, "password"))
+            .transpose()?
+    } else {
+        None
+    };
+    let binding = if profile.auth_type == 1 {
+        None
+    } else {
+        binding.as_ref()
+    };
+    if let Some(binding) = binding {
         if let Some(key_path) = private_key_path_from_binding(binding) {
             if !key_path.exists() {
                 return Err(format!(
@@ -356,7 +385,6 @@ fn build_tauri_ssh_command(
         }
     }
     let should_disable_password_prompt = binding
-        .as_ref()
         .map(|item| item.credential_kind == "private_key" || item.credential_kind == "ssh_agent")
         .unwrap_or(false);
     if should_disable_password_prompt {
@@ -364,7 +392,19 @@ fn build_tauri_ssh_command(
     }
 
     cmd.arg(format!("{}@{}", profile.username, profile.host));
-    Ok((cmd, secret_dir))
+    if let Some(remote_initial_path) = profile
+        .remote_initial_path
+        .as_ref()
+        .map(|value| value.trim())
+        .filter(|value| !value.is_empty())
+    {
+        if remote_initial_path.contains('\n') || remote_initial_path.contains('\r') {
+            return Err("远程初始路径不能包含换行符".to_string());
+        }
+        let escaped_path = remote_initial_path.replace('\'', "'\"'\"'");
+        cmd.arg(format!("cd '{escaped_path}' && exec ${{SHELL:-sh}} -l"));
+    }
+    Ok((cmd, secret_dir, saved_password))
 }
 
 #[tauri::command]
@@ -392,7 +432,8 @@ fn open_tauri_ssh_terminal(
         })
         .map_err(|err| format!("创建 SSH PTY 失败: {err}"))?;
 
-    let (cmd, secret_dir) = build_tauri_ssh_command(&app, &terminal_id, &connection_id)?;
+    let (cmd, secret_dir, saved_password) =
+        build_tauri_ssh_command(&app, &terminal_id, &connection_id)?;
     let child = pair
         .slave
         .spawn_command(cmd)
@@ -424,19 +465,41 @@ fn open_tauri_ssh_terminal(
     }
 
     let reader_terminal_id = terminal_id.clone();
+    let reader_connection_id = connection_id.clone();
     let reader_app = app.clone();
     let reader_state = state.inner.clone();
     thread::spawn(move || {
         let mut buffer = [0_u8; 8192];
+        let mut saved_password = saved_password;
+        let mut password_prompt_buffer = String::new();
         loop {
             match reader.read(&mut buffer) {
                 Ok(0) => break,
                 Ok(n) => {
                     let data = String::from_utf8_lossy(&buffer[..n]).to_string();
+                    if let Some(password) = saved_password.as_ref() {
+                        password_prompt_buffer.push_str(&data);
+                        if password_prompt_buffer.len() > 512 {
+                            let start = password_prompt_buffer.len() - 512;
+                            password_prompt_buffer = password_prompt_buffer[start..].to_string();
+                        }
+                        if is_ssh_password_prompt(&password_prompt_buffer) {
+                            if let Ok(mut terminals) = reader_state.terminals.lock() {
+                                if let Some(terminal) = terminals.get_mut(&reader_terminal_id) {
+                                    let _ = terminal.writer.write_all(password.as_bytes());
+                                    let _ = terminal.writer.write_all(b"\r");
+                                    let _ = terminal.writer.flush();
+                                }
+                            }
+                            saved_password = None;
+                            password_prompt_buffer.clear();
+                        }
+                    }
                     let _ = reader_app.emit(
                         "tauri-ssh-terminal-output",
                         TauriSshTerminalOutput {
                             terminal_id: reader_terminal_id.clone(),
+                            connection_id: reader_connection_id.clone(),
                             data,
                         },
                     );
@@ -459,6 +522,7 @@ fn open_tauri_ssh_terminal(
             "tauri-ssh-terminal-exit",
             TauriSshTerminalExit {
                 terminal_id: reader_terminal_id,
+                connection_id: reader_connection_id,
                 code: None,
             },
         );

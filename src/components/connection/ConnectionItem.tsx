@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import type { ServerConnection } from './connection-types';
+import { getConnectionReadinessMessage, isConnectionReady } from './connection-types';
 import ContextMenu from '../../shared/components/ContextMenu';
 import type { ContextMenuItem } from '../../shared/components/ContextMenu';
 import styles from './ConnectionItem.module.css';
@@ -10,6 +11,7 @@ interface ConnectionItemProps {
   selected: boolean;
   onClick: () => void;
   onDoubleClick: () => void;
+  onConnect: () => void;
   onEdit: () => void;
   onDelete: () => void;
   onDisconnect: () => void;
@@ -117,6 +119,7 @@ function ConnectionItem({
   selected,
   onClick,
   onDoubleClick,
+  onConnect,
   onEdit,
   onDelete,
   onDisconnect,
@@ -127,12 +130,8 @@ function ConnectionItem({
 
   const { color, icon } = getIconStyle(connection);
   const address = `${connection.host}:${connection.port}`;
-  const credentialNeedsAttention =
-    connection.credentialKind !== 'ssh_agent' &&
-    (connection.credentialStatus === 'missing' || connection.credentialStatus === 'metadata_only');
-  const readinessTitle = credentialNeedsAttention
-    ? '连接未就绪：请在编辑中补全凭据'
-    : '连接配置已就绪';
+  const ready = isConnectionReady(connection);
+  const readinessTitle = getConnectionReadinessMessage(connection);
 
   const handleCopyAddress = useCallback(() => {
     navigator.clipboard.writeText(address);
@@ -153,13 +152,13 @@ function ConnectionItem({
           onClick: onDisconnect,
         }
       : {
-          label: '连接',
+          label: ready ? '连接' : '补全凭据',
           icon: (
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M5 12h14M12 5l7 7-7 7" />
             </svg>
           ),
-          onClick,
+          onClick: ready ? onConnect : onEdit,
         },
     'separator',
     {
@@ -228,7 +227,7 @@ function ConnectionItem({
             </span>
           )}
         </div>
-        {credentialNeedsAttention && (
+        {!ready && (
           <span
             className={styles.readinessDot}
             title={readinessTitle}

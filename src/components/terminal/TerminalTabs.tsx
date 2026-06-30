@@ -78,6 +78,83 @@ function extractCwd(data: string): string | null {
 
 type OpenToken = symbol;
 
+interface SshDisconnectMessage {
+  title: string;
+  detail?: string;
+  canReconnect: boolean;
+}
+
+function resolveSshDisconnectMessage(
+  output: string,
+  status: 'closed' | 'error'
+): SshDisconnectMessage {
+  const text = output.toLowerCase();
+
+  if (text.includes('permission denied (publickey)')) {
+    return {
+      title: '认证失败',
+      detail: 'Permission denied (publickey)',
+      canReconnect: false,
+    };
+  }
+  if (text.includes('permission denied')) {
+    return {
+      title: '认证失败',
+      detail: '请查看终端输出。',
+      canReconnect: false,
+    };
+  }
+  if (text.includes('no route to host') || text.includes('network is unreachable')) {
+    return {
+      title: '网络不可达',
+      detail: '请检查网络、VPN 和安全组。',
+      canReconnect: false,
+    };
+  }
+  if (text.includes('connection timed out') || text.includes('operation timed out')) {
+    return {
+      title: '连接超时',
+      detail: '请检查地址、端口和防火墙。',
+      canReconnect: true,
+    };
+  }
+  if (text.includes('connection refused')) {
+    return {
+      title: '服务器拒绝连接',
+      detail: '请确认 SSH 服务和端口配置。',
+      canReconnect: false,
+    };
+  }
+  if (text.includes('host key verification failed')) {
+    return {
+      title: '主机密钥校验失败',
+      detail: '请检查 known_hosts 主机指纹。',
+      canReconnect: false,
+    };
+  }
+  if (text.includes('private key') || text.includes('identity file')) {
+    return {
+      title: '密钥不可用',
+      detail: '请检查私钥路径、权限和格式。',
+      canReconnect: false,
+    };
+  }
+
+  return {
+    title: status === 'error' ? '连接失败' : '连接已断开',
+    detail: status === 'error' ? '请查看终端输出后重试。' : '按 Enter 重新连接。',
+    canReconnect: status === 'closed',
+  };
+}
+
+function formatSshDisconnectMessage(message: SshDisconnectMessage): string {
+  const lines = [`\r\n\x1b[33m[SSH] ${message.title}\x1b[0m`];
+  if (message.detail) {
+    lines.push(`\r\n\x1b[90m[SSH] ${message.detail}\x1b[0m`);
+  }
+  return `${lines.join('')}\r\n`;
+}
+
 /** 终端 Tab 容器，管理多 Tab 切换和输入分发 */
 function TerminalTabs() {
   const sessions = useTerminalStore((s) => s.sessions);
@@ -89,6 +166,7 @@ function TerminalTabs() {
   const setWsStatus = useTerminalStore((s) => s.setWsStatus);
   const setCwd = useTerminalStore((s) => s.setCwd);
   const disconnectFromServer = useConnectionStore((s) => s.disconnectFromServer);
+  const markConnectionDisconnected = useConnectionStore((s) => s.markConnectionDisconnected);
   const mountedRef = useRef(false);
   const terminalRefsMap = useRef<Map<string, TerminalHandle>>(new Map());
   const pendingOpenRef = useRef<Map<string, OpenToken>>(new Map());
@@ -98,6 +176,7 @@ function TerminalTabs() {
   const [localTerminalEventsReady, setLocalTerminalEventsReady] = useState(
     !isLocalTerminalAvailable()
   );
+  const [tauriSshTerminalEventsReady, setTauriSshTerminalEventsReady] = useState(false);
 
   const connectionIds = sessions.map((s) => s.connectionId).join(',');
   const primaryLocalSession = sessions.find((s) => s.connectionId === PRIMARY_LOCAL_CONNECTION_ID);
@@ -182,8 +261,9 @@ function TerminalTabs() {
       const handle = terminalRefsMap.current.get(connectionId);
       handle?.write(data);
       setWsStatus(connectionId, 'error');
+      markConnectionDisconnected(connectionId);
     },
-    [setWsStatus]
+    [markConnectionDisconnected, setWsStatus]
   );
 
   /** 重建终端连接（终端不存在时创建新终端） */
@@ -197,6 +277,11 @@ function TerminalTabs() {
       if (!session) return;
 
       if (session.kind === 'local' && !localTerminalEventsReady) {
+        setWsStatus(connectionId, 'connecting');
+        return;
+      }
+
+      if (session.kind === 'remote' && !tauriSshTerminalEventsReady) {
         setWsStatus(connectionId, 'connecting');
         return;
       }
@@ -262,6 +347,7 @@ function TerminalTabs() {
       localTerminalEventsReady,
       setTerminalId,
       setWsStatus,
+      tauriSshTerminalEventsReady,
       writeConnectionOpenError,
     ]
   );
@@ -332,6 +418,10 @@ function TerminalTabs() {
       }
 
       if (pendingOpenRef.current.has(session.connectionId)) continue;
+      if (!tauriSshTerminalEventsReady) {
+        setWsStatus(session.connectionId, 'connecting');
+        continue;
+      }
 
       setWsStatus(session.connectionId, 'connecting');
       const token = Symbol(session.connectionId);
@@ -375,7 +465,12 @@ function TerminalTabs() {
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [connectionIds, localTerminalEventsReady, writeConnectionOpenError]);
+  }, [
+    connectionIds,
+    localTerminalEventsReady,
+    tauriSshTerminalEventsReady,
+    writeConnectionOpenError,
+  ]);
 
   useEffect(() => {
     if (!isLocalTerminalAvailable()) return;
@@ -441,12 +536,18 @@ function TerminalTabs() {
     let unlistenOutput: (() => void) | null = null;
     let unlistenExit: (() => void) | null = null;
 
-    onTauriSshTerminalOutput(({ terminalId, data }) => {
+    const outputListener = onTauriSshTerminalOutput(({ terminalId, connectionId, data }) => {
       const session = useTerminalStore
         .getState()
-        .sessions.find((s) => isTauriSshSession(s) && s.terminalId === terminalId);
+        .sessions.find(
+          (s) =>
+            isTauriSshSession(s) && (s.terminalId === terminalId || s.connectionId === connectionId)
+        );
       if (!session) return;
 
+      if (!session.terminalId) {
+        setTerminalId(session.connectionId, terminalId);
+      }
       if (session.wsStatus !== 'open') {
         setWsStatus(session.connectionId, 'open');
       }
@@ -461,15 +562,25 @@ function TerminalTabs() {
       unlistenOutput = unlisten;
     });
 
-    onTauriSshTerminalExit(({ terminalId }) => {
+    const exitListener = onTauriSshTerminalExit(({ terminalId, connectionId }) => {
       const session = useTerminalStore
         .getState()
-        .sessions.find((s) => isTauriSshSession(s) && s.terminalId === terminalId);
+        .sessions.find(
+          (s) =>
+            isTauriSshSession(s) && (s.terminalId === terminalId || s.connectionId === connectionId)
+        );
       if (!session) return;
 
+      if (!session.terminalId) {
+        setTerminalId(session.connectionId, terminalId);
+      }
       setWsStatus(session.connectionId, 'closed');
+      markConnectionDisconnected(session.connectionId);
       const handle = terminalRefsMap.current.get(session.connectionId);
-      handle?.write('\r\n\x1b[33m[SSH] 连接已关闭\x1b[0m\r\n');
+      const message = resolveSshDisconnectMessage(readOutputBuffer(session.connectionId), 'closed');
+      const visibleMessage = formatSshDisconnectMessage(message);
+      appendOutputBuffer(session.connectionId, visibleMessage);
+      handle?.write(visibleMessage);
     }).then((unlisten) => {
       if (disposed) {
         unlisten();
@@ -478,12 +589,19 @@ function TerminalTabs() {
       unlistenExit = unlisten;
     });
 
+    Promise.all([outputListener, exitListener]).then(() => {
+      if (!disposed) {
+        setTauriSshTerminalEventsReady(true);
+      }
+    });
+
     return () => {
       disposed = true;
+      setTauriSshTerminalEventsReady(false);
       unlistenOutput?.();
       unlistenExit?.();
     };
-  }, [scheduleCwdParse, setWsStatus]);
+  }, [markConnectionDisconnected, scheduleCwdParse, setTerminalId, setWsStatus]);
 
   useEffect(() => {
     const handleAppendOutput = (event: Event) => {
@@ -520,7 +638,9 @@ function TerminalTabs() {
       const session = useTerminalStore
         .getState()
         .sessions.find((s) => s.connectionId === connectionId);
-      if (session?.kind === 'local') {
+      if (!session) return;
+
+      if (session.kind === 'local') {
         if (session.terminalId && session.wsStatus !== 'closed' && session.wsStatus !== 'error') {
           writeLocalTerminal(session.terminalId, data).catch(() => {
             setWsStatus(connectionId, 'error');
@@ -530,14 +650,22 @@ function TerminalTabs() {
       }
 
       if (isTauriSshSession(session)) {
-        if (session?.terminalId && session.wsStatus !== 'closed' && session.wsStatus !== 'error') {
+        if (session.wsStatus === 'closed') {
+          const message = resolveSshDisconnectMessage(readOutputBuffer(connectionId), 'closed');
+          if (message.canReconnect && (data === '\r' || data === '\n' || data === '\r\n')) {
+            handleReconnect(connectionId);
+          }
+          return;
+        }
+
+        if (session.terminalId && session.wsStatus !== 'error') {
           writeTauriSshTerminal(session.terminalId, data).catch(() => {
             setWsStatus(connectionId, 'error');
           });
         }
       }
     },
-    [setWsStatus]
+    [handleReconnect, setWsStatus]
   );
 
   const handleResize = useCallback(
@@ -767,32 +895,6 @@ function TerminalTabs() {
                   isActive={s.connectionId === activeId}
                 />
               </ErrorBoundary>
-
-              {s.kind !== 'local' && (s.wsStatus === 'closed' || s.wsStatus === 'error') && (
-                <div className={styles.disconnectBanner}>
-                  <span className={styles.disconnectText}>连接已断开</span>
-                  <button
-                    className={styles.reconnectBtn}
-                    onClick={() => handleReconnect(s.connectionId)}
-                  >
-                    重新连接
-                  </button>
-                </div>
-              )}
-
-              {s.kind === 'local' && (s.wsStatus === 'closed' || s.wsStatus === 'error') && (
-                <div className={styles.disconnectBanner}>
-                  <span className={styles.disconnectText}>
-                    {s.wsStatus === 'error' ? '本地终端启动失败' : '本地终端已退出'}
-                  </span>
-                  <button
-                    className={styles.reconnectBtn}
-                    onClick={() => handleReconnect(s.connectionId)}
-                  >
-                    重新打开
-                  </button>
-                </div>
-              )}
             </div>
           ))
         )}

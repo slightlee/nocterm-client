@@ -152,6 +152,18 @@
   font-size: 11px;
 }
 
+.fieldError {
+  color: var(--accent-red);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.fieldNotice {
+  color: var(--accent-amber, #d97706);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 /* ---- Input with icon ---- */
 .inputWrap {
   position: relative;
