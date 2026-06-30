@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useCallback } from 'react';
 import type { ServerConnection } from './connection-types';
 import { getConnectionReadinessMessage, isConnectionReady } from './connection-types';
 import ContextMenu from '../../shared/components/ContextMenu';
@@ -126,7 +126,6 @@ function ConnectionItem({
   onClone,
 }: ConnectionItemProps) {
   const isConnected = connection.status === 1;
-  const [toast, setToast] = useState('');
 
   const { color, icon } = getIconStyle(connection);
   const address = `${connection.host}:${connection.port}`;
@@ -134,9 +133,7 @@ function ConnectionItem({
   const readinessTitle = getConnectionReadinessMessage(connection);
 
   const handleCopyAddress = useCallback(() => {
-    navigator.clipboard.writeText(address);
-    setToast(`已复制: ${address}`);
-    setTimeout(() => setToast(''), 2000);
+    void navigator.clipboard.writeText(address);
   }, [address]);
 
   const menuItems: (ContextMenuItem | 'separator')[] = [
@@ -235,7 +232,6 @@ function ConnectionItem({
           />
         )}
         {isConnected && <span className={styles.onlineDot} aria-label="已连接" />}
-        {toast && <span className={styles.toast}>{toast}</span>}
       </div>
     </ContextMenu>
   );

@@ -102,6 +102,35 @@
   background: var(--border-secondary);
 }
 
+.inlineError {
+  margin: 0 14px 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: var(--accent-red-soft);
+  color: var(--accent-red);
+  font-size: 12px;
+  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inlineError span {
+  min-width: 0;
+  flex: 1;
+}
+
+.inlineError button {
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--accent-red);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+
 /* ---- Scrollable content ---- */
 .scrollContent {
   flex: 1;
@@ -243,6 +272,16 @@
 
 .backupMenuItem:hover {
   background: var(--bg-tertiary);
+}
+
+.backupMenuItem:disabled {
+  cursor: not-allowed;
+  color: var(--text-tertiary);
+  opacity: 0.62;
+}
+
+.backupMenuItem:disabled:hover {
+  background: transparent;
 }
 
 .backupMenuItem svg {

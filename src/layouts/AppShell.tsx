@@ -9,7 +9,6 @@ import ActivityBar from './ActivityBar';
 import Sidebar from './Sidebar';
 import AIPanel from './AIPanel';
 import StatusBar from './StatusBar';
-import Toast from '../shared/components/Toast';
 import { ConnectionList } from '../components/connection';
 import styles from './AppShell.module.css';
 
@@ -79,8 +78,6 @@ function AppShell() {
 
       {/* AI Agent 面板 */}
       {!aiPanelCollapsed && <AIPanel defaultWidth={aiPanelWidth} onWidthChange={setAIPanelWidth} />}
-
-      <Toast />
     </div>
   );
 }

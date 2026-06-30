@@ -170,20 +170,3 @@
   background: var(--accent-green);
   flex-shrink: 0;
 }
-
-.toast {
-  font-size: 11px;
-  color: var(--accent-green);
-  white-space: nowrap;
-  animation: fade-in 0.15s ease;
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}

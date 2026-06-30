@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAiStore } from './ai-store';
 import { getSessions, deleteSession } from './ai-api';
-import { showToast } from '../../shared/components/Toast';
 import type { AiSession } from './ai-types';
 import styles from './SessionHistory.module.css';
 
@@ -17,12 +16,16 @@ function SessionHistory({ onClose }: SessionHistoryProps) {
   const loadSessionDetail = useAiStore((s) => s.loadSessionDetail);
   const removeSession = useAiStore((s) => s.removeSession);
   const [search, setSearch] = useState('');
+  const [error, setError] = useState('');
 
   useEffect(() => {
     getSessions()
-      .then(setSessions)
+      .then((items) => {
+        setSessions(items);
+        setError('');
+      })
       .catch((err: Error) => {
-        showToast('error', `加载会话列表失败: ${err.message}`);
+        setError(`加载会话列表失败：${err.message}`);
       });
   }, [setSessions]);
 
@@ -38,9 +41,12 @@ function SessionHistory({ onClose }: SessionHistoryProps) {
   const handleDelete = (e: React.MouseEvent, sessionId: string) => {
     e.stopPropagation();
     deleteSession(sessionId)
-      .then(() => removeSession(sessionId))
+      .then(() => {
+        removeSession(sessionId);
+        setError('');
+      })
       .catch((err: Error) => {
-        showToast('error', `删除会话失败: ${err.message}`);
+        setError(`删除会话失败：${err.message}`);
       });
   };
 
@@ -72,6 +78,8 @@ function SessionHistory({ onClose }: SessionHistoryProps) {
           onChange={(e) => setSearch(e.target.value)}
         />
       </div>
+
+      {error && <div className={styles.error}>{error}</div>}
 
       <div className={styles.list}>
         {filtered.length === 0 && <div className={styles.empty}>暂无会话</div>}

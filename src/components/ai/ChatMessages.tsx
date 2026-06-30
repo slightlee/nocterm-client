@@ -7,12 +7,13 @@ import { useAiStore } from './ai-store';
 import { useTerminalStore } from '../terminal/terminal-store';
 import ToolCallBlock from './ToolCallBlock';
 import type { AiMessage, ToolConfirmAction } from './ai-types';
-import { showToast } from '../../shared/components/Toast';
 import styles from './ChatMessages.module.css';
 
 interface ChatMessagesProps {
   onToolAction?: (toolCallId: string, action: ToolConfirmAction) => void;
 }
+
+type ApplyFixStatus = 'copied' | 'missing-terminal' | 'copy-failed';
 
 /** 格式化时间 */
 function formatTime(ts: number): string {
@@ -42,9 +43,10 @@ function CodeHeader({
 }: {
   lang: string;
   code: string;
-  onApplyFix?: (code: string) => void;
+  onApplyFix?: (code: string) => Promise<ApplyFixStatus>;
 }) {
   const [copied, setCopied] = useState(false);
+  const [applyStatus, setApplyStatus] = useState<ApplyFixStatus | null>(null);
 
   const handleCopy = useCallback(async () => {
     const ok = await copyToClipboard(code);
@@ -53,6 +55,22 @@ function CodeHeader({
       setTimeout(() => setCopied(false), 1500);
     }
   }, [code]);
+
+  const handleApplyFix = useCallback(async () => {
+    if (!onApplyFix) return;
+    const status = await onApplyFix(code);
+    setApplyStatus(status);
+    setTimeout(() => setApplyStatus(null), 1500);
+  }, [code, onApplyFix]);
+
+  const applyLabel =
+    applyStatus === 'copied'
+      ? '✓ 已复制'
+      : applyStatus === 'missing-terminal'
+        ? '先打开终端'
+        : applyStatus === 'copy-failed'
+          ? '复制失败'
+          : '▶ 应用';
 
   return (
     <div className={styles.codeHeader}>
@@ -66,10 +84,10 @@ function CodeHeader({
         </button>
         {onApplyFix && (
           <button
-            className={clsx(styles.codeActionBtn, styles.applyBtn)}
-            onClick={() => onApplyFix(code)}
+            className={clsx(styles.codeActionBtn, styles.applyBtn, applyStatus && styles.copied)}
+            onClick={handleApplyFix}
           >
-            ▶ 应用
+            {applyLabel}
           </button>
         )}
       </div>
@@ -78,7 +96,7 @@ function CodeHeader({
 }
 
 /** Markdown 代码块渲染器（Cursor 风格） */
-function createMarkdownComponents(onApplyFix?: (code: string) => void) {
+function createMarkdownComponents(onApplyFix?: (code: string) => Promise<ApplyFixStatus>) {
   return {
     code({ className, children, ...props }: React.HTMLAttributes<HTMLElement>) {
       const match = /language-(\w+)/.exec(className ?? '');
@@ -113,7 +131,7 @@ const MessageItem = memo(function MessageItem({
 }: {
   message: AiMessage;
   onToolAction?: (toolCallId: string, action: ToolConfirmAction) => void;
-  onApplyFix?: (code: string) => void;
+  onApplyFix?: (code: string) => Promise<ApplyFixStatus>;
 }) {
   const isUser = message.role === 'user';
   const isTool = message.role === 'tool';
@@ -247,18 +265,12 @@ function ChatMessages({ onToolAction }: ChatMessagesProps) {
 
   // Apply Fix：当前版本先复制代码，由用户确认后粘贴执行。
   const handleApplyFix = useCallback(
-    (code: string) => {
+    async (code: string): Promise<ApplyFixStatus> => {
       if (!activeId) {
-        showToast('info', '请先打开一个终端');
-        return;
+        return 'missing-terminal';
       }
-      copyToClipboard(code).then((ok) => {
-        if (ok) {
-          showToast('success', '代码已复制，可粘贴到当前终端执行');
-        } else {
-          showToast('error', '复制失败，请手动选择代码');
-        }
-      });
+      const ok = await copyToClipboard(code);
+      return ok ? 'copied' : 'copy-failed';
     },
     [activeId]
   );

@@ -5,7 +5,6 @@ import { getConnectionCredentialNotice, isConnectionReady } from './connection-t
 import ConnectionGroup from './ConnectionGroup';
 import ConnectionItem from './ConnectionItem';
 import NewConnectionModal from './NewConnectionModal';
-import { showToast } from '../../shared/components/Toast';
 import styles from './ConnectionList.module.css';
 
 const UNGROUPED_ID = '__ungrouped__';
@@ -58,11 +57,16 @@ function getNextGroupName(groups: { groupName: string }[]) {
   return `${baseName} ${index}`;
 }
 
+function getErrorMessage(err: unknown) {
+  return err instanceof Error ? err.message : String(err);
+}
+
 function ConnectionList() {
   const {
     connections,
     groups: connectionGroups,
     loading,
+    loadError,
     connectingId,
     selectedId,
     searchQuery,
@@ -86,6 +90,7 @@ function ConnectionList() {
   const [modalCredentialNotice, setModalCredentialNotice] = useState('');
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [backupMenuOpen, setBackupMenuOpen] = useState(false);
+  const [actionError, setActionError] = useState('');
   const backupMenuRef = useRef<HTMLDivElement>(null);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const contextMenuRef = useRef<HTMLDivElement>(null);
@@ -145,6 +150,7 @@ function ConnectionList() {
   );
 
   const handleEdit = useCallback((conn: ServerConnection, notice = '') => {
+    setActionError('');
     setEditing(conn);
     setModalCredentialNotice(notice);
     setModalOpen(true);
@@ -165,7 +171,9 @@ function ConnectionList() {
         return;
       }
       if (conn.status !== 1) {
-        connectToServer(conn.connectionId);
+        connectToServer(conn.connectionId).catch((err: unknown) => {
+          setActionError(`连接失败：${getErrorMessage(err)}`);
+        });
       }
     },
     [connectToServer, handleCredentialRequired, selectConnection]
@@ -179,13 +187,16 @@ function ConnectionList() {
         return;
       }
       if (conn.status !== 1) {
-        void connectToServer(conn.connectionId);
+        connectToServer(conn.connectionId).catch((err: unknown) => {
+          setActionError(`连接失败：${getErrorMessage(err)}`);
+        });
       }
     },
     [connectToServer, handleCredentialRequired, selectConnection]
   );
 
   const handleNew = useCallback((groupId?: string) => {
+    setActionError('');
     setEditing(null);
     setModalCredentialNotice('');
     setModalInitialValues(groupId ? { groupId } : {});
@@ -194,42 +205,62 @@ function ConnectionList() {
 
   const handleDelete = useCallback(
     async (conn: ServerConnection) => {
-      if (conn.status === 1) {
-        await disconnectFromServer(conn.connectionId);
+      try {
+        setActionError('');
+        if (conn.status === 1) {
+          await disconnectFromServer(conn.connectionId);
+        }
+        await removeConnection(conn.connectionId);
+      } catch (err) {
+        setActionError(`删除连接失败：${getErrorMessage(err)}`);
       }
-      await removeConnection(conn.connectionId);
     },
     [disconnectFromServer, removeConnection]
   );
 
   const handleClone = useCallback(
     async (conn: ServerConnection) => {
-      await addConnection({
-        connectionName: `${conn.connectionName} (copy)`,
-        host: conn.host,
-        port: conn.port,
-        username: conn.username,
-        authType: conn.authType,
-        credentialKind: conn.credentialKind,
-        executionTarget: conn.executionTarget,
-        remoteInitialPath: conn.remoteInitialPath || '',
-        password: '',
-        groupId: conn.groupId ?? undefined,
-        remark: conn.remark || '',
-      });
+      try {
+        setActionError('');
+        await addConnection({
+          connectionName: `${conn.connectionName} (copy)`,
+          host: conn.host,
+          port: conn.port,
+          username: conn.username,
+          authType: conn.authType,
+          credentialKind: conn.credentialKind,
+          executionTarget: conn.executionTarget,
+          remoteInitialPath: conn.remoteInitialPath || '',
+          password: '',
+          groupId: conn.groupId ?? undefined,
+          remark: conn.remark || '',
+        });
+      } catch (err) {
+        setActionError(`克隆连接失败：${getErrorMessage(err)}`);
+      }
     },
     [addConnection]
   );
 
   const handleCreateGroup = useCallback(async () => {
-    const group = await addGroup(getNextGroupName(connectionGroups));
-    setEditingGroupId(group.groupId);
+    try {
+      setActionError('');
+      const group = await addGroup(getNextGroupName(connectionGroups));
+      setEditingGroupId(group.groupId);
+    } catch (err) {
+      setActionError(`创建分组失败：${getErrorMessage(err)}`);
+    }
   }, [addGroup, connectionGroups]);
 
   const handleRenameGroup = useCallback(
     async (groupId: string, groupName: string) => {
-      await renameGroup(groupId, groupName);
-      setEditingGroupId(null);
+      try {
+        setActionError('');
+        await renameGroup(groupId, groupName);
+        setEditingGroupId(null);
+      } catch (err) {
+        setActionError(`重命名分组失败：${getErrorMessage(err)}`);
+      }
     },
     [renameGroup]
   );
@@ -242,15 +273,15 @@ function ConnectionList() {
         return;
       }
       if (!window.confirm(`确定删除分组「${groupName}」吗？`)) return;
-      await removeGroup(groupId);
+      try {
+        setActionError('');
+        await removeGroup(groupId);
+      } catch (err) {
+        setActionError(`删除分组失败：${getErrorMessage(err)}`);
+      }
     },
     [removeGroup]
   );
-
-  const showBackupUnavailable = useCallback(() => {
-    setBackupMenuOpen(false);
-    showToast('info', '备份与恢复功能尚未开放');
-  }, []);
 
   const handleModalClose = useCallback(() => {
     setModalOpen(false);
@@ -286,6 +317,16 @@ function ConnectionList() {
       </div>
 
       {/* Connection List */}
+      {(loadError || actionError) && (
+        <div className={styles.inlineError}>
+          <span>{actionError || loadError}</span>
+          {loadError && (
+            <button type="button" onClick={() => void loadConnections()}>
+              重试
+            </button>
+          )}
+        </div>
+      )}
       <div
         className={styles.scrollContent}
         onContextMenu={(e) => {
@@ -346,7 +387,12 @@ function ConnectionList() {
                   onConnect={() => handleConnect(conn)}
                   onEdit={() => handleEdit(conn)}
                   onDelete={() => handleDelete(conn)}
-                  onDisconnect={() => disconnectFromServer(conn.connectionId)}
+                  onDisconnect={() => {
+                    setActionError('');
+                    disconnectFromServer(conn.connectionId).catch((err: unknown) => {
+                      setActionError(`断开连接失败：${getErrorMessage(err)}`);
+                    });
+                  }}
                   onClone={() => handleClone(conn)}
                 />
               ))}
@@ -369,7 +415,7 @@ function ConnectionList() {
           {backupMenuOpen && (
             <div className={styles.backupMenu}>
               <div className={styles.backupMenuHeader}>备份与恢复</div>
-              <button className={styles.backupMenuItem} onClick={showBackupUnavailable}>
+              <button className={styles.backupMenuItem} disabled title="备份与恢复功能尚未开放">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                   <polyline points="7 10 12 15 17 10" />
@@ -377,7 +423,7 @@ function ConnectionList() {
                 </svg>
                 导入连接…
               </button>
-              <button className={styles.backupMenuItem} onClick={showBackupUnavailable}>
+              <button className={styles.backupMenuItem} disabled title="备份与恢复功能尚未开放">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                   <polyline points="17 8 12 3 7 8" />
@@ -386,7 +432,7 @@ function ConnectionList() {
                 导出连接…
               </button>
               <div className={styles.menuSeparator} />
-              <button className={styles.backupMenuItem} onClick={showBackupUnavailable}>
+              <button className={styles.backupMenuItem} disabled title="备份与恢复功能尚未开放">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <line x1="4" y1="6" x2="20" y2="6" />
                   <line x1="4" y1="12" x2="20" y2="12" />
