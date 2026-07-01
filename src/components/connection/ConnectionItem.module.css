@@ -186,6 +186,14 @@
   flex-shrink: 0;
 }
 
+.errorDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-red);
+  flex-shrink: 0;
+}
+
 /* ---- Online Dot (right side) ---- */
 .onlineDot {
   width: 10px;

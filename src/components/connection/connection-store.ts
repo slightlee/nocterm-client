@@ -39,6 +39,8 @@ interface ConnectionState {
   connectToServer: (id: string) => Promise<void>;
   disconnectFromServer: (id: string) => Promise<void>;
   markConnectionDisconnected: (id: string) => void;
+  setConnectionLastError: (id: string, message: string) => void;
+  clearConnectionLastError: (id: string) => void;
 }
 
 export const useConnectionStore = create<ConnectionState>()((set, get) => ({
@@ -76,7 +78,18 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
       ]);
       const { expandedGroups, groupsInitialized } = get();
       if (groupsInitialized) {
-        set({ connections, groups, loading: false, loadError: '' });
+        const currentConnections = get().connections;
+        set({
+          connections: connections.map((connection) => ({
+            ...connection,
+            lastError:
+              currentConnections.find((item) => item.connectionId === connection.connectionId)
+                ?.lastError ?? null,
+          })),
+          groups,
+          loading: false,
+          loadError: '',
+        });
         return;
       }
 
@@ -108,6 +121,9 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
   editConnection: async (dto) => {
     await saveLocalConnection(dto);
     await get().loadConnections();
+    if (dto.connectionId) {
+      get().clearConnectionLastError(dto.connectionId);
+    }
   },
 
   removeConnection: async (id) => {
@@ -155,7 +171,7 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
     set({ connectingId: id });
     set((state) => ({
       connections: state.connections.map((item) =>
-        item.connectionId === id ? { ...item, status: 1 } : item
+        item.connectionId === id ? { ...item, status: 1, lastError: null } : item
       ),
     }));
     set({ connectingId: null });
@@ -173,6 +189,22 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
     set((state) => ({
       connections: state.connections.map((item) =>
         item.connectionId === id ? { ...item, status: 0 } : item
+      ),
+    }));
+  },
+
+  setConnectionLastError: (id, message) => {
+    set((state) => ({
+      connections: state.connections.map((item) =>
+        item.connectionId === id ? { ...item, status: 0, lastError: message } : item
+      ),
+    }));
+  },
+
+  clearConnectionLastError: (id) => {
+    set((state) => ({
+      connections: state.connections.map((item) =>
+        item.connectionId === id ? { ...item, lastError: null } : item
       ),
     }));
   },

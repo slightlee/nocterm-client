@@ -167,6 +167,8 @@ function TerminalTabs() {
   const setCwd = useTerminalStore((s) => s.setCwd);
   const disconnectFromServer = useConnectionStore((s) => s.disconnectFromServer);
   const markConnectionDisconnected = useConnectionStore((s) => s.markConnectionDisconnected);
+  const setConnectionLastError = useConnectionStore((s) => s.setConnectionLastError);
+  const clearConnectionLastError = useConnectionStore((s) => s.clearConnectionLastError);
   const mountedRef = useRef(false);
   const terminalRefsMap = useRef<Map<string, TerminalHandle>>(new Map());
   const pendingOpenRef = useRef<Map<string, OpenToken>>(new Map());
@@ -261,9 +263,9 @@ function TerminalTabs() {
       const handle = terminalRefsMap.current.get(connectionId);
       handle?.write(data);
       setWsStatus(connectionId, 'error');
-      markConnectionDisconnected(connectionId);
+      setConnectionLastError(connectionId, message);
     },
-    [markConnectionDisconnected, setWsStatus]
+    [setConnectionLastError, setWsStatus]
   );
 
   /** 重建终端连接（终端不存在时创建新终端） */
@@ -286,6 +288,9 @@ function TerminalTabs() {
         return;
       }
 
+      if (session.kind === 'remote') {
+        clearConnectionLastError(connectionId);
+      }
       setWsStatus(connectionId, 'connecting');
       const token = Symbol(connectionId);
       pendingOpenRef.current.set(connectionId, token);
@@ -343,6 +348,7 @@ function TerminalTabs() {
     },
     [
       clearPendingOpen,
+      clearConnectionLastError,
       isOpenCurrent,
       localTerminalEventsReady,
       setTerminalId,
@@ -551,6 +557,7 @@ function TerminalTabs() {
       if (session.wsStatus !== 'open') {
         setWsStatus(session.connectionId, 'open');
       }
+      clearConnectionLastError(session.connectionId);
       appendOutputBuffer(session.connectionId, data);
       terminalRefsMap.current.get(session.connectionId)?.write(data);
       scheduleCwdParse(session.connectionId, data);
@@ -578,6 +585,12 @@ function TerminalTabs() {
       markConnectionDisconnected(session.connectionId);
       const handle = terminalRefsMap.current.get(session.connectionId);
       const message = resolveSshDisconnectMessage(readOutputBuffer(session.connectionId), 'closed');
+      if (message.title !== '连接已断开') {
+        setConnectionLastError(
+          session.connectionId,
+          message.detail ? `${message.title}：${message.detail}` : message.title
+        );
+      }
       const visibleMessage = formatSshDisconnectMessage(message);
       appendOutputBuffer(session.connectionId, visibleMessage);
       handle?.write(visibleMessage);
@@ -601,7 +614,14 @@ function TerminalTabs() {
       unlistenOutput?.();
       unlistenExit?.();
     };
-  }, [markConnectionDisconnected, scheduleCwdParse, setTerminalId, setWsStatus]);
+  }, [
+    clearConnectionLastError,
+    markConnectionDisconnected,
+    scheduleCwdParse,
+    setConnectionLastError,
+    setTerminalId,
+    setWsStatus,
+  ]);
 
   useEffect(() => {
     const handleAppendOutput = (event: Event) => {

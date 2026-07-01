@@ -26,6 +26,8 @@ export interface ServerConnection {
   remoteInitialPath?: string | null;
   /** 分组内排序权重 */
   sortOrder?: number | null;
+  /** 最近一次连接失败信息，仅保留在当前客户端内存状态 */
+  lastError?: string | null;
   /** 凭据状态 */
   credentialStatus?: 'missing' | 'backend_saved' | 'metadata_only' | 'bound';
   /** 本机凭据类型 */

@@ -137,6 +137,7 @@ function ConnectionItem({
   const address = `${connection.host}:${connection.port}`;
   const ready = isConnectionReady(connection);
   const readinessTitle = getConnectionReadinessMessage(connection);
+  const lastErrorTitle = connection.lastError ? `最近连接失败：${connection.lastError}` : '';
 
   const handleCopyAddress = useCallback(() => {
     void navigator.clipboard.writeText(address);
@@ -225,7 +226,7 @@ function ConnectionItem({
           if (event.button !== 0) return;
           onDragPointerDown?.(event);
         }}
-        title={`${connection.connectionName}\n${connection.username}@${address}\n${readinessTitle}`}
+        title={`${connection.connectionName}\n${connection.username}@${address}\n${lastErrorTitle || readinessTitle}`}
       >
         <div className={`${styles.iconContainer} ${styles[color]}`}>{icon}</div>
         <div className={styles.itemInfo}>
@@ -241,12 +242,15 @@ function ConnectionItem({
             </span>
           )}
         </div>
-        {!ready && (
+        {!ready && !connection.lastError && (
           <span
             className={styles.readinessDot}
             title={readinessTitle}
             aria-label={readinessTitle}
           />
+        )}
+        {connection.lastError && !isConnected && (
+          <span className={styles.errorDot} title={lastErrorTitle} aria-label={lastErrorTitle} />
         )}
         {isConnected && <span className={styles.onlineDot} aria-label="已连接" />}
       </div>

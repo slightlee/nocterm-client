@@ -142,6 +142,7 @@ function ConnectionList() {
     loadConnections,
     selectConnection,
     connectToServer,
+    setConnectionLastError,
     disconnectFromServer,
     removeConnection,
     moveConnection,
@@ -395,12 +396,14 @@ function ConnectionList() {
       }
       if (conn.status !== 1) {
         connectToServer(conn.connectionId).catch((err: unknown) => {
+          const message = getErrorMessage(err);
           setActionMessage('');
-          setActionError(`连接失败：${getErrorMessage(err)}`);
+          setActionError(`连接失败：${message}`);
+          setConnectionLastError(conn.connectionId, message);
         });
       }
     },
-    [connectToServer, handleCredentialRequired, selectConnection]
+    [connectToServer, handleCredentialRequired, selectConnection, setConnectionLastError]
   );
 
   const handleConnect = useCallback(
@@ -412,12 +415,14 @@ function ConnectionList() {
       }
       if (conn.status !== 1) {
         connectToServer(conn.connectionId).catch((err: unknown) => {
+          const message = getErrorMessage(err);
           setActionMessage('');
-          setActionError(`连接失败：${getErrorMessage(err)}`);
+          setActionError(`连接失败：${message}`);
+          setConnectionLastError(conn.connectionId, message);
         });
       }
     },
-    [connectToServer, handleCredentialRequired, selectConnection]
+    [connectToServer, handleCredentialRequired, selectConnection, setConnectionLastError]
   );
 
   const handleNew = useCallback((groupId?: string) => {
