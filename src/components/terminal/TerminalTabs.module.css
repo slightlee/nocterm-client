@@ -1,6 +1,6 @@
 /* ========================================
  * TerminalTabs — 终端 Tab 容器
- * Design System spec: 38px tab height, terminal colors
+ * Design System spec: compact tab height, terminal colors
  * ======================================== */
 
 .container {
@@ -17,8 +17,8 @@
   height: var(--layout-tab);
   background: var(--term-panel);
   border-bottom: 1px solid var(--term-border);
-  padding: 6px 10px 6px 12px;
-  gap: 10px;
+  padding: 6px 9px 6px 10px;
+  gap: 8px;
   overflow: hidden;
   flex-shrink: 0;
   user-select: none;
@@ -28,10 +28,10 @@
 .tab {
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 38px;
-  min-width: 150px;
-  padding: 0 12px;
+  gap: 7px;
+  height: 34px;
+  min-width: 142px;
+  padding: 0 11px;
   border: 1px solid var(--term-border);
   border-radius: var(--radius-md);
   cursor: pointer;
@@ -43,7 +43,7 @@
   white-space: nowrap;
   flex-shrink: 0;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 550;
   color: var(--term-muted);
   background: var(--term-panel);
 }
@@ -54,8 +54,8 @@
 }
 
 .tab svg {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   flex-shrink: 0;
 }
 
@@ -123,7 +123,7 @@
 .remoteTabTrack {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: max-content;
   min-width: 100%;
   user-select: none;
@@ -171,18 +171,18 @@
 }
 
 .localTerminalButton {
-  height: 38px;
-  min-width: 150px;
-  padding: 0 14px;
+  height: 34px;
+  min-width: 142px;
+  padding: 0 12px;
   border: 1px solid var(--term-border);
   border-radius: var(--radius-md);
   background: var(--term-panel);
   color: var(--term-muted);
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 550;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
@@ -211,8 +211,8 @@
 }
 
 .localTerminalButton svg {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   stroke: currentColor;
   stroke-width: 2;
   fill: none;
@@ -220,9 +220,9 @@
 }
 
 .newLocalTabButton {
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
   padding: 0;
   border: 0;
   border-radius: 10px;
@@ -242,8 +242,8 @@
 }
 
 .newLocalTabButton svg {
-  width: 22px;
-  height: 22px;
+  width: 19px;
+  height: 19px;
   stroke: currentColor;
   stroke-width: 1.9;
   fill: none;
@@ -251,9 +251,9 @@
 
 /* ---- Panel Toggle Button ---- */
 .panelToggle {
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
   padding: 0;
   border: 0;
   border-radius: 10px;
@@ -286,8 +286,8 @@
 }
 
 .toggleIcon {
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
   display: block;
   flex: none;
   background: currentColor;

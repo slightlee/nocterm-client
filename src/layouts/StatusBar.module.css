@@ -52,10 +52,6 @@
   background: var(--accent-red);
 }
 
-.muted {
-  background: var(--term-muted);
-}
-
 .sessionName {
   color: var(--term-text);
   font-weight: 600;

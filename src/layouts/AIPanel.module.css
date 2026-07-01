@@ -22,8 +22,8 @@
 
 /* ---- Header ---- */
 .header {
-  height: 52px;
-  padding: 0 16px;
+  height: 48px;
+  padding: 0 14px;
   background: var(--bg-primary);
   border-bottom: 1px solid var(--border-secondary);
   display: flex;
@@ -35,14 +35,14 @@
 .headerTitle {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   color: var(--text-primary);
   min-width: 0;
 }
 
 .logo {
-  width: 36px;
-  height: 36px;
+  width: 26px;
+  height: 26px;
   display: block;
   flex-shrink: 0;
   object-fit: contain;
@@ -50,21 +50,21 @@
 
 .titleText {
   min-width: 0;
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.1;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
   letter-spacing: 0;
   white-space: nowrap;
 }
 
 .headerActions {
   display: flex;
-  gap: 6px;
+  gap: 4px;
 }
 
 .headerBtn {
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -82,8 +82,8 @@
 }
 
 .headerBtn svg {
-  width: 21px;
-  height: 21px;
+  width: 19px;
+  height: 19px;
   stroke: currentColor;
   fill: none;
   stroke-width: 1.75;
