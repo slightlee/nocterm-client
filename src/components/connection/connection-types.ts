@@ -4,6 +4,17 @@ export type AuthType = 1 | 2;
 /** SSH 认证凭据类型。 */
 export type CredentialKind = 'password' | 'private_key' | 'ssh_agent';
 
+/** 连接列表图标。 */
+export type ConnectionIcon =
+  | 'server'
+  | 'cloud'
+  | 'database'
+  | 'terminal'
+  | 'web'
+  | 'build'
+  | 'cache'
+  | 'storage';
+
 /** 服务器连接配置 */
 export interface ServerConnection {
   connectionId: string;
@@ -24,6 +35,8 @@ export interface ServerConnection {
   executionTarget?: 'remote_terminal';
   /** 连接后进入的远程初始路径 */
   remoteInitialPath?: string | null;
+  /** 连接列表图标 */
+  icon?: ConnectionIcon | null;
   /** 分组内排序权重 */
   sortOrder?: number | null;
   /** 最近一次连接失败信息，仅保留在当前客户端内存状态 */
@@ -47,6 +60,7 @@ export interface ConnectionSaveDTO {
   credentialKind?: CredentialKind;
   executionTarget?: 'remote_terminal';
   remoteInitialPath?: string;
+  icon?: ConnectionIcon;
   sortOrder?: number;
   password?: string;
   privateKey?: string;
@@ -87,6 +101,7 @@ export interface LocalConnectionProfile {
   syncMode: 'local_only';
   executionTarget: 'remote_terminal';
   remoteInitialPath?: string | null;
+  icon?: ConnectionIcon | null;
   sortOrder?: number | null;
   updatedAt: number;
 }

@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import type { ServerConnection } from './connection-types';
 import { getConnectionReadinessMessage, isConnectionReady } from './connection-types';
+import { getConnectionIconOption } from './connection-icons';
 import ContextMenu from '../../shared/components/ContextMenu';
 import type { ContextMenuItem } from '../../shared/components/ContextMenu';
 import styles from './ConnectionItem.module.css';
@@ -21,101 +22,6 @@ interface ConnectionItemProps {
   onDragPointerDown?: (event: React.PointerEvent<HTMLDivElement>) => void;
 }
 
-/** 根据连接名称/主机判断图标颜色和类型 */
-function getIconStyle(conn: ServerConnection): { color: string; icon: React.ReactNode } {
-  const name = (conn.connectionName || '').toLowerCase();
-  const host = (conn.host || '').toLowerCase();
-
-  // 生产环境 → 红色云朵
-  if (/prod|生产|production/.test(name)) {
-    return {
-      color: 'red',
-      icon: (
-        <svg viewBox="0 0 24 24">
-          <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
-        </svg>
-      ),
-    };
-  }
-
-  // 数据库 → 橙色
-  if (/db|mysql|redis|数据库/.test(name) || /db|mysql|redis/.test(host)) {
-    return {
-      color: 'orange',
-      icon: (
-        <svg viewBox="0 0 24 24">
-          <ellipse cx="12" cy="6" rx="7" ry="3" />
-          <path d="M5 6v10c0 1.7 3.1 3 7 3s7-1.3 7-3V6" />
-          <path d="M5 11c0 1.7 3.1 3 7 3s7-1.3 7-3" />
-        </svg>
-      ),
-    };
-  }
-
-  // 构建/CI → 蓝色
-  if (/build|ci|jenkins|构建/.test(name)) {
-    return {
-      color: 'blue',
-      icon: (
-        <svg viewBox="0 0 24 24">
-          <rect x="4" y="5" width="16" height="11" rx="2" />
-          <path d="M9 20h6M12 16v4" />
-        </svg>
-      ),
-    };
-  }
-
-  // 测试环境 → 绿色显示器
-  if (/test|测试/.test(name)) {
-    return {
-      color: 'green',
-      icon: (
-        <svg viewBox="0 0 24 24">
-          <rect x="4" y="5" width="16" height="11" rx="2" />
-          <path d="M9 20h6M12 16v4" />
-        </svg>
-      ),
-    };
-  }
-
-  // 本地终端 → 紫色终端
-  if (/本地|local|终端/.test(name)) {
-    return {
-      color: 'purple',
-      icon: (
-        <svg viewBox="0 0 24 24">
-          <polyline points="4 17 10 11 4 5" />
-          <line x1="12" y1="19" x2="20" y2="19" />
-        </svg>
-      ),
-    };
-  }
-
-  // 博客 → 橙色地球
-  if (/blog|博客/.test(name)) {
-    return {
-      color: 'orange',
-      icon: (
-        <svg viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
-        </svg>
-      ),
-    };
-  }
-
-  // 默认 → 蓝色服务器
-  return {
-    color: 'blue',
-    icon: (
-      <svg viewBox="0 0 24 24">
-        <rect x="5" y="4" width="14" height="16" rx="2" />
-        <path d="M8 8h4M8 13h2" />
-      </svg>
-    ),
-  };
-}
-
 function ConnectionItem({
   connection,
   connecting,
@@ -133,7 +39,7 @@ function ConnectionItem({
 }: ConnectionItemProps) {
   const isConnected = connection.status === 1;
 
-  const { color, icon } = getIconStyle(connection);
+  const iconOption = getConnectionIconOption(connection.icon);
   const address = `${connection.host}:${connection.port}`;
   const ready = isConnectionReady(connection);
   const readinessTitle = getConnectionReadinessMessage(connection);
@@ -228,7 +134,9 @@ function ConnectionItem({
         }}
         title={`${connection.connectionName}\n${connection.username}@${address}\n${lastErrorTitle || readinessTitle}`}
       >
-        <div className={`${styles.iconContainer} ${styles[color]}`}>{icon}</div>
+        <div className={`${styles.iconContainer} ${styles[iconOption.color]}`}>
+          {iconOption.icon}
+        </div>
         <div className={styles.itemInfo}>
           <span className={styles.itemName}>{connection.connectionName}</span>
           {connecting ? (

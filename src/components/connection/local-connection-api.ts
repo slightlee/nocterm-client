@@ -10,6 +10,7 @@ import type {
   LocalConnectionProfile,
   ServerConnection,
 } from './connection-types';
+import { DEFAULT_CONNECTION_ICON, normalizeConnectionIcon } from './connection-icon-meta';
 
 const DEFAULT_GROUP_ID = 'default';
 const BACKUP_SCHEMA = 'nocterm.connection-backup';
@@ -34,6 +35,7 @@ function toLocalProfile(
     syncMode: 'local_only',
     executionTarget: 'remote_terminal',
     remoteInitialPath: connection.remoteInitialPath?.trim() || null,
+    icon: normalizeConnectionIcon(connection.icon),
     sortOrder: connection.sortOrder ?? null,
     updatedAt: Date.now(),
   };
@@ -157,6 +159,7 @@ function normalizeImportedBackup(value: unknown): ConnectionBackupFile {
         executionTarget: 'remote_terminal',
         remoteInitialPath:
           typeof item.remoteInitialPath === 'string' ? item.remoteInitialPath : null,
+        icon: normalizeConnectionIcon(item.icon),
         sortOrder: typeof item.sortOrder === 'number' ? item.sortOrder : null,
         updatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : Date.now(),
       },
@@ -217,6 +220,7 @@ async function sshConfigBlockToConnections(
       groupId,
       executionTarget: 'remote_terminal',
       remoteInitialPath: '',
+      icon: DEFAULT_CONNECTION_ICON,
       remark: `从 ${sourcePath} 导入`,
     });
   }
@@ -262,6 +266,7 @@ function toServerConnection(
     syncMode: 'local_only',
     executionTarget: 'remote_terminal',
     remoteInitialPath: profile.remoteInitialPath ?? null,
+    icon: normalizeConnectionIcon(profile.icon),
     sortOrder: profile.sortOrder ?? null,
     credentialKind: profileCredentialKind,
     credentialStatus:
@@ -445,6 +450,7 @@ export async function saveLocalConnection(dto: ConnectionSaveDTO): Promise<Serve
     ...dto,
     connectionId,
     groupId,
+    icon: dto.icon ?? existingProfile?.icon ?? DEFAULT_CONNECTION_ICON,
     sortOrder: dto.sortOrder ?? existingProfile?.sortOrder ?? Date.now(),
     executionTarget: 'remote_terminal',
   });

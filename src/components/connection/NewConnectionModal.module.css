@@ -124,6 +124,13 @@
   gap: 6px;
 }
 
+.nameIconRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px;
+  gap: 12px;
+  align-items: start;
+}
+
 .row2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -250,6 +257,125 @@
   box-shadow: 0 0 0 3px var(--accent-blue-soft);
 }
 
+/* ---- Icon picker ---- */
+.iconPicker {
+  position: relative;
+}
+
+.iconSelectButton {
+  width: 56px;
+  height: 38px;
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  padding: 0;
+  transition:
+    background var(--dur-fast),
+    border-color var(--dur-fast),
+    color var(--dur-fast),
+    box-shadow var(--dur-fast);
+}
+
+.iconSelectButton:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.iconSelectButton:focus-visible {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--accent-blue-soft);
+}
+
+.iconSelectButton svg:not(.iconChevron) {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.iconChevron {
+  width: 11px;
+  height: 11px;
+  color: var(--text-tertiary);
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.iconMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 30px);
+  gap: 5px;
+  width: 112px;
+  padding: 7px;
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+  box-shadow: var(--shadow-md);
+}
+
+.iconOption {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+  color: var(--text-tertiary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition:
+    background var(--dur-fast),
+    border-color var(--dur-fast),
+    color var(--dur-fast),
+    box-shadow var(--dur-fast);
+}
+
+.iconOption:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+}
+
+.iconOption:focus-visible {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--accent-blue-soft);
+}
+
+.iconOptionActive {
+  background: var(--accent-blue-soft);
+  border-color: var(--accent-blue);
+  color: var(--accent-blue);
+}
+
+.iconOption svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 /* ---- Eye toggle ---- */
 .eyeBtn {
   position: absolute;
@@ -323,8 +449,10 @@
 .segGroup {
   display: inline-flex;
   gap: 2px;
-  padding: 3px;
-  background: var(--bg-tertiary);
+  width: fit-content;
+  padding: 2px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-primary);
   border-radius: var(--radius-md);
 }
 
@@ -333,8 +461,8 @@
   background: transparent;
   cursor: pointer;
   border-radius: var(--radius-sm);
-  height: 30px;
-  padding: 0 12px;
+  height: 32px;
+  padding: 0 13px;
   font-size: 12px;
   font-weight: 600;
   color: var(--text-tertiary);
@@ -358,12 +486,13 @@
 
 .segBtn:hover {
   color: var(--text-secondary);
+  background: var(--bg-tertiary);
 }
 
 .segActive {
-  background: var(--bg-primary);
+  background: var(--bg-tertiary);
   color: var(--text-primary);
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
 }
 
 /* ---- Auth rows ---- */
@@ -521,5 +650,16 @@
   to {
     opacity: 1;
     transform: translate(-50%, -50%);
+  }
+}
+
+@media (width <= 560px) {
+  .nameIconRow {
+    grid-template-columns: 1fr;
+  }
+
+  .iconMenu {
+    right: auto;
+    left: 0;
   }
 }

@@ -1,8 +1,10 @@
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, useEffect, useRef, type FormEvent } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { useConnectionStore } from './connection-store';
 import { useFilePicker } from '../../shared/hooks/useFilePicker';
 import type { ServerConnection, ConnectionSaveDTO } from './connection-types';
+import { DEFAULT_CONNECTION_ICON } from './connection-icon-meta';
+import { CONNECTION_ICON_OPTIONS, getConnectionIconOption } from './connection-icons';
 import styles from './NewConnectionModal.module.css';
 
 type FieldErrors = Partial<Record<'connectionName' | 'host' | 'username' | 'privateKey', string>>;
@@ -25,6 +27,7 @@ const DEFAULT_FORM: ConnectionSaveDTO = {
   credentialKind: 'password',
   executionTarget: 'remote_terminal',
   remoteInitialPath: '',
+  icon: DEFAULT_CONNECTION_ICON,
   password: '',
   groupId: '',
   remark: '',
@@ -47,6 +50,8 @@ function NewConnectionModal({
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
+  const [iconPickerOpen, setIconPickerOpen] = useState(false);
+  const iconPickerRef = useRef<HTMLDivElement | null>(null);
   const { pickFile, fileInputRef } = useFilePicker({
     filters: [{ name: 'SSH Keys', extensions: ['pem', 'key', 'pub', 'txt', 'ppk'] }],
   });
@@ -82,6 +87,7 @@ function NewConnectionModal({
           editing.credentialKind ?? (editing.authType === 1 ? 'password' : 'private_key'),
         executionTarget: editing.executionTarget ?? 'remote_terminal',
         remoteInitialPath: editing.remoteInitialPath ?? '',
+        icon: editing.icon ?? DEFAULT_CONNECTION_ICON,
         sortOrder: editing.sortOrder ?? undefined,
         password: '',
         groupId: editing.groupId ?? fallbackGroupId,
@@ -92,12 +98,26 @@ function NewConnectionModal({
     }
     setFieldErrors({});
     setFormError('');
+    setIconPickerOpen(false);
     setKeyFileName(
       editing?.credentialKind === 'private_key' && editing.credentialStatus === 'bound'
         ? '已绑定本机私钥'
         : ''
     );
   }, [editing, groups, initialValues, open]);
+
+  useEffect(() => {
+    if (!iconPickerOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!iconPickerRef.current?.contains(event.target as Node)) {
+        setIconPickerOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [iconPickerOpen]);
 
   const updateField = <K extends keyof ConnectionSaveDTO>(key: K, value: ConnectionSaveDTO[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -166,6 +186,8 @@ function NewConnectionModal({
     }
   };
 
+  const selectedIcon = getConnectionIconOption(form.icon ?? DEFAULT_CONNECTION_ICON);
+
   return (
     <Dialog.Root open={open} onOpenChange={(v) => !v && onClose()}>
       <Dialog.Portal>
@@ -186,21 +208,65 @@ function NewConnectionModal({
 
           <div className={styles.modalBody}>
             <form className={styles.form} onSubmit={handleSubmit}>
-              {/* 名称 */}
-              <div className={styles.field}>
-                <label className={styles.label}>
-                  名称 <span className={styles.required}>*</span>
-                </label>
-                <input
-                  className={styles.input}
-                  type="text"
-                  placeholder="给这个连接起个名字"
-                  value={form.connectionName}
-                  onChange={(e) => updateField('connectionName', e.target.value)}
-                />
-                {fieldErrors.connectionName && (
-                  <div className={styles.fieldError}>{fieldErrors.connectionName}</div>
-                )}
+              {/* 名称 / 图标 */}
+              <div className={styles.nameIconRow}>
+                <div className={styles.field}>
+                  <label className={styles.label}>
+                    名称 <span className={styles.required}>*</span>
+                  </label>
+                  <input
+                    className={styles.input}
+                    type="text"
+                    placeholder="给这个连接起个名字"
+                    value={form.connectionName}
+                    onChange={(e) => updateField('connectionName', e.target.value)}
+                  />
+                  {fieldErrors.connectionName && (
+                    <div className={styles.fieldError}>{fieldErrors.connectionName}</div>
+                  )}
+                </div>
+                <div className={styles.field}>
+                  <label className={styles.label}>图标</label>
+                  <div ref={iconPickerRef} className={styles.iconPicker}>
+                    <button
+                      type="button"
+                      className={styles.iconSelectButton}
+                      title={selectedIcon.label}
+                      aria-label={`图标：${selectedIcon.label}`}
+                      aria-expanded={iconPickerOpen}
+                      onClick={() => setIconPickerOpen((value) => !value)}
+                    >
+                      {selectedIcon.icon}
+                      <svg className={styles.iconChevron} viewBox="0 0 24 24">
+                        <path d="m6 9 6 6 6-6" />
+                      </svg>
+                    </button>
+                    {iconPickerOpen && (
+                      <div className={styles.iconMenu}>
+                        {CONNECTION_ICON_OPTIONS.map((option) => (
+                          <button
+                            key={option.value}
+                            type="button"
+                            className={`${styles.iconOption} ${
+                              (form.icon ?? DEFAULT_CONNECTION_ICON) === option.value
+                                ? styles.iconOptionActive
+                                : ''
+                            }`}
+                            title={option.label}
+                            aria-label={option.label}
+                            aria-pressed={(form.icon ?? DEFAULT_CONNECTION_ICON) === option.value}
+                            onClick={() => {
+                              updateField('icon', option.value);
+                              setIconPickerOpen(false);
+                            }}
+                          >
+                            {option.icon}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
 
               {/* 主机 / 端口 */}
