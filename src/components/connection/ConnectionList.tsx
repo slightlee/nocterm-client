@@ -2,6 +2,13 @@ import { useEffect, useMemo, useCallback, useState, useRef } from 'react';
 import { useConnectionStore } from './connection-store';
 import type { ConnectionSaveDTO, ServerConnection } from './connection-types';
 import { getConnectionCredentialNotice, isConnectionReady } from './connection-types';
+import {
+  getConnectionSortValue,
+  UNGROUPED_ID,
+  UNGROUPED_NAME,
+  useConnectionDragSort,
+  type ConnectionGroupView,
+} from './useConnectionDragSort';
 import ConnectionGroup from './ConnectionGroup';
 import ConnectionItem from './ConnectionItem';
 import NewConnectionModal from './NewConnectionModal';
@@ -11,37 +18,6 @@ import {
   importLocalConnectionsFromFile,
 } from './local-connection-api';
 import styles from './ConnectionList.module.css';
-
-const UNGROUPED_ID = '__ungrouped__';
-const UNGROUPED_NAME = '未分组';
-
-interface ConnectionGroupView {
-  groupId: string;
-  groupName: string;
-  connections: ServerConnection[];
-}
-
-type DropPosition = 'before' | 'after' | 'end';
-
-interface DropTarget {
-  groupId: string;
-  connectionId?: string;
-  position: DropPosition;
-}
-
-interface DragState {
-  connectionId: string;
-  started: boolean;
-  startX: number;
-  startY: number;
-}
-
-const DRAG_START_THRESHOLD = 4;
-
-function getConnectionSortValue(connection: ServerConnection, fallbackIndex = 0) {
-  if (typeof connection.sortOrder === 'number') return connection.sortOrder;
-  return fallbackIndex * 1000;
-}
 
 /** 按后端分组信息组织连接列表 */
 function groupConnections(
@@ -98,35 +74,6 @@ function getErrorMessage(err: unknown) {
   return err instanceof Error ? err.message : String(err);
 }
 
-function resolveDropSortOrder(
-  connections: ServerConnection[],
-  draggingId: string,
-  targetConnectionId: string | undefined,
-  position: DropPosition
-) {
-  const list = connections.filter((connection) => connection.connectionId !== draggingId);
-  let insertIndex = list.length;
-
-  if (targetConnectionId && position !== 'end') {
-    const targetIndex = list.findIndex(
-      (connection) => connection.connectionId === targetConnectionId
-    );
-    if (targetIndex >= 0) {
-      insertIndex = position === 'before' ? targetIndex : targetIndex + 1;
-    }
-  }
-
-  const previous = list[insertIndex - 1];
-  const next = list[insertIndex];
-  const previousOrder = previous ? getConnectionSortValue(previous) : null;
-  const nextOrder = next ? getConnectionSortValue(next) : null;
-
-  if (previousOrder !== null && nextOrder !== null) return (previousOrder + nextOrder) / 2;
-  if (previousOrder !== null) return previousOrder + 1000;
-  if (nextOrder !== null) return nextOrder - 1000;
-  return Date.now();
-}
-
 function ConnectionList() {
   const {
     connections,
@@ -160,11 +107,6 @@ function ConnectionList() {
   const [backupMenuOpen, setBackupMenuOpen] = useState(false);
   const [actionError, setActionError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
-  const [dragState, setDragState] = useState<DragState | null>(null);
-  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
-  const dragStateRef = useRef<DragState | null>(null);
-  const dropTargetRef = useRef<DropTarget | null>(null);
-  const suppressNextClickRef = useRef(false);
   const backupMenuRef = useRef<HTMLDivElement>(null);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
   const contextMenuRef = useRef<HTMLDivElement>(null);
@@ -172,14 +114,6 @@ function ConnectionList() {
   useEffect(() => {
     loadConnections();
   }, [loadConnections]);
-
-  useEffect(() => {
-    dragStateRef.current = dragState;
-  }, [dragState]);
-
-  useEffect(() => {
-    dropTargetRef.current = dropTarget;
-  }, [dropTarget]);
 
   // Close backup menu on outside click
   useEffect(() => {
@@ -223,154 +157,27 @@ function ConnectionList() {
     () => groupConnections(filtered, connectionGroups),
     [connectionGroups, filtered]
   );
-  const visibleGroups = useMemo(() => {
-    if (!dragState?.started || groups.some((group) => group.groupId === UNGROUPED_ID)) {
-      return groups;
-    }
-    return [{ groupId: UNGROUPED_ID, groupName: UNGROUPED_NAME, connections: [] }, ...groups];
-  }, [dragState, groups]);
+
+  const handleDragMoveError = useCallback((message: string) => {
+    setActionMessage('');
+    setActionError(message);
+  }, []);
+
+  const { beginDrag, dragState, dropTarget, shouldSuppressClick, visibleGroups } =
+    useConnectionDragSort({
+      connections,
+      groups,
+      moveConnection,
+      onMoveError: handleDragMoveError,
+    });
 
   const handleClick = useCallback(
     (conn: ServerConnection) => {
-      if (suppressNextClickRef.current) {
-        suppressNextClickRef.current = false;
-        return;
-      }
+      if (shouldSuppressClick()) return;
       selectConnection(conn.connectionId);
     },
-    [selectConnection]
+    [selectConnection, shouldSuppressClick]
   );
-
-  const setCurrentDropTarget = useCallback((target: DropTarget | null) => {
-    dropTargetRef.current = target;
-    setDropTarget(target);
-  }, []);
-
-  const handleConnectionDrop = useCallback(
-    async (target: DropTarget) => {
-      const currentDrag = dragStateRef.current;
-      if (!currentDrag) return;
-      const source = connections.find(
-        (connection) => connection.connectionId === currentDrag.connectionId
-      );
-      const targetGroup = visibleGroups.find((group) => group.groupId === target.groupId);
-      if (!source || !targetGroup) return;
-
-      const nextGroupId = target.groupId === UNGROUPED_ID ? null : target.groupId;
-      const sortOrder = resolveDropSortOrder(
-        targetGroup.connections,
-        currentDrag.connectionId,
-        target.connectionId,
-        target.position
-      );
-
-      try {
-        setActionError('');
-        setActionMessage('');
-        await moveConnection(currentDrag.connectionId, nextGroupId, sortOrder);
-      } catch (err) {
-        setActionError(`移动连接失败：${getErrorMessage(err)}`);
-      } finally {
-        setDragState(null);
-        dragStateRef.current = null;
-        setCurrentDropTarget(null);
-      }
-    },
-    [connections, moveConnection, setCurrentDropTarget, visibleGroups]
-  );
-
-  const updateDropTargetFromPoint = useCallback(
-    (clientX: number, clientY: number) => {
-      const currentDrag = dragStateRef.current;
-      if (!currentDrag) return;
-      const element = document.elementFromPoint(clientX, clientY);
-      if (!(element instanceof HTMLElement)) {
-        setCurrentDropTarget(null);
-        return;
-      }
-
-      const item = element.closest<HTMLElement>('[data-connection-id]');
-      if (item) {
-        const connectionId = item.dataset.connectionId;
-        if (!connectionId || connectionId === currentDrag.connectionId) {
-          setCurrentDropTarget(null);
-          return;
-        }
-
-        const group = item.closest<HTMLElement>('[data-connection-group-id]');
-        const groupId = group?.dataset.connectionGroupId;
-        if (!groupId) {
-          setCurrentDropTarget(null);
-          return;
-        }
-
-        const rect = item.getBoundingClientRect();
-        setCurrentDropTarget({
-          groupId,
-          connectionId,
-          position: clientY < rect.top + rect.height / 2 ? 'before' : 'after',
-        });
-        return;
-      }
-
-      const group = element.closest<HTMLElement>('[data-connection-group-id]');
-      const groupId = group?.dataset.connectionGroupId;
-      setCurrentDropTarget(groupId ? { groupId, position: 'end' } : null);
-    },
-    [setCurrentDropTarget]
-  );
-
-  useEffect(() => {
-    if (!dragState) return;
-
-    const handlePointerMove = (event: PointerEvent) => {
-      const distance = Math.hypot(
-        event.clientX - dragState.startX,
-        event.clientY - dragState.startY
-      );
-      if (!dragState.started && distance < DRAG_START_THRESHOLD) return;
-
-      event.preventDefault();
-      if (!dragState.started) {
-        setDragState((current) => {
-          if (current?.connectionId !== dragState.connectionId) return current;
-          const next = { ...current, started: true };
-          dragStateRef.current = next;
-          return next;
-        });
-      }
-      updateDropTargetFromPoint(event.clientX, event.clientY);
-    };
-
-    const handlePointerUp = (event: PointerEvent) => {
-      const currentDrag = dragStateRef.current;
-      if (currentDrag?.started) {
-        updateDropTargetFromPoint(event.clientX, event.clientY);
-      }
-      const currentTarget = dropTargetRef.current;
-      if (currentDrag?.started && currentTarget) {
-        suppressNextClickRef.current = true;
-        void handleConnectionDrop(currentTarget);
-        return;
-      }
-      if (currentDrag?.started) {
-        suppressNextClickRef.current = true;
-      }
-      setDragState(null);
-      dragStateRef.current = null;
-      setCurrentDropTarget(null);
-    };
-
-    window.addEventListener('pointermove', handlePointerMove, { passive: false });
-    window.addEventListener('pointerup', handlePointerUp, { once: true });
-    window.addEventListener('pointercancel', handlePointerUp, { once: true });
-
-    return () => {
-      window.removeEventListener('pointermove', handlePointerMove);
-      window.removeEventListener('pointerup', handlePointerUp);
-      window.removeEventListener('pointercancel', handlePointerUp);
-    };
-  }, [dragState, handleConnectionDrop, setCurrentDropTarget, updateDropTargetFromPoint]);
 
   const handleEdit = useCallback((conn: ServerConnection, notice = '') => {
     setActionError('');
@@ -701,15 +508,7 @@ function ConnectionList() {
                   onDragPointerDown={(event) => {
                     setActionError('');
                     setActionMessage('');
-                    const nextDragState = {
-                      connectionId: conn.connectionId,
-                      started: false,
-                      startX: event.clientX,
-                      startY: event.clientY,
-                    };
-                    dragStateRef.current = nextDragState;
-                    setDragState(nextDragState);
-                    setCurrentDropTarget(null);
+                    beginDrag(conn.connectionId, event.clientX, event.clientY);
                     selectConnection(conn.connectionId);
                   }}
                 />
