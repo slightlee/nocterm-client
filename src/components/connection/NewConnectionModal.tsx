@@ -82,6 +82,7 @@ function NewConnectionModal({
           editing.credentialKind ?? (editing.authType === 1 ? 'password' : 'private_key'),
         executionTarget: editing.executionTarget ?? 'remote_terminal',
         remoteInitialPath: editing.remoteInitialPath ?? '',
+        sortOrder: editing.sortOrder ?? undefined,
         password: '',
         groupId: editing.groupId ?? fallbackGroupId,
         remark: editing.remark || '',

@@ -34,6 +34,7 @@ function toLocalProfile(
     syncMode: 'local_only',
     executionTarget: 'remote_terminal',
     remoteInitialPath: connection.remoteInitialPath?.trim() || null,
+    sortOrder: connection.sortOrder ?? null,
     updatedAt: Date.now(),
   };
 }
@@ -156,6 +157,7 @@ function normalizeImportedBackup(value: unknown): ConnectionBackupFile {
         executionTarget: 'remote_terminal',
         remoteInitialPath:
           typeof item.remoteInitialPath === 'string' ? item.remoteInitialPath : null,
+        sortOrder: typeof item.sortOrder === 'number' ? item.sortOrder : null,
         updatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : Date.now(),
       },
     ];
@@ -260,6 +262,7 @@ function toServerConnection(
     syncMode: 'local_only',
     executionTarget: 'remote_terminal',
     remoteInitialPath: profile.remoteInitialPath ?? null,
+    sortOrder: profile.sortOrder ?? null,
     credentialKind: profileCredentialKind,
     credentialStatus:
       profileCredentialKind === 'password'
@@ -433,10 +436,16 @@ export async function listLocalConnections(): Promise<ServerConnection[]> {
 export async function saveLocalConnection(dto: ConnectionSaveDTO): Promise<ServerConnection> {
   const connectionId = dto.connectionId || nextLocalId('conn');
   const groupId = dto.groupId || DEFAULT_GROUP_ID;
+  const existingProfile = dto.connectionId
+    ? (await listLocalConnectionProfiles()).find(
+        (profile) => profile.connectionId === dto.connectionId
+      )
+    : undefined;
   await upsertLocalConnectionProfile({
     ...dto,
     connectionId,
     groupId,
+    sortOrder: dto.sortOrder ?? existingProfile?.sortOrder ?? Date.now(),
     executionTarget: 'remote_terminal',
   });
   await upsertLocalCredentialBinding(connectionId, dto);
@@ -451,6 +460,22 @@ export async function saveLocalConnection(dto: ConnectionSaveDTO): Promise<Serve
 export async function removeLocalConnection(connectionId: string): Promise<void> {
   await deleteLocalConnectionProfile(connectionId);
   await deleteLocalCredentialBinding(connectionId);
+}
+
+export async function moveLocalConnection(
+  connectionId: string,
+  groupId: string | null,
+  sortOrder: number
+): Promise<void> {
+  const profiles = await listLocalConnectionProfiles();
+  const profile = profiles.find((item) => item.connectionId === connectionId);
+  if (!profile) throw new Error('连接配置不存在');
+  await upsertLocalConnectionProfile({
+    ...profile,
+    groupId,
+    sortOrder,
+    updatedAt: Date.now(),
+  });
 }
 
 export async function createLocalConnectionGroup(groupName: string): Promise<ConnectionGroup> {

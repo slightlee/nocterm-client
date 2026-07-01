@@ -24,6 +24,8 @@ export interface ServerConnection {
   executionTarget?: 'remote_terminal';
   /** 连接后进入的远程初始路径 */
   remoteInitialPath?: string | null;
+  /** 分组内排序权重 */
+  sortOrder?: number | null;
   /** 凭据状态 */
   credentialStatus?: 'missing' | 'backend_saved' | 'metadata_only' | 'bound';
   /** 本机凭据类型 */
@@ -43,6 +45,7 @@ export interface ConnectionSaveDTO {
   credentialKind?: CredentialKind;
   executionTarget?: 'remote_terminal';
   remoteInitialPath?: string;
+  sortOrder?: number;
   password?: string;
   privateKey?: string;
   privateKeyPath?: string;
@@ -82,6 +85,7 @@ export interface LocalConnectionProfile {
   syncMode: 'local_only';
   executionTarget: 'remote_terminal';
   remoteInitialPath?: string | null;
+  sortOrder?: number | null;
   updatedAt: number;
 }
 

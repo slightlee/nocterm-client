@@ -87,6 +87,8 @@ struct ConnectionProfile {
     execution_target: String,
     #[serde(default)]
     remote_initial_path: Option<String>,
+    #[serde(default)]
+    sort_order: Option<f64>,
     updated_at: u64,
 }
 

@@ -6,10 +6,15 @@
 .group {
   margin-top: 6px;
   position: relative;
+  border-radius: var(--radius-md);
 }
 
 .group:first-child {
   margin-top: 2px;
+}
+
+.group.dropActive {
+  background: var(--accent-blue-soft);
 }
 
 .groupHeader {

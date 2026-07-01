@@ -14,10 +14,34 @@
   transition: background var(--dur-fast) var(--ease-out);
   color: var(--text-primary);
   position: relative;
+  user-select: none;
 }
 
 .item:hover {
   background: var(--sidebar-item-hover);
+}
+
+.item.dragging {
+  opacity: 0.45;
+}
+
+.item.dropBefore::before,
+.item.dropAfter::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent-blue);
+}
+
+.item.dropBefore::before {
+  top: -2px;
+}
+
+.item.dropAfter::after {
+  bottom: -2px;
 }
 
 .item.selected {

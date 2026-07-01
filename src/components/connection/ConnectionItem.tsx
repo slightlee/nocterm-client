@@ -16,6 +16,9 @@ interface ConnectionItemProps {
   onDelete: () => void;
   onDisconnect: () => void;
   onClone: () => void;
+  dragging?: boolean;
+  dropPosition?: 'before' | 'after' | null;
+  onDragPointerDown?: (event: React.PointerEvent<HTMLDivElement>) => void;
 }
 
 /** 根据连接名称/主机判断图标颜色和类型 */
@@ -124,6 +127,9 @@ function ConnectionItem({
   onDelete,
   onDisconnect,
   onClone,
+  dragging = false,
+  dropPosition = null,
+  onDragPointerDown,
 }: ConnectionItemProps) {
   const isConnected = connection.status === 1;
 
@@ -205,9 +211,20 @@ function ConnectionItem({
   return (
     <ContextMenu items={menuItems}>
       <div
-        className={`${styles.item} ${connecting ? styles.loading : ''} ${selected ? styles.selected : ''}`}
+        data-connection-id={connection.connectionId}
+        className={`${styles.item} ${connecting ? styles.loading : ''} ${selected ? styles.selected : ''} ${dragging ? styles.dragging : ''} ${
+          dropPosition === 'before'
+            ? styles.dropBefore
+            : dropPosition === 'after'
+              ? styles.dropAfter
+              : ''
+        }`}
         onClick={onClick}
         onDoubleClick={onDoubleClick}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          onDragPointerDown?.(event);
+        }}
         title={`${connection.connectionName}\n${connection.username}@${address}\n${readinessTitle}`}
       >
         <div className={`${styles.iconContainer} ${styles[color]}`}>{icon}</div>

@@ -5,6 +5,7 @@ import {
   createLocalConnectionGroup,
   listLocalConnectionGroups,
   listLocalConnections,
+  moveLocalConnection,
   removeLocalConnection,
   removeLocalConnectionGroup,
   renameLocalConnectionGroup,
@@ -31,6 +32,7 @@ interface ConnectionState {
   addConnection: (dto: ConnectionSaveDTO) => Promise<string>;
   editConnection: (dto: ConnectionSaveDTO) => Promise<void>;
   removeConnection: (id: string) => Promise<void>;
+  moveConnection: (id: string, groupId: string | null, sortOrder: number) => Promise<void>;
   addGroup: (groupName: string) => Promise<ConnectionGroup>;
   renameGroup: (groupId: string, groupName: string) => Promise<void>;
   removeGroup: (groupId: string) => Promise<void>;
@@ -111,6 +113,11 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
   removeConnection: async (id) => {
     await removeLocalConnection(id);
     if (get().selectedId === id) set({ selectedId: null });
+    await get().loadConnections();
+  },
+
+  moveConnection: async (id, groupId, sortOrder) => {
+    await moveLocalConnection(id, groupId, sortOrder);
     await get().loadConnections();
   },
 

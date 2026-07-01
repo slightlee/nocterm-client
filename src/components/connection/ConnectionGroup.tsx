@@ -2,6 +2,7 @@ import { type ReactNode, useState, useCallback, useRef, useEffect } from 'react'
 import styles from './ConnectionGroup.module.css';
 
 interface ConnectionGroupProps {
+  groupId: string;
   name: string;
   count: number;
   expanded: boolean;
@@ -13,10 +14,12 @@ interface ConnectionGroupProps {
   onRenameCancel?: () => void;
   onExport?: () => void;
   onDelete?: () => void;
+  dropActive?: boolean;
   children: ReactNode;
 }
 
 function ConnectionGroup({
+  groupId,
   name,
   count,
   expanded,
@@ -28,6 +31,7 @@ function ConnectionGroup({
   onRenameCancel,
   onExport,
   onDelete,
+  dropActive = false,
   children,
 }: ConnectionGroupProps) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -96,7 +100,10 @@ function ConnectionGroup({
   }, [editing]);
 
   return (
-    <div className={styles.group}>
+    <div
+      data-connection-group-id={groupId}
+      className={`${styles.group} ${dropActive ? styles.dropActive : ''}`}
+    >
       <div
         className={styles.groupHeader}
         onClick={editing ? undefined : onToggle}
