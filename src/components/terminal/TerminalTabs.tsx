@@ -155,8 +155,13 @@ function formatSshDisconnectMessage(message: SshDisconnectMessage): string {
   return `${lines.join('')}\r\n`;
 }
 
+interface TerminalTabsProps {
+  /** 当前终端工作区是否可见。隐藏时保持会话挂载但暂停输入和 resize。 */
+  isVisible?: boolean;
+}
+
 /** 终端 Tab 容器，管理多 Tab 切换和输入分发 */
-function TerminalTabs() {
+function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
   const sessions = useTerminalStore((s) => s.sessions);
   const activeId = useTerminalStore((s) => s.activeId);
   const setActive = useTerminalStore((s) => s.setActive);
@@ -912,7 +917,8 @@ function TerminalTabs() {
                   session={s}
                   onSend={(data) => handleSend(s.connectionId, data)}
                   onResize={(cols, rows) => handleResize(s.connectionId, cols, rows)}
-                  isActive={s.connectionId === activeId}
+                  isActive={isVisible && s.connectionId === activeId}
+                  isVisible={isVisible}
                 />
               </ErrorBoundary>
             </div>

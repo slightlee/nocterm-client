@@ -14,6 +14,24 @@ import {
 
 const UNGROUPED_ID = '__ungrouped__';
 
+function mergeRuntimeConnectionState(
+  connections: ServerConnection[],
+  currentConnections: ServerConnection[]
+): ServerConnection[] {
+  return connections.map((connection) => {
+    const current = currentConnections.find(
+      (item) => item.connectionId === connection.connectionId
+    );
+    if (!current) return connection;
+
+    return {
+      ...connection,
+      status: current.status,
+      lastError: current.lastError ?? null,
+    };
+  });
+}
+
 interface ConnectionState {
   connections: ServerConnection[];
   groups: ConnectionGroup[];
@@ -80,12 +98,7 @@ export const useConnectionStore = create<ConnectionState>()((set, get) => ({
       if (groupsInitialized) {
         const currentConnections = get().connections;
         set({
-          connections: connections.map((connection) => ({
-            ...connection,
-            lastError:
-              currentConnections.find((item) => item.connectionId === connection.connectionId)
-                ?.lastError ?? null,
-          })),
+          connections: mergeRuntimeConnectionState(connections, currentConnections),
           groups,
           loading: false,
           loadError: '',

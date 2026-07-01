@@ -22,6 +22,8 @@ interface TerminalProps {
   onResize: (cols: number, rows: number) => void;
   /** 当前 Tab 是否活跃，非活跃 Tab 不监听键盘输入 */
   isActive: boolean;
+  /** 当前终端工作区是否可见 */
+  isVisible?: boolean;
 }
 
 /** 浮动按钮位置与待发送文本 */
@@ -32,7 +34,7 @@ interface FloatingState {
 }
 
 const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
-  { session, onSend, onResize, isActive },
+  { session, onSend, onResize, isActive, isVisible = true },
   ref
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -186,9 +188,9 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 切回 Tab 后重新计算尺寸，避免隐藏容器的旧尺寸污染 PTY
+  // 切回 Tab 或工作区重新显示后重新计算尺寸，避免隐藏容器的旧尺寸污染 PTY
   useEffect(() => {
-    if (!isActive) return;
+    if (!isActive || !isVisible) return;
     const resizeRaf = window.requestAnimationFrame(() => {
       fitAddonRef.current?.fit();
       const term = xtermRef.current;
@@ -197,7 +199,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
       }
     });
     return () => window.cancelAnimationFrame(resizeRaf);
-  }, [isActive, notifySizeIfChanged]);
+  }, [isActive, isVisible, notifySizeIfChanged]);
 
   // 选中文本 → 显示浮动按钮（mouseup 时一次性触发，避免拖动过程中多次回调）
   useEffect(() => {

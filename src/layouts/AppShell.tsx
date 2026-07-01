@@ -10,6 +10,8 @@ import Sidebar from './Sidebar';
 import AIPanel from './AIPanel';
 import StatusBar from './StatusBar';
 import { ConnectionList } from '../components/connection';
+import TerminalTabs from '../components/terminal/TerminalTabs';
+import { useTerminalBridge } from '../components/terminal/useTerminalBridge';
 import styles from './AppShell.module.css';
 
 /** 需要显示 Sidebar 的路由 */
@@ -29,9 +31,11 @@ function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const showSidebar = SIDEBAR_ROUTES.some((path) => location.pathname.startsWith(path));
+  const showConnections = location.pathname.startsWith('/connections');
 
   useTheme();
   useAutoCollapse();
+  useTerminalBridge();
   const handleTopWindowDrag = useTopWindowDrag();
 
   const {
@@ -72,7 +76,12 @@ function AppShell() {
 
       {/* 主工作区 — Tab 栏 + 终端 + 状态栏 */}
       <section className={styles.workspace}>
-        <Outlet />
+        <div
+          className={`${styles.terminalWorkspace} ${showConnections ? '' : styles.hiddenWorkspace}`}
+        >
+          <TerminalTabs isVisible={showConnections} />
+        </div>
+        {!showConnections && <Outlet />}
         <StatusBar />
       </section>
 
