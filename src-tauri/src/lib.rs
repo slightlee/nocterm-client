@@ -1,8 +1,8 @@
 use portable_pty::{native_pty_system, Child as PtyChild, CommandBuilder, MasterPty, PtySize};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
+use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::fs;
 use std::hash::{Hash, Hasher};
@@ -272,7 +272,8 @@ fn list_local_dir(path: Option<String>) -> Result<LocalDirectoryListing, String>
     }
 
     let mut entries = Vec::new();
-    for entry in fs::read_dir(&dir_path).map_err(|err| format!("读取本地目录失败: {err}"))? {
+    for entry in fs::read_dir(&dir_path).map_err(|err| format!("读取本地目录失败: {err}"))?
+    {
         let entry = entry.map_err(|err| format!("读取本地目录项失败: {err}"))?;
         let entry_path = entry.path();
         let metadata = entry
@@ -305,7 +306,9 @@ fn list_local_dir(path: Option<String>) -> Result<LocalDirectoryListing, String>
 
     Ok(LocalDirectoryListing {
         path: dir_path.to_string_lossy().to_string(),
-        parent: dir_path.parent().map(|path| path.to_string_lossy().to_string()),
+        parent: dir_path
+            .parent()
+            .map(|path| path.to_string_lossy().to_string()),
         entries,
     })
 }
@@ -382,9 +385,13 @@ done"#
         let Some(kind) = parts.next() else {
             continue;
         };
-        let size = parts
-            .next()
-            .and_then(|value| if value.is_empty() { None } else { value.parse::<u64>().ok() });
+        let size = parts.next().and_then(|value| {
+            if value.is_empty() {
+                None
+            } else {
+                value.parse::<u64>().ok()
+            }
+        });
         let modified_at = parts.next().and_then(|value| value.parse::<u64>().ok());
         entries.push(RemoteFileEntry {
             name: name.to_string(),
@@ -531,7 +538,10 @@ fn parent_remote_path(path: &str) -> Option<String> {
     if path.is_empty() || path == "/" {
         return None;
     }
-    let parent = path.rsplit_once('/').map(|(parent, _)| parent).unwrap_or("/");
+    let parent = path
+        .rsplit_once('/')
+        .map(|(parent, _)| parent)
+        .unwrap_or("/");
     if parent.is_empty() {
         Some("/".to_string())
     } else {
@@ -579,7 +589,9 @@ fn build_ssh_process_command(
     let mut secret_dir = None;
     let binding = binding.as_ref();
     if profile.auth_type == 1 {
-        return Err("SFTP 文件浏览暂不支持交互式密码认证；请为该连接绑定私钥或使用 SSH Agent".to_string());
+        return Err(
+            "SFTP 文件浏览暂不支持交互式密码认证；请为该连接绑定私钥或使用 SSH Agent".to_string(),
+        );
     }
     if let Some(binding) = binding {
         if let Some(key_path) = private_key_path_from_binding(binding) {
@@ -609,6 +621,99 @@ fn join_remote_path(dir: &str, name: &str) -> String {
     } else {
         format!("{}/{}", dir.trim_end_matches('/'), name)
     }
+}
+
+fn transfer_temp_name(name: &str, task_id: &str, suffix: &str) -> String {
+    format!(".{name}.nocterm-{task_id}.{suffix}")
+}
+
+fn remove_path_if_exists(path: &Path) {
+    if path.is_dir() {
+        let _ = fs::remove_dir_all(path);
+    } else {
+        let _ = fs::remove_file(path);
+    }
+}
+
+fn replace_local_path(source: &Path, target: &Path) -> Result<(), String> {
+    if source.is_dir() || target.is_dir() {
+        remove_path_if_exists(target);
+    }
+    fs::rename(source, target).map_err(|err| format!("替换本地目标失败: {err}"))
+}
+
+fn remote_upload_temp_path(remote_dir: &str, name: &str, task_id: &str, is_dir: bool) -> String {
+    join_remote_path(
+        remote_dir,
+        &transfer_temp_name(name, task_id, if is_dir { "partial" } else { "part" }),
+    )
+}
+
+fn remote_upload_receive_command(remote_temp_path: &str, is_dir: bool) -> String {
+    if is_dir {
+        format!(
+            "set -e; tmp={}; rm -rf -- \"$tmp\"; mkdir -- \"$tmp\"; cleanup() {{ code=$?; if [ \"$code\" -ne 0 ]; then rm -rf -- \"$tmp\"; fi; exit \"$code\"; }}; trap cleanup EXIT HUP INT TERM; tar -xpf - -C \"$tmp\"; trap - EXIT HUP INT TERM",
+            shell_quote(remote_temp_path)
+        )
+    } else {
+        format!(
+            "set -e; part={}; rm -f -- \"$part\"; cleanup() {{ code=$?; if [ \"$code\" -ne 0 ]; then rm -f -- \"$part\"; fi; exit \"$code\"; }}; trap cleanup EXIT HUP INT TERM; cat > \"$part\"; trap - EXIT HUP INT TERM",
+            shell_quote(remote_temp_path)
+        )
+    }
+}
+
+fn remote_upload_commit_command(
+    remote_temp_path: &str,
+    remote_dir: &str,
+    name: &str,
+    is_dir: bool,
+) -> String {
+    let target_path = join_remote_path(remote_dir, name);
+    if is_dir {
+        format!(
+            "set -e; tmp={}; target={}; rm -rf -- \"$target\"; mv -- \"$tmp\"/{} \"$target\"; rmdir \"$tmp\" 2>/dev/null || true",
+            shell_quote(remote_temp_path),
+            shell_quote(&target_path),
+            shell_quote(name)
+        )
+    } else {
+        format!(
+            "set -e; part={}; target={}; mv -f -- \"$part\" \"$target\"",
+            shell_quote(remote_temp_path),
+            shell_quote(&target_path)
+        )
+    }
+}
+
+fn remote_cleanup_command(remote_temp_path: &str) -> String {
+    format!("rm -rf -- {}", shell_quote(remote_temp_path))
+}
+
+fn run_remote_command(
+    app: &AppHandle,
+    connection_id: &str,
+    command_id: &str,
+    script: &str,
+) -> Result<(), String> {
+    let (mut cmd, secret_dir) = build_ssh_process_command(app, command_id, connection_id)?;
+    cmd.arg(script);
+    let output = cmd
+        .output()
+        .map_err(|err| format!("执行远程命令失败: {err}"));
+    if let Some(dir) = secret_dir {
+        let _ = fs::remove_dir_all(dir);
+    }
+    let output = output?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    Err(if stderr.is_empty() {
+        format!("执行远程命令失败，退出码 {:?}", output.status.code())
+    } else {
+        stderr
+    })
 }
 
 fn validate_file_name(name: &str) -> Result<(), String> {
@@ -683,7 +788,9 @@ fn remote_path_exists(
     let command_id = format!("sftp-exists-{}-{}", now_millis(), std::process::id());
     let (mut cmd, secret_dir) = build_ssh_process_command(&app, &command_id, &connection_id)?;
     cmd.arg(format!("test -e {}", shell_quote(&remote_path)));
-    let output = cmd.output().map_err(|err| format!("检查远程路径失败: {err}"));
+    let output = cmd
+        .output()
+        .map_err(|err| format!("检查远程路径失败: {err}"));
     if let Some(dir) = secret_dir {
         let _ = fs::remove_dir_all(dir);
     }
@@ -693,8 +800,7 @@ fn remote_path_exists(
 
 fn estimate_remote_size(app: &AppHandle, connection_id: &str, remote_path: &str) -> Option<u64> {
     let command_id = format!("sftp-size-{}-{}", now_millis(), std::process::id());
-    let (mut cmd, secret_dir) =
-        build_ssh_process_command(app, &command_id, connection_id).ok()?;
+    let (mut cmd, secret_dir) = build_ssh_process_command(app, &command_id, connection_id).ok()?;
     cmd.arg(format!(
         "du -sk -- {} 2>/dev/null | awk '{{print $1 * 1024}}'",
         shell_quote(remote_path)
@@ -733,7 +839,9 @@ fn create_remote_dir(
     let command_id = format!("sftp-mkdir-{}-{}", now_millis(), std::process::id());
     let (mut cmd, secret_dir) = build_ssh_process_command(&app, &command_id, &connection_id)?;
     cmd.arg(format!("mkdir -- {}", shell_quote(&target)));
-    let output = cmd.output().map_err(|err| format!("创建远程目录失败: {err}"));
+    let output = cmd
+        .output()
+        .map_err(|err| format!("创建远程目录失败: {err}"));
     if let Some(dir) = secret_dir {
         let _ = fs::remove_dir_all(dir);
     }
@@ -771,7 +879,8 @@ fn rename_remote_path(
     if remote_path.trim().is_empty() || remote_path == "/" {
         return Err("不能重命名远程根目录".to_string());
     }
-    let parent = parent_remote_path(&remote_path).ok_or_else(|| "无法定位远程父目录".to_string())?;
+    let parent =
+        parent_remote_path(&remote_path).ok_or_else(|| "无法定位远程父目录".to_string())?;
     let target = join_remote_path(&parent, &new_name);
     let command_id = format!("sftp-rename-{}-{}", now_millis(), std::process::id());
     let (mut cmd, secret_dir) = build_ssh_process_command(&app, &command_id, &connection_id)?;
@@ -780,7 +889,9 @@ fn rename_remote_path(
         shell_quote(&remote_path),
         shell_quote(&target)
     ));
-    let output = cmd.output().map_err(|err| format!("重命名远程路径失败: {err}"));
+    let output = cmd
+        .output()
+        .map_err(|err| format!("重命名远程路径失败: {err}"));
     if let Some(dir) = secret_dir {
         let _ = fs::remove_dir_all(dir);
     }
@@ -797,7 +908,10 @@ fn rename_remote_path(
 }
 
 #[tauri::command]
-fn cancel_file_transfer(task_id: String, transfers: State<FileTransferState>) -> Result<(), String> {
+fn cancel_file_transfer(
+    task_id: String,
+    transfers: State<FileTransferState>,
+) -> Result<(), String> {
     let flags = transfers
         .cancel_flags
         .lock()
@@ -835,26 +949,40 @@ fn upload_local_to_remote(
         .map(str::to_string)
         .ok_or_else(|| "无法识别本地文件名".to_string())?;
     let task_id = format!("upload-{}-{}", now_millis(), std::process::id());
+    let remote_temp_path = remote_upload_temp_path(&remote_dir, &name, &task_id, is_dir);
+    let remote_receive_script = remote_upload_receive_command(&remote_temp_path, is_dir);
+    let remote_commit_script =
+        remote_upload_commit_command(&remote_temp_path, &remote_dir, &name, is_dir);
+    let remote_cleanup_script = remote_cleanup_command(&remote_temp_path);
     let (mut cmd, secret_dir) = build_ssh_process_command(&app, &task_id, &connection_id)?;
-    if is_dir {
-        cmd.arg(format!("tar -xpf - -C {}", shell_quote(&remote_dir)));
-    } else {
-        let target_path = join_remote_path(&remote_dir, &name);
-        cmd.arg(format!("cat > {}", shell_quote(&target_path)));
-    }
+    cmd.arg(remote_receive_script);
     cmd.stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::piped());
 
-    let mut child = cmd.spawn().map_err(|err| format!("启动上传任务失败: {err}"))?;
-    let mut stdin = child.stdin.take().ok_or_else(|| "打开上传输入流失败".to_string())?;
+    let mut child = cmd
+        .spawn()
+        .map_err(|err| format!("启动上传任务失败: {err}"))?;
+    let mut stdin = child
+        .stdin
+        .take()
+        .ok_or_else(|| "打开上传输入流失败".to_string())?;
     let cancel_flag = register_transfer_cancel(&transfers, &task_id)?;
     let task_app = app.clone();
     let task_id_for_thread = task_id.clone();
+    let connection_id_for_thread = connection_id.clone();
     let cancel_flags = transfers.cancel_flags.clone();
     thread::spawn(move || {
         let mut transferred = 0_u64;
         let mut tar_child = None;
+        let cleanup_remote_temp = || {
+            let _ = run_remote_command(
+                &task_app,
+                &connection_id_for_thread,
+                &format!("{}-cleanup", task_id_for_thread),
+                &remote_cleanup_script,
+            );
+        };
         let mut reader: Box<dyn Read + Send> = if is_dir {
             let parent = local_path
                 .parent()
@@ -880,7 +1008,27 @@ fn upload_local_to_remote(
                 }
             };
             let mut tar = match Command::new("tar")
-                .args(["-C", parent.to_string_lossy().as_ref(), "-cf", "-", &entry_name])
+                .env("COPYFILE_DISABLE", "1")
+                .args([
+                    "-C",
+                    parent.to_string_lossy().as_ref(),
+                    "--exclude",
+                    ".DS_Store",
+                    "--exclude",
+                    "*/.DS_Store",
+                    "--exclude",
+                    "._*",
+                    "--exclude",
+                    "*/._*",
+                    "--exclude",
+                    "__MACOSX",
+                    "--exclude",
+                    "*/__MACOSX",
+                    "-cf",
+                    "-",
+                    "--",
+                    &entry_name,
+                ])
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
                 .spawn()
@@ -952,6 +1100,7 @@ fn upload_local_to_remote(
                 if let Some(tar) = tar_child.as_mut() {
                     let _ = tar.kill();
                 }
+                cleanup_remote_temp();
                 emit_transfer_progress(
                     &task_app,
                     FileTransferProgress {
@@ -960,7 +1109,7 @@ fn upload_local_to_remote(
                         file_name: name.clone(),
                         transferred,
                         total,
-                        status: "error".to_string(),
+                        status: "cancelled".to_string(),
                         error: Some("上传已取消".to_string()),
                     },
                 );
@@ -971,6 +1120,7 @@ fn upload_local_to_remote(
                 Ok(0) => break,
                 Ok(n) => {
                     if let Err(err) = stdin.write_all(&buffer[..n]) {
+                        cleanup_remote_temp();
                         emit_transfer_progress(
                             &task_app,
                             FileTransferProgress {
@@ -1001,6 +1151,7 @@ fn upload_local_to_remote(
                     );
                 }
                 Err(err) => {
+                    cleanup_remote_temp();
                     emit_transfer_progress(
                         &task_app,
                         FileTransferProgress {
@@ -1023,6 +1174,7 @@ fn upload_local_to_remote(
             match tar.wait_with_output() {
                 Ok(output) if output.status.success() => {}
                 Ok(output) => {
+                    cleanup_remote_temp();
                     emit_transfer_progress(
                         &task_app,
                         FileTransferProgress {
@@ -1039,6 +1191,7 @@ fn upload_local_to_remote(
                     return;
                 }
                 Err(err) => {
+                    cleanup_remote_temp();
                     emit_transfer_progress(
                         &task_app,
                         FileTransferProgress {
@@ -1057,42 +1210,88 @@ fn upload_local_to_remote(
             }
         }
         match child.wait_with_output() {
-            Ok(output) if output.status.success() => emit_transfer_progress(
-                &task_app,
-                FileTransferProgress {
-                    task_id: task_id_for_thread.clone(),
-                    direction: "upload".to_string(),
-                    file_name: name.clone(),
-                    transferred: total,
-                    total,
-                    status: "completed".to_string(),
-                    error: None,
-                },
-            ),
-            Ok(output) => emit_transfer_progress(
-                &task_app,
-                FileTransferProgress {
-                    task_id: task_id_for_thread.clone(),
-                    direction: "upload".to_string(),
-                    file_name: name.clone(),
-                    transferred,
-                    total,
-                    status: "error".to_string(),
-                    error: Some(String::from_utf8_lossy(&output.stderr).trim().to_string()),
-                },
-            ),
-            Err(err) => emit_transfer_progress(
-                &task_app,
-                FileTransferProgress {
-                    task_id: task_id_for_thread.clone(),
-                    direction: "upload".to_string(),
-                    file_name: name.clone(),
-                    transferred,
-                    total,
-                    status: "error".to_string(),
-                    error: Some(format!("等待上传任务失败: {err}")),
-                },
-            ),
+            Ok(output) if output.status.success() => {
+                if cancel_flag.load(Ordering::SeqCst) {
+                    cleanup_remote_temp();
+                    emit_transfer_progress(
+                        &task_app,
+                        FileTransferProgress {
+                            task_id: task_id_for_thread.clone(),
+                            direction: "upload".to_string(),
+                            file_name: name.clone(),
+                            transferred,
+                            total,
+                            status: "cancelled".to_string(),
+                            error: Some("上传已取消".to_string()),
+                        },
+                    );
+                } else {
+                    match run_remote_command(
+                        &task_app,
+                        &connection_id_for_thread,
+                        &format!("{}-commit", task_id_for_thread),
+                        &remote_commit_script,
+                    ) {
+                        Ok(()) => emit_transfer_progress(
+                            &task_app,
+                            FileTransferProgress {
+                                task_id: task_id_for_thread.clone(),
+                                direction: "upload".to_string(),
+                                file_name: name.clone(),
+                                transferred: total,
+                                total,
+                                status: "completed".to_string(),
+                                error: None,
+                            },
+                        ),
+                        Err(err) => {
+                            cleanup_remote_temp();
+                            emit_transfer_progress(
+                                &task_app,
+                                FileTransferProgress {
+                                    task_id: task_id_for_thread.clone(),
+                                    direction: "upload".to_string(),
+                                    file_name: name.clone(),
+                                    transferred,
+                                    total,
+                                    status: "error".to_string(),
+                                    error: Some(err),
+                                },
+                            );
+                        }
+                    }
+                }
+            }
+            Ok(output) => {
+                cleanup_remote_temp();
+                emit_transfer_progress(
+                    &task_app,
+                    FileTransferProgress {
+                        task_id: task_id_for_thread.clone(),
+                        direction: "upload".to_string(),
+                        file_name: name.clone(),
+                        transferred,
+                        total,
+                        status: "error".to_string(),
+                        error: Some(String::from_utf8_lossy(&output.stderr).trim().to_string()),
+                    },
+                );
+            }
+            Err(err) => {
+                cleanup_remote_temp();
+                emit_transfer_progress(
+                    &task_app,
+                    FileTransferProgress {
+                        task_id: task_id_for_thread.clone(),
+                        direction: "upload".to_string(),
+                        file_name: name.clone(),
+                        transferred,
+                        total,
+                        status: "error".to_string(),
+                        error: Some(format!("等待上传任务失败: {err}")),
+                    },
+                );
+            }
         }
         if let Some(dir) = secret_dir {
             let _ = fs::remove_dir_all(dir);
@@ -1134,7 +1333,7 @@ fn download_remote_to_local(
     if is_dir {
         let parent = parent_remote_path(&remote_path).unwrap_or_else(|| "/".to_string());
         cmd.arg(format!(
-            "tar -C {} -cf - {}",
+            "tar -C {} -cf - -- {}",
             shell_quote(&parent),
             shell_quote(&name)
         ));
@@ -1143,8 +1342,13 @@ fn download_remote_to_local(
     }
     cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
 
-    let mut child = cmd.spawn().map_err(|err| format!("启动下载任务失败: {err}"))?;
-    let mut stdout = child.stdout.take().ok_or_else(|| "打开下载输出流失败".to_string())?;
+    let mut child = cmd
+        .spawn()
+        .map_err(|err| format!("启动下载任务失败: {err}"))?;
+    let mut stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| "打开下载输出流失败".to_string())?;
     let cancel_flag = register_transfer_cancel(&transfers, &task_id)?;
     let task_app = app.clone();
     let task_id_for_thread = task_id.clone();
@@ -1152,9 +1356,32 @@ fn download_remote_to_local(
     thread::spawn(move || {
         let mut transferred = 0_u64;
         let mut tar_child = None;
+        let target_path = local_dir.join(&name);
+        let temp_path = local_dir.join(transfer_temp_name(
+            &name,
+            &task_id_for_thread,
+            if is_dir { "partial" } else { "part" },
+        ));
         let mut writer: Box<dyn Write + Send> = if is_dir {
+            remove_path_if_exists(&temp_path);
+            if let Err(err) = fs::create_dir(&temp_path) {
+                emit_transfer_progress(
+                    &task_app,
+                    FileTransferProgress {
+                        task_id: task_id_for_thread.clone(),
+                        direction: "download".to_string(),
+                        file_name: name.clone(),
+                        transferred: 0,
+                        total,
+                        status: "error".to_string(),
+                        error: Some(format!("创建本地临时目录失败: {err}")),
+                    },
+                );
+                unregister_transfer_cancel(&cancel_flags, &task_id_for_thread);
+                return;
+            }
             let mut tar = match Command::new("tar")
-                .args(["-xpf", "-", "-C", local_dir.to_string_lossy().as_ref()])
+                .args(["-xpf", "-", "-C", temp_path.to_string_lossy().as_ref()])
                 .stdin(Stdio::piped())
                 .stderr(Stdio::piped())
                 .spawn()
@@ -1173,6 +1400,7 @@ fn download_remote_to_local(
                             error: Some(format!("启动目录解包失败: {err}")),
                         },
                     );
+                    remove_path_if_exists(&temp_path);
                     unregister_transfer_cancel(&cancel_flags, &task_id_for_thread);
                     return;
                 }
@@ -1192,6 +1420,7 @@ fn download_remote_to_local(
                             error: Some("打开目录解包输入流失败".to_string()),
                         },
                     );
+                    remove_path_if_exists(&temp_path);
                     unregister_transfer_cancel(&cancel_flags, &task_id_for_thread);
                     return;
                 }
@@ -1199,8 +1428,8 @@ fn download_remote_to_local(
             tar_child = Some(tar);
             stdin
         } else {
-            let target_path = local_dir.join(&name);
-            match fs::File::create(&target_path) {
+            remove_path_if_exists(&temp_path);
+            match fs::File::create(&temp_path) {
                 Ok(file) => Box::new(file),
                 Err(err) => {
                     emit_transfer_progress(
@@ -1212,7 +1441,7 @@ fn download_remote_to_local(
                             transferred: 0,
                             total,
                             status: "error".to_string(),
-                            error: Some(format!("创建本地文件失败: {err}")),
+                            error: Some(format!("创建本地临时文件失败: {err}")),
                         },
                     );
                     unregister_transfer_cancel(&cancel_flags, &task_id_for_thread);
@@ -1227,6 +1456,7 @@ fn download_remote_to_local(
                 if let Some(tar) = tar_child.as_mut() {
                     let _ = tar.kill();
                 }
+                remove_path_if_exists(&temp_path);
                 emit_transfer_progress(
                     &task_app,
                     FileTransferProgress {
@@ -1235,7 +1465,7 @@ fn download_remote_to_local(
                         file_name: name.clone(),
                         transferred,
                         total,
-                        status: "error".to_string(),
+                        status: "cancelled".to_string(),
                         error: Some("下载已取消".to_string()),
                     },
                 );
@@ -1258,6 +1488,7 @@ fn download_remote_to_local(
                                 error: Some(format!("写入本地文件失败: {err}")),
                             },
                         );
+                        remove_path_if_exists(&temp_path);
                         unregister_transfer_cancel(&cancel_flags, &task_id_for_thread);
                         return;
                     }
@@ -1288,6 +1519,7 @@ fn download_remote_to_local(
                             error: Some(format!("读取远程文件失败: {err}")),
                         },
                     );
+                    remove_path_if_exists(&temp_path);
                     unregister_transfer_cancel(&cancel_flags, &task_id_for_thread);
                     return;
                 }
@@ -1310,6 +1542,7 @@ fn download_remote_to_local(
                             error: Some(String::from_utf8_lossy(&output.stderr).trim().to_string()),
                         },
                     );
+                    remove_path_if_exists(&temp_path);
                     unregister_transfer_cancel(&cancel_flags, &task_id_for_thread);
                     return;
                 }
@@ -1326,48 +1559,84 @@ fn download_remote_to_local(
                             error: Some(format!("等待目录解包失败: {err}")),
                         },
                     );
+                    remove_path_if_exists(&temp_path);
                     unregister_transfer_cancel(&cancel_flags, &task_id_for_thread);
                     return;
                 }
             }
         }
         match child.wait_with_output() {
-            Ok(output) if output.status.success() => emit_transfer_progress(
-                &task_app,
-                FileTransferProgress {
-                    task_id: task_id_for_thread.clone(),
-                    direction: "download".to_string(),
-                    file_name: name.clone(),
-                    transferred,
-                    total,
-                    status: "completed".to_string(),
-                    error: None,
-                },
-            ),
-            Ok(output) => emit_transfer_progress(
-                &task_app,
-                FileTransferProgress {
-                    task_id: task_id_for_thread.clone(),
-                    direction: "download".to_string(),
-                    file_name: name.clone(),
-                    transferred,
-                    total,
-                    status: "error".to_string(),
-                    error: Some(String::from_utf8_lossy(&output.stderr).trim().to_string()),
-                },
-            ),
-            Err(err) => emit_transfer_progress(
-                &task_app,
-                FileTransferProgress {
-                    task_id: task_id_for_thread.clone(),
-                    direction: "download".to_string(),
-                    file_name: name.clone(),
-                    transferred,
-                    total,
-                    status: "error".to_string(),
-                    error: Some(format!("等待下载任务失败: {err}")),
-                },
-            ),
+            Ok(output) if output.status.success() => {
+                let source_path = if is_dir {
+                    temp_path.join(&name)
+                } else {
+                    temp_path.clone()
+                };
+                match replace_local_path(&source_path, &target_path) {
+                    Ok(()) => {
+                        if is_dir {
+                            remove_path_if_exists(&temp_path);
+                        }
+                        emit_transfer_progress(
+                            &task_app,
+                            FileTransferProgress {
+                                task_id: task_id_for_thread.clone(),
+                                direction: "download".to_string(),
+                                file_name: name.clone(),
+                                transferred,
+                                total,
+                                status: "completed".to_string(),
+                                error: None,
+                            },
+                        );
+                    }
+                    Err(err) => {
+                        remove_path_if_exists(&temp_path);
+                        emit_transfer_progress(
+                            &task_app,
+                            FileTransferProgress {
+                                task_id: task_id_for_thread.clone(),
+                                direction: "download".to_string(),
+                                file_name: name.clone(),
+                                transferred,
+                                total,
+                                status: "error".to_string(),
+                                error: Some(err),
+                            },
+                        );
+                    }
+                }
+            }
+            Ok(output) => {
+                remove_path_if_exists(&temp_path);
+                emit_transfer_progress(
+                    &task_app,
+                    FileTransferProgress {
+                        task_id: task_id_for_thread.clone(),
+                        direction: "download".to_string(),
+                        file_name: name.clone(),
+                        transferred,
+                        total,
+                        status: "error".to_string(),
+                        error: Some(String::from_utf8_lossy(&output.stderr).trim().to_string()),
+                    },
+                );
+            }
+            Err(err) => {
+                remove_path_if_exists(&temp_path);
+                emit_transfer_progress(
+                    &task_app,
+                    FileTransferProgress {
+                        task_id: task_id_for_thread.clone(),
+                        direction: "download".to_string(),
+                        file_name: name.clone(),
+                        transferred,
+                        total,
+                        status: "error".to_string(),
+                        error: Some(format!("等待下载任务失败: {err}")),
+                    },
+                );
+            }
         }
         if let Some(dir) = secret_dir {
             let _ = fs::remove_dir_all(dir);
@@ -1408,7 +1677,9 @@ fn delete_remote_path(
     let (mut cmd, secret_dir) = build_ssh_process_command(&app, &command_id, &connection_id)?;
     cmd.arg(format!("rm -rf -- {}", shell_quote(&remote_path)));
 
-    let output = cmd.output().map_err(|err| format!("删除远程路径失败: {err}"));
+    let output = cmd
+        .output()
+        .map_err(|err| format!("删除远程路径失败: {err}"));
     if let Some(dir) = secret_dir {
         let _ = fs::remove_dir_all(dir);
     }

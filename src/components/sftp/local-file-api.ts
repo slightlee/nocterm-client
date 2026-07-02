@@ -38,7 +38,7 @@ export interface FileTransferProgress {
   fileName: string;
   transferred: number;
   total: number;
-  status: 'running' | 'completed' | 'error';
+  status: 'running' | 'completed' | 'error' | 'cancelled';
   error: string | null;
 }
 

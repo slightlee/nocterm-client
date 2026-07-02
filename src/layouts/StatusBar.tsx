@@ -78,8 +78,26 @@ function StatusBar() {
   }, []);
 
   const tasks = useMemo(() => Array.from(transferTasks.values()), [transferTasks]);
+  const completedTasks = useMemo(
+    () => tasks.filter((task) => task.status === 'completed'),
+    [tasks]
+  );
   const failedTasks = useMemo(() => tasks.filter((task) => task.status === 'error'), [tasks]);
+  const cancelledTasks = useMemo(
+    () => tasks.filter((task) => task.status === 'cancelled'),
+    [tasks]
+  );
   const sortedTasks = useMemo(() => [...tasks].sort((a, b) => a.order - b.order), [tasks]);
+
+  const clearTransferTasks = (status: 'completed' | 'error' | 'cancelled') => {
+    setTransferTasks((current) => {
+      const next = new Map(current);
+      for (const [taskId, task] of next) {
+        if (task.status === status) next.delete(taskId);
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     setActiveTransferId((currentId) => {
@@ -115,7 +133,11 @@ function StatusBar() {
         setTransferTasks((current) => {
           const next = new Map(current);
           for (const [taskId, task] of next) {
-            if (hasCompletedTask ? task.status === 'completed' : task.status === 'error') {
+            if (
+              hasCompletedTask
+                ? task.status === 'completed'
+                : task.status === 'error' || task.status === 'cancelled'
+            ) {
               next.delete(taskId);
             }
           }
@@ -164,13 +186,30 @@ function StatusBar() {
           <div className={styles.transferPanel}>
             <div className={styles.transferPanelHeader}>
               <span>传输队列</span>
-              <button
-                type="button"
-                className={styles.transferPanelClose}
-                onClick={() => setTransferPanelOpen(false)}
-              >
-                ×
-              </button>
+              <div className={styles.transferPanelActions}>
+                {completedTasks.length > 0 && (
+                  <button type="button" onClick={() => clearTransferTasks('completed')}>
+                    清除完成
+                  </button>
+                )}
+                {failedTasks.length > 0 && (
+                  <button type="button" onClick={() => clearTransferTasks('error')}>
+                    清除失败
+                  </button>
+                )}
+                {cancelledTasks.length > 0 && (
+                  <button type="button" onClick={() => clearTransferTasks('cancelled')}>
+                    清除取消
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={styles.transferPanelClose}
+                  onClick={() => setTransferPanelOpen(false)}
+                >
+                  ×
+                </button>
+              </div>
             </div>
             <div className={styles.transferList}>
               {sortedTasks.map((task) => {
@@ -179,22 +218,31 @@ function StatusBar() {
                     ? Math.min(100, Math.round((task.transferred / task.total) * 100))
                     : null;
                 const label = task.direction === 'upload' ? '上传' : '下载';
+                const displayName =
+                  task.status === 'error' ? task.error || task.fileName : task.fileName;
+                const displayTitle = task.error ? `${task.fileName}：${task.error}` : task.fileName;
                 return (
                   <div key={task.taskId} className={styles.transferItem}>
                     <div className={styles.transferItemTop}>
                       <span
                         className={`${styles.transferBadge} ${
-                          task.status === 'error' ? styles.transferError : ''
+                          task.status === 'error'
+                            ? styles.transferError
+                            : task.status === 'cancelled'
+                              ? styles.transferCancelled
+                              : ''
                         }`}
                       >
                         {task.status === 'completed'
                           ? `${label}完成`
                           : task.status === 'error'
                             ? `${label}失败`
-                            : `${label}中`}
+                            : task.status === 'cancelled'
+                              ? `${label}已取消`
+                              : `${label}中`}
                       </span>
-                      <span className={styles.transferItemName} title={task.error || task.fileName}>
-                        {task.error || task.fileName}
+                      <span className={styles.transferItemName} title={displayTitle}>
+                        {displayName}
                       </span>
                       {percent != null && (
                         <span className={styles.transferItemMeta}>{percent}%</span>
@@ -213,19 +261,24 @@ function StatusBar() {
                           取消
                         </button>
                       )}
-                      {task.status === 'error' && (
+                      {(task.status === 'error' || task.status === 'cancelled') && (
                         <button
                           type="button"
                           className={styles.transferItemAction}
-                          onClick={() =>
+                          onClick={() => {
+                            setTransferTasks((current) => {
+                              const next = new Map(current);
+                              next.delete(task.taskId);
+                              return next;
+                            });
                             window.dispatchEvent(
                               new CustomEvent('nocterm-sftp-retry', {
                                 detail: { taskId: task.taskId },
                               })
-                            )
-                          }
+                            );
+                          }}
                         >
-                          重试
+                          {task.direction === 'upload' ? '重新上传' : '重新下载'}
                         </button>
                       )}
                     </div>
@@ -251,20 +304,32 @@ function StatusBar() {
           >
             <span
               className={`${styles.transferBadge} ${
-                activeTransfer.status === 'error' ? styles.transferError : ''
+                activeTransfer.status === 'error'
+                  ? styles.transferError
+                  : activeTransfer.status === 'cancelled'
+                    ? styles.transferCancelled
+                    : ''
               }`}
             >
               {activeTransfer.status === 'completed'
                 ? `${transferLabel}完成`
                 : activeTransfer.status === 'error'
                   ? `${transferLabel}失败`
-                  : `${transferLabel}中`}
+                  : activeTransfer.status === 'cancelled'
+                    ? `${transferLabel}已取消`
+                    : `${transferLabel}中`}
             </span>
             <span
               className={styles.transferName}
-              title={activeTransfer.error || activeTransfer.fileName}
+              title={
+                activeTransfer.error
+                  ? `${activeTransfer.fileName}：${activeTransfer.error}`
+                  : activeTransfer.fileName
+              }
             >
-              {activeTransfer.error || activeTransfer.fileName}
+              {activeTransfer.status === 'error'
+                ? activeTransfer.error || activeTransfer.fileName
+                : activeTransfer.fileName}
             </span>
             {transferPercent != null ? (
               <>
@@ -286,6 +351,9 @@ function StatusBar() {
             <span className={styles.transferQueue}>传输 {tasks.length}</span>
             {failedTasks.length > 0 && (
               <span className={styles.transferQueue}>失败 {failedTasks.length}</span>
+            )}
+            {cancelledTasks.length > 0 && (
+              <span className={styles.transferQueue}>取消 {cancelledTasks.length}</span>
             )}
           </button>
         ) : activeSftpSession ? (

@@ -135,6 +135,11 @@
   color: var(--accent-red);
 }
 
+.transferCancelled {
+  background: var(--bg-tertiary);
+  color: var(--term-muted);
+}
+
 .transferName {
   min-width: 0;
   max-width: 150px;
@@ -214,6 +219,29 @@
   font-weight: 700;
 }
 
+.transferPanelActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.transferPanelActions button {
+  height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-tertiary);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.transferPanelActions button:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
 .transferPanelClose {
   width: 22px;
   height: 22px;
@@ -223,6 +251,10 @@
   color: var(--text-tertiary);
   cursor: pointer;
   font-size: 16px;
+}
+
+.transferPanelActions .transferPanelClose {
+  padding: 0;
 }
 
 .transferPanelClose:hover {

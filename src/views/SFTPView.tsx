@@ -1314,6 +1314,7 @@ function SFTPView() {
       if (!taskId) return;
       const target = transferTargetsRef.current.get(taskId);
       if (!target) return;
+      transferTargetsRef.current.delete(taskId);
 
       if (target.type === 'upload') {
         const connectionId = target.connectionId || activeConnectionId;
@@ -1323,7 +1324,7 @@ function SFTPView() {
             transferTargetsRef.current.set(task.taskId, { ...target, connectionId });
           })
           .catch((err) => {
-            showToast(`重试上传失败：${getErrorMessage(err)}`);
+            showToast(`重新上传失败：${getErrorMessage(err)}`);
           });
         return;
       }
@@ -1341,7 +1342,7 @@ function SFTPView() {
           transferTargetsRef.current.set(task.taskId, { ...target, connectionId });
         })
         .catch((err) => {
-          showToast(`重试下载失败：${getErrorMessage(err)}`);
+          showToast(`重新下载失败：${getErrorMessage(err)}`);
         });
     };
 
