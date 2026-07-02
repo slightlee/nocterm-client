@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react';
 import {
   createLocalDir,
   createRemoteDir,
@@ -33,9 +41,18 @@ interface FileRow {
   size: string;
   sizeBytes: number | null;
   modified: string;
+  modifiedAt: number | null;
   path?: string;
   isDir?: boolean;
 }
+
+type SortKey = 'name' | 'size' | 'modified';
+type SortDirection = 'asc' | 'desc';
+
+type SortState = {
+  key: SortKey;
+  direction: SortDirection;
+};
 
 type RenameEditState = {
   scope: 'local' | 'remote';
@@ -76,6 +93,10 @@ function getFileKind(entry: LocalFileEntry | RemoteFileEntry): FileKind {
   return 'file';
 }
 
+function isNoctermTransferTempName(name: string): boolean {
+  return /^\..+\.nocterm-(upload|download)-\d+-\d+\.(part|partial)$/.test(name);
+}
+
 function formatSize(size: number | null): string {
   if (size == null) return '-';
   if (size < 1024) return `${size} B`;
@@ -97,37 +118,78 @@ function summarizeSelection(rows: FileRow[], selectedNames: Set<string>) {
 function formatModified(seconds: number | null): string {
   if (!seconds) return '-';
   const date = new Date(seconds * 1000);
-  const today = new Date();
-  if (date.toDateString() === today.toDateString()) {
-    return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
-  }
-  return date.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' });
+  const pad = (value: number) => value.toString().padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(
+    date.getHours()
+  )}:${pad(date.getMinutes())}`;
 }
 
 function toLocalRows(listing: LocalDirectoryListing | null): FileRow[] {
   if (!listing) return [];
-  return listing.entries.map((entry) => ({
-    name: entry.name,
-    kind: getFileKind(entry),
-    size: formatSize(entry.size),
-    sizeBytes: entry.size,
-    modified: formatModified(entry.modifiedAt),
-    path: entry.path,
-    isDir: entry.isDir,
-  }));
+  return listing.entries
+    .filter((entry) => !isNoctermTransferTempName(entry.name))
+    .map((entry) => ({
+      name: entry.name,
+      kind: getFileKind(entry),
+      size: formatSize(entry.size),
+      sizeBytes: entry.size,
+      modified: formatModified(entry.modifiedAt),
+      modifiedAt: entry.modifiedAt,
+      path: entry.path,
+      isDir: entry.isDir,
+    }));
 }
 
 function toRemoteRows(listing: RemoteDirectoryListing | null): FileRow[] {
   if (!listing) return [];
-  return listing.entries.map((entry) => ({
-    name: entry.name,
-    kind: getFileKind(entry),
-    size: formatSize(entry.size),
-    sizeBytes: entry.size,
-    modified: formatModified(entry.modifiedAt),
-    path: `${listing.path.replace(/\/$/, '')}/${entry.name}`,
-    isDir: entry.isDir,
-  }));
+  return listing.entries
+    .filter((entry) => !isNoctermTransferTempName(entry.name))
+    .map((entry) => ({
+      name: entry.name,
+      kind: getFileKind(entry),
+      size: formatSize(entry.size),
+      sizeBytes: entry.size,
+      modified: formatModified(entry.modifiedAt),
+      modifiedAt: entry.modifiedAt,
+      path: `${listing.path.replace(/\/$/, '')}/${entry.name}`,
+      isDir: entry.isDir,
+    }));
+}
+
+function sortRows(rows: FileRow[], sort: SortState): FileRow[] {
+  const direction = sort.direction === 'asc' ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const directoryOrder = Number(Boolean(b.isDir)) - Number(Boolean(a.isDir));
+    if (directoryOrder !== 0) return directoryOrder;
+
+    if (sort.key === 'size') {
+      const left = a.sizeBytes ?? -1;
+      const right = b.sizeBytes ?? -1;
+      if (left !== right) return (left - right) * direction;
+    }
+
+    if (sort.key === 'modified') {
+      const left = a.modifiedAt ?? 0;
+      const right = b.modifiedAt ?? 0;
+      if (left !== right) return (left - right) * direction;
+    }
+
+    return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) * direction;
+  });
+}
+
+function nextSortState(current: SortState, key: SortKey): SortState {
+  if (current.key !== key) return { key, direction: key === 'name' ? 'asc' : 'desc' };
+  return { key, direction: current.direction === 'asc' ? 'desc' : 'asc' };
+}
+
+function selectRange(rows: FileRow[], fromName: string | null, toName: string): Set<string> | null {
+  if (!fromName) return null;
+  const fromIndex = rows.findIndex((row) => row.name === fromName);
+  const toIndex = rows.findIndex((row) => row.name === toName);
+  if (fromIndex < 0 || toIndex < 0) return null;
+  const [start, end] = fromIndex < toIndex ? [fromIndex, toIndex] : [toIndex, fromIndex];
+  return new Set(rows.slice(start, end + 1).map((row) => row.name));
 }
 
 function joinPath(parent: string, name: string): string {
@@ -265,6 +327,39 @@ function copyText(value: string | undefined) {
   void navigator.clipboard.writeText(value);
 }
 
+function SortableTableHeader({
+  sort,
+  onSort,
+}: {
+  sort: SortState;
+  onSort: (key: SortKey) => void;
+}) {
+  const sortMark = (key: SortKey) =>
+    sort.key === key ? (sort.direction === 'asc' ? '↑' : '↓') : '';
+
+  return (
+    <div className={styles.tableHeader}>
+      <button type="button" className={styles.headerButton} onClick={() => onSort('name')}>
+        名称 <span>{sortMark('name')}</span>
+      </button>
+      <button
+        type="button"
+        className={`${styles.headerButton} ${styles.alignRight}`}
+        onClick={() => onSort('size')}
+      >
+        大小 <span>{sortMark('size')}</span>
+      </button>
+      <button
+        type="button"
+        className={`${styles.headerButton} ${styles.alignRight}`}
+        onClick={() => onSort('modified')}
+      >
+        修改时间 <span>{sortMark('modified')}</span>
+      </button>
+    </div>
+  );
+}
+
 function LocalFilePane({
   path,
   parent,
@@ -272,13 +367,17 @@ function LocalFilePane({
   loading,
   error,
   selectedNames,
+  sort,
   createEdit,
   renameEdit,
   pathEdit,
   onSelect,
+  onSelectAll,
+  onClearSelection,
   onOpenDir,
   onOpenParent,
   onRefresh,
+  onSort,
   onUpload,
   onCreateDir,
   onRename,
@@ -300,13 +399,17 @@ function LocalFilePane({
   loading: boolean;
   error: string;
   selectedNames: Set<string>;
+  sort: SortState;
   createEdit: CreateEditState | null;
   renameEdit: RenameEditState | null;
   pathEdit: PathEditState | null;
-  onSelect: (name: string, additive: boolean) => void;
+  onSelect: (name: string, additive: boolean, range: boolean) => void;
+  onSelectAll: () => void;
+  onClearSelection: () => void;
   onOpenDir: (path: string) => void;
   onOpenParent: () => void;
   onRefresh: () => void;
+  onSort: (key: SortKey) => void;
   onUpload: (rows: FileRow[]) => void;
   onCreateDir: () => void;
   onRename: (row: FileRow) => void;
@@ -358,11 +461,7 @@ function LocalFilePane({
         </button>
       </div>
 
-      <div className={styles.tableHeader}>
-        <span>名称</span>
-        <span>大小</span>
-        <span>修改时间</span>
-      </div>
+      <SortableTableHeader sort={sort} onSort={onSort} />
 
       <ContextMenu
         items={[
@@ -377,7 +476,19 @@ function LocalFilePane({
           },
         ]}
       >
-        <div className={styles.fileRows}>
+        <div
+          className={styles.fileRows}
+          tabIndex={0}
+          onClick={(event: MouseEvent<HTMLDivElement>) => {
+            if (event.target === event.currentTarget) onClearSelection();
+          }}
+          onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
+              event.preventDefault();
+              onSelectAll();
+            }
+          }}
+        >
           {loading ? (
             <div className={styles.paneMessage}>加载本地目录中…</div>
           ) : error ? (
@@ -467,10 +578,10 @@ function LocalFilePane({
                     type="button"
                     className={`${styles.fileRow} ${selectedNames.has(row.name) ? styles.selected : ''}`}
                     onClick={(event: MouseEvent<HTMLButtonElement>) =>
-                      onSelect(row.name, event.metaKey || event.ctrlKey)
+                      onSelect(row.name, event.metaKey || event.ctrlKey, event.shiftKey)
                     }
                     onContextMenu={() => {
-                      if (!selectedNames.has(row.name)) onSelect(row.name, false);
+                      if (!selectedNames.has(row.name)) onSelect(row.name, false, false);
                     }}
                     onDoubleClick={() => {
                       if (row.isDir && row.path) onOpenDir(row.path);
@@ -523,13 +634,17 @@ function RemoteFilePane({
   loading,
   error,
   selectedNames,
+  sort,
   createEdit,
   renameEdit,
   pathEdit,
   onSelect,
+  onSelectAll,
+  onClearSelection,
   onOpenDir,
   onOpenParent,
   onRefresh,
+  onSort,
   onDownload,
   onCreateDir,
   onRename,
@@ -551,13 +666,17 @@ function RemoteFilePane({
   loading: boolean;
   error: string;
   selectedNames: Set<string>;
+  sort: SortState;
   createEdit: CreateEditState | null;
   renameEdit: RenameEditState | null;
   pathEdit: PathEditState | null;
-  onSelect: (name: string, additive: boolean) => void;
+  onSelect: (name: string, additive: boolean, range: boolean) => void;
+  onSelectAll: () => void;
+  onClearSelection: () => void;
   onOpenDir: (path: string) => void;
   onOpenParent: () => void;
   onRefresh: () => void;
+  onSort: (key: SortKey) => void;
   onDownload: (rows: FileRow[]) => void;
   onCreateDir: () => void;
   onRename: (row: FileRow) => void;
@@ -609,11 +728,7 @@ function RemoteFilePane({
         </button>
       </div>
 
-      <div className={styles.tableHeader}>
-        <span>名称</span>
-        <span>大小</span>
-        <span>修改时间</span>
-      </div>
+      <SortableTableHeader sort={sort} onSort={onSort} />
 
       <ContextMenu
         items={[
@@ -628,7 +743,19 @@ function RemoteFilePane({
           },
         ]}
       >
-        <div className={styles.fileRows}>
+        <div
+          className={styles.fileRows}
+          tabIndex={0}
+          onClick={(event: MouseEvent<HTMLDivElement>) => {
+            if (event.target === event.currentTarget) onClearSelection();
+          }}
+          onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'a') {
+              event.preventDefault();
+              onSelectAll();
+            }
+          }}
+        >
           {loading ? (
             <div className={styles.paneMessage}>加载远程目录中…</div>
           ) : error ? (
@@ -729,10 +856,10 @@ function RemoteFilePane({
                     type="button"
                     className={`${styles.fileRow} ${selectedNames.has(row.name) ? styles.selected : ''}`}
                     onClick={(event: MouseEvent<HTMLButtonElement>) =>
-                      onSelect(row.name, event.metaKey || event.ctrlKey)
+                      onSelect(row.name, event.metaKey || event.ctrlKey, event.shiftKey)
                     }
                     onContextMenu={() => {
-                      if (!selectedNames.has(row.name)) onSelect(row.name, false);
+                      if (!selectedNames.has(row.name)) onSelect(row.name, false, false);
                     }}
                     onDoubleClick={() => {
                       if (row.isDir && row.path) onOpenDir(row.path);
@@ -799,6 +926,8 @@ function SFTPView() {
   const [remoteError, setRemoteError] = useState('');
   const [localSelectedNames, setLocalSelectedNames] = useState<Set<string>>(new Set());
   const [remoteSelectedNames, setRemoteSelectedNames] = useState<Set<string>>(new Set());
+  const [localSort, setLocalSort] = useState<SortState>({ key: 'name', direction: 'asc' });
+  const [remoteSort, setRemoteSort] = useState<SortState>({ key: 'name', direction: 'asc' });
   const [createEdit, setCreateEdit] = useState<CreateEditState | null>(null);
   const [renameEdit, setRenameEdit] = useState<RenameEditState | null>(null);
   const [pathEdit, setPathEdit] = useState<PathEditState | null>(null);
@@ -806,6 +935,8 @@ function SFTPView() {
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const localCacheRef = useRef<Map<string, LocalDirectoryListing>>(new Map());
   const remoteCacheRef = useRef<Map<string, RemoteDirectoryListing>>(new Map());
+  const lastLocalSelectedRef = useRef<string | null>(null);
+  const lastRemoteSelectedRef = useRef<string | null>(null);
   const editCommitRef = useRef(false);
   const toastIdRef = useRef(0);
   const transferTargetsRef = useRef<
@@ -822,8 +953,14 @@ function SFTPView() {
     >
   >(new Map());
 
-  const localRows = useMemo(() => toLocalRows(localListing), [localListing]);
-  const remoteRows = useMemo(() => toRemoteRows(remoteListing), [remoteListing]);
+  const localRows = useMemo(
+    () => sortRows(toLocalRows(localListing), localSort),
+    [localListing, localSort]
+  );
+  const remoteRows = useMemo(
+    () => sortRows(toRemoteRows(remoteListing), remoteSort),
+    [remoteListing, remoteSort]
+  );
 
   useEffect(() => {
     const remoteSummary = summarizeSelection(remoteRows, remoteSelectedNames);
@@ -881,6 +1018,7 @@ function SFTPView() {
         setLocalListing(cached);
         setLocalPath(cached.path);
         setLocalSelectedNames(new Set());
+        lastLocalSelectedRef.current = null;
         setLocalError('');
         return;
       }
@@ -895,6 +1033,7 @@ function SFTPView() {
       setLocalListing(listing);
       setLocalPath(listing.path);
       setLocalSelectedNames(new Set());
+      lastLocalSelectedRef.current = null;
     } catch (err) {
       setLocalError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -919,6 +1058,7 @@ function SFTPView() {
           setRemotePath(cached.path);
           setCurrentPath(activeConnectionId, cached.path);
           setRemoteSelectedNames(new Set());
+          lastRemoteSelectedRef.current = null;
           setRemoteError('');
           return;
         }
@@ -934,6 +1074,7 @@ function SFTPView() {
         setRemotePath(listing.path);
         setCurrentPath(activeConnectionId, listing.path);
         setRemoteSelectedNames(new Set());
+        lastRemoteSelectedRef.current = null;
       } catch (err) {
         setRemoteError(err instanceof Error ? err.message : String(err));
       } finally {
@@ -943,25 +1084,51 @@ function SFTPView() {
     [activeConnectionId, setCurrentPath]
   );
 
-  const selectLocal = useCallback((name: string, additive: boolean) => {
-    setLocalSelectedNames((current) => {
-      if (!additive) return new Set([name]);
-      const next = new Set(current);
-      if (next.has(name)) next.delete(name);
-      else next.add(name);
-      return next;
-    });
-  }, []);
+  const selectLocal = useCallback(
+    (name: string, additive: boolean, range: boolean) => {
+      setLocalSelectedNames((current) => {
+        if (range) {
+          const ranged = selectRange(localRows, lastLocalSelectedRef.current, name);
+          if (ranged) {
+            if (!additive) return ranged;
+            const next = new Set(current);
+            for (const item of ranged) next.add(item);
+            return next;
+          }
+        }
+        lastLocalSelectedRef.current = name;
+        if (!additive) return new Set([name]);
+        const next = new Set(current);
+        if (next.has(name)) next.delete(name);
+        else next.add(name);
+        return next;
+      });
+    },
+    [localRows]
+  );
 
-  const selectRemote = useCallback((name: string, additive: boolean) => {
-    setRemoteSelectedNames((current) => {
-      if (!additive) return new Set([name]);
-      const next = new Set(current);
-      if (next.has(name)) next.delete(name);
-      else next.add(name);
-      return next;
-    });
-  }, []);
+  const selectRemote = useCallback(
+    (name: string, additive: boolean, range: boolean) => {
+      setRemoteSelectedNames((current) => {
+        if (range) {
+          const ranged = selectRange(remoteRows, lastRemoteSelectedRef.current, name);
+          if (ranged) {
+            if (!additive) return ranged;
+            const next = new Set(current);
+            for (const item of ranged) next.add(item);
+            return next;
+          }
+        }
+        lastRemoteSelectedRef.current = name;
+        if (!additive) return new Set([name]);
+        const next = new Set(current);
+        if (next.has(name)) next.delete(name);
+        else next.add(name);
+        return next;
+      });
+    },
+    [remoteRows]
+  );
 
   const handleUpload = useCallback(
     async (rows: FileRow[]) => {
@@ -1269,6 +1436,7 @@ function SFTPView() {
       setRemoteListing(null);
       setRemotePath(undefined);
       setRemoteSelectedNames(new Set());
+      lastRemoteSelectedRef.current = null;
       setRemoteError('');
       remoteCacheRef.current.clear();
       return;
@@ -1419,12 +1587,22 @@ function SFTPView() {
             loading={localLoading}
             error={localError}
             selectedNames={localSelectedNames}
+            sort={localSort}
             createEdit={createEdit}
             renameEdit={renameEdit}
             pathEdit={pathEdit}
             onSelect={selectLocal}
+            onSelectAll={() => {
+              setLocalSelectedNames(new Set(localRows.map((row) => row.name)));
+              lastLocalSelectedRef.current = localRows[localRows.length - 1]?.name ?? null;
+            }}
+            onClearSelection={() => {
+              setLocalSelectedNames(new Set());
+              lastLocalSelectedRef.current = null;
+            }}
             onOpenDir={(path) => void loadLocalDirectory(path)}
             onRefresh={() => void loadLocalDirectory(localListing?.path || localPath, true)}
+            onSort={(key) => setLocalSort((current) => nextSortState(current, key))}
             onUpload={(rows) => void handleUpload(rows)}
             onCreateDir={() => void handleCreateLocalDir()}
             onRename={(row) => void handleRenameLocal(row)}
@@ -1458,14 +1636,24 @@ function SFTPView() {
             loading={remoteLoading}
             error={remoteError}
             selectedNames={remoteSelectedNames}
+            sort={remoteSort}
             createEdit={createEdit}
             renameEdit={renameEdit}
             pathEdit={pathEdit}
             onSelect={selectRemote}
+            onSelectAll={() => {
+              setRemoteSelectedNames(new Set(remoteRows.map((row) => row.name)));
+              lastRemoteSelectedRef.current = remoteRows[remoteRows.length - 1]?.name ?? null;
+            }}
+            onClearSelection={() => {
+              setRemoteSelectedNames(new Set());
+              lastRemoteSelectedRef.current = null;
+            }}
             onOpenDir={(path) => void loadRemoteDirectory(path)}
             onRefresh={() =>
               void loadRemoteDirectory(remoteListing?.path || remotePath || initialRemotePath, true)
             }
+            onSort={(key) => setRemoteSort((current) => nextSortState(current, key))}
             onDownload={(rows) => void handleDownload(rows)}
             onCreateDir={() => void handleCreateRemoteDir()}
             onRename={(row) => void handleRenameRemote(row)}
