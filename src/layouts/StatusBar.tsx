@@ -34,6 +34,7 @@ function StatusBar() {
   const activeId = useTerminalStore((s) => s.activeId);
   const sftpSessions = useSftpStore((s) => s.sessions);
   const activeSftpId = useSftpStore((s) => s.activeId);
+  const sftpSelectionSummary = useSftpStore((s) => s.selectionSummary);
 
   const activeSession = sessions.find((session) => session.connectionId === activeId);
   const activeSftpSession = sftpSessions.find((session) => session.connectionId === activeSftpId);
@@ -298,6 +299,15 @@ function StatusBar() {
         )}
         <div className={styles.spacer} />
         <div className={styles.statusRight}>
+          {sftpSelectionSummary.count > 0 && (
+            <span className={styles.statusItem}>
+              {sftpSelectionSummary.scope === 'remote' ? '远程' : '本地'}已选{' '}
+              {sftpSelectionSummary.count} 项
+              {sftpSelectionSummary.totalSize != null
+                ? ` · ${formatBytes(sftpSelectionSummary.totalSize)}`
+                : ''}
+            </span>
+          )}
           <span className={styles.statusItem}>UTF-8</span>
           <span className={styles.statusItem}>LF</span>
         </div>

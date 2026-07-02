@@ -84,6 +84,16 @@ function formatSize(size: number | null): string {
   return `${(size / 1024 / 1024 / 1024).toFixed(1)} GB`;
 }
 
+function summarizeSelection(rows: FileRow[], selectedNames: Set<string>) {
+  const selectedRows = rows.filter((row) => selectedNames.has(row.name));
+  if (selectedRows.length === 0) return { count: 0, totalSize: null };
+  const fileSizes = selectedRows
+    .map((row) => row.sizeBytes)
+    .filter((size): size is number => typeof size === 'number');
+  const totalSize = fileSizes.length > 0 ? fileSizes.reduce((sum, size) => sum + size, 0) : null;
+  return { count: selectedRows.length, totalSize };
+}
+
 function formatModified(seconds: number | null): string {
   if (!seconds) return '-';
   const date = new Date(seconds * 1000);
@@ -773,6 +783,7 @@ function SFTPView() {
   const activeId = useSftpStore((s) => s.activeId);
   const closeSession = useSftpStore((s) => s.closeSession);
   const setCurrentPath = useSftpStore((s) => s.setCurrentPath);
+  const setSelectionSummary = useSftpStore((s) => s.setSelectionSummary);
   const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed);
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
   const activeSession = sessions.find((session) => session.connectionId === activeId);
@@ -813,6 +824,22 @@ function SFTPView() {
 
   const localRows = useMemo(() => toLocalRows(localListing), [localListing]);
   const remoteRows = useMemo(() => toRemoteRows(remoteListing), [remoteListing]);
+
+  useEffect(() => {
+    const remoteSummary = summarizeSelection(remoteRows, remoteSelectedNames);
+    if (remoteSummary.count > 0) {
+      setSelectionSummary({ scope: 'remote', ...remoteSummary });
+      return;
+    }
+
+    const localSummary = summarizeSelection(localRows, localSelectedNames);
+    if (localSummary.count > 0) {
+      setSelectionSummary({ scope: 'local', ...localSummary });
+      return;
+    }
+
+    setSelectionSummary({ scope: null, count: 0, totalSize: null });
+  }, [localRows, localSelectedNames, remoteRows, remoteSelectedNames, setSelectionSummary]);
 
   const showToast = useCallback((message: string, tone: ToastState['tone'] = 'error') => {
     const id = toastIdRef.current++;

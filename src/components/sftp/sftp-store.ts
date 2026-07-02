@@ -14,8 +14,14 @@ interface SftpSession {
 interface SftpState {
   sessions: SftpSession[];
   activeId: string | null;
+  selectionSummary: {
+    scope: 'local' | 'remote' | null;
+    count: number;
+    totalSize: number | null;
+  };
   openSession: (connection: ServerConnection) => void;
   setCurrentPath: (connectionId: string, path: string) => void;
+  setSelectionSummary: (summary: SftpState['selectionSummary']) => void;
   setActive: (connectionId: string) => void;
   closeSession: (connectionId: string) => void;
 }
@@ -35,12 +41,18 @@ function toSftpSession(connection: ServerConnection): SftpSession {
 export const useSftpStore = create<SftpState>()((set, get) => ({
   sessions: [],
   activeId: null,
+  selectionSummary: {
+    scope: null,
+    count: 0,
+    totalSize: null,
+  },
 
   openSession: (connection) => {
     const nextSession = toSftpSession(connection);
     set({
       activeId: connection.connectionId,
       sessions: [nextSession],
+      selectionSummary: { scope: null, count: 0, totalSize: null },
     });
   },
 
@@ -52,6 +64,8 @@ export const useSftpStore = create<SftpState>()((set, get) => ({
     }));
   },
 
+  setSelectionSummary: (selectionSummary) => set({ selectionSummary }),
+
   setActive: (connectionId) => set({ activeId: connectionId }),
 
   closeSession: (connectionId) => {
@@ -62,6 +76,10 @@ export const useSftpStore = create<SftpState>()((set, get) => ({
         ? (remaining[remaining.length - 1]?.connectionId ?? null)
         : activeId;
 
-    set({ sessions: remaining, activeId: nextActiveId });
+    set({
+      sessions: remaining,
+      activeId: nextActiveId,
+      selectionSummary: { scope: null, count: 0, totalSize: null },
+    });
   },
 }));
