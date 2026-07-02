@@ -456,6 +456,112 @@
   line-height: 1.6;
 }
 
+.confirmLayer {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-modal);
+  background: rgb(15 23 42 / 16%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.confirmDialog {
+  width: min(340px, 100%);
+  padding: 16px;
+  border: 1px solid var(--border-primary);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  box-shadow:
+    0 18px 42px rgb(15 23 42 / 14%),
+    0 3px 10px rgb(15 23 42 / 10%);
+}
+
+.confirmDialog h3 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 760;
+  line-height: 1.4;
+}
+
+.confirmDialog p {
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.confirmActions {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.confirmActions button {
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.confirmActions button:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.primaryButton {
+  background: var(--accent-blue) !important;
+  color: white !important;
+}
+
+.dangerButton {
+  background: var(--accent-red) !important;
+  color: white !important;
+}
+
+.toastStack {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  z-index: var(--z-tooltip);
+  width: min(360px, calc(100% - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast {
+  padding: 9px 11px;
+  border: 1px solid var(--border-primary);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  box-shadow:
+    0 12px 28px rgb(15 23 42 / 10%),
+    0 2px 8px rgb(15 23 42 / 8%);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.toastError {
+  border-color: color-mix(in srgb, var(--accent-red) 32%, var(--border-primary));
+  color: var(--accent-red);
+}
+
+.toastSuccess {
+  border-color: color-mix(in srgb, var(--accent-green) 34%, var(--border-primary));
+  color: var(--accent-green);
+}
+
 @media (width <= 980px) {
   .manager {
     grid-template-columns: minmax(0, 1fr);

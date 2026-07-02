@@ -48,6 +48,20 @@ type CreateEditState = {
   value: string;
 };
 
+type ToastState = {
+  id: number;
+  tone: 'error' | 'info' | 'success';
+  message: string;
+};
+
+type ConfirmState = {
+  title: string;
+  message: string;
+  confirmLabel?: string;
+  danger?: boolean;
+  resolve: (confirmed: boolean) => void;
+};
+
 function getFileKind(entry: LocalFileEntry | RemoteFileEntry): FileKind {
   if (entry.isDir) return 'folder';
   if (/\.(tar|gz|zip|rar|7z)$/i.test(entry.name)) return 'archive';
@@ -106,14 +120,17 @@ function joinPath(parent: string, name: string): string {
   return `${parent.replace(/\/$/, '')}/${name}`;
 }
 
-function validateNameInput(value: string | null): string | null {
+function validateNameInput(value: string | null): { name: string | null; error?: string } {
   const name = value?.trim();
-  if (!name) return null;
+  if (!name) return { name: null };
   if (name.includes('/') || name.includes('\\')) {
-    window.alert('名称不能包含路径分隔符');
-    return null;
+    return { name: null, error: '名称不能包含路径分隔符' };
   }
-  return name;
+  return { name };
+}
+
+function getErrorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
 }
 
 function FileIcon({ kind }: { kind: FileKind }) {
@@ -720,9 +737,12 @@ function SFTPView() {
   const [remoteSelectedNames, setRemoteSelectedNames] = useState<Set<string>>(new Set());
   const [createEdit, setCreateEdit] = useState<CreateEditState | null>(null);
   const [renameEdit, setRenameEdit] = useState<RenameEditState | null>(null);
+  const [toasts, setToasts] = useState<ToastState[]>([]);
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const localCacheRef = useRef<Map<string, LocalDirectoryListing>>(new Map());
   const remoteCacheRef = useRef<Map<string, RemoteDirectoryListing>>(new Map());
   const editCommitRef = useRef(false);
+  const toastIdRef = useRef(0);
   const transferTargetsRef = useRef<
     Map<
       string,
@@ -739,6 +759,32 @@ function SFTPView() {
 
   const localRows = useMemo(() => toLocalRows(localListing), [localListing]);
   const remoteRows = useMemo(() => toRemoteRows(remoteListing), [remoteListing]);
+
+  const showToast = useCallback((message: string, tone: ToastState['tone'] = 'error') => {
+    const id = toastIdRef.current++;
+    setToasts((current) => [...current, { id, tone, message }]);
+    window.setTimeout(
+      () => {
+        setToasts((current) => current.filter((toast) => toast.id !== id));
+      },
+      tone === 'error' ? 5200 : 3200
+    );
+  }, []);
+
+  const requestConfirm = useCallback(
+    (options: Omit<ConfirmState, 'resolve'>) =>
+      new Promise<boolean>((resolve) => {
+        setConfirmState({ ...options, resolve });
+      }),
+    []
+  );
+
+  const closeConfirm = useCallback((confirmed: boolean) => {
+    setConfirmState((current) => {
+      current?.resolve(confirmed);
+      return null;
+    });
+  }, []);
 
   const loadLocalDirectory = useCallback(async (path?: string, force = false) => {
     if (!isLocalFileApiAvailable()) {
@@ -845,7 +891,16 @@ function SFTPView() {
         try {
           const targetPath = joinPath(targetRemoteDir, row.name);
           const exists = await remotePathExists(activeConnectionId, targetPath);
-          if (exists && !window.confirm(`远程已存在「${row.name}」，是否覆盖？`)) continue;
+          if (
+            exists &&
+            !(await requestConfirm({
+              title: '覆盖远程项目',
+              message: `远程已存在「${row.name}」，是否覆盖？`,
+              confirmLabel: '覆盖',
+            }))
+          ) {
+            continue;
+          }
           const task = await uploadLocalToRemote(activeConnectionId, row.path, targetRemoteDir);
           transferTargetsRef.current.set(task.taskId, {
             type: 'upload',
@@ -854,11 +909,18 @@ function SFTPView() {
             sourcePath: row.path,
           });
         } catch (err) {
-          window.alert(`上传失败：${err instanceof Error ? err.message : String(err)}`);
+          showToast(`上传失败：${getErrorMessage(err)}`);
         }
       }
     },
-    [activeConnectionId, initialRemotePath, remoteListing?.path, remotePath]
+    [
+      activeConnectionId,
+      initialRemotePath,
+      remoteListing?.path,
+      remotePath,
+      requestConfirm,
+      showToast,
+    ]
   );
 
   const handleDownload = useCallback(
@@ -871,7 +933,16 @@ function SFTPView() {
         try {
           const targetPath = joinPath(targetLocalDir, row.name);
           const exists = await localPathExists(targetPath);
-          if (exists && !window.confirm(`本地已存在「${row.name}」，是否覆盖？`)) continue;
+          if (
+            exists &&
+            !(await requestConfirm({
+              title: '覆盖本地项目',
+              message: `本地已存在「${row.name}」，是否覆盖？`,
+              confirmLabel: '覆盖',
+            }))
+          ) {
+            continue;
+          }
           const task = await downloadRemoteToLocal(
             activeConnectionId,
             row.path,
@@ -888,21 +959,25 @@ function SFTPView() {
             isDir: row.isDir,
           });
         } catch (err) {
-          window.alert(`下载失败：${err instanceof Error ? err.message : String(err)}`);
+          showToast(`下载失败：${getErrorMessage(err)}`);
         }
       }
     },
-    [activeConnectionId, localListing?.path, localPath]
+    [activeConnectionId, localListing?.path, localPath, requestConfirm, showToast]
   );
 
   const handleDeleteLocal = useCallback(
     async (rows: FileRow[]) => {
       if (rows.length === 0) return;
-      const confirmed = window.confirm(
-        rows.length === 1
-          ? `确定删除本地${rows[0].isDir ? '目录' : '文件'}「${rows[0].name}」吗？`
-          : `确定删除选中的 ${rows.length} 个本地项目吗？`
-      );
+      const confirmed = await requestConfirm({
+        title: '删除本地项目',
+        message:
+          rows.length === 1
+            ? `确定删除本地${rows[0].isDir ? '目录' : '文件'}「${rows[0].name}」吗？`
+            : `确定删除选中的 ${rows.length} 个本地项目吗？`,
+        confirmLabel: '删除',
+        danger: true,
+      });
       if (!confirmed) return;
       const currentPath = localListing?.path || localPath;
       for (const row of rows) {
@@ -910,7 +985,7 @@ function SFTPView() {
         try {
           await deleteLocalPath(row.path);
         } catch (err) {
-          window.alert(`删除失败：${err instanceof Error ? err.message : String(err)}`);
+          showToast(`删除失败：${getErrorMessage(err)}`);
         }
       }
       if (currentPath) {
@@ -918,17 +993,21 @@ function SFTPView() {
         await loadLocalDirectory(currentPath, true);
       }
     },
-    [loadLocalDirectory, localListing?.path, localPath]
+    [loadLocalDirectory, localListing?.path, localPath, requestConfirm, showToast]
   );
 
   const handleDeleteRemote = useCallback(
     async (rows: FileRow[]) => {
       if (!activeConnectionId || rows.length === 0) return;
-      const confirmed = window.confirm(
-        rows.length === 1
-          ? `确定删除远程${rows[0].isDir ? '目录' : '文件'}「${rows[0].name}」吗？`
-          : `确定删除选中的 ${rows.length} 个远程项目吗？`
-      );
+      const confirmed = await requestConfirm({
+        title: '删除远程项目',
+        message:
+          rows.length === 1
+            ? `确定删除远程${rows[0].isDir ? '目录' : '文件'}「${rows[0].name}」吗？`
+            : `确定删除选中的 ${rows.length} 个远程项目吗？`,
+        confirmLabel: '删除',
+        danger: true,
+      });
       if (!confirmed) return;
       const currentPath = remoteListing?.path || remotePath || initialRemotePath;
       for (const row of rows) {
@@ -936,13 +1015,21 @@ function SFTPView() {
         try {
           await deleteRemotePath(activeConnectionId, row.path);
         } catch (err) {
-          window.alert(`删除失败：${err instanceof Error ? err.message : String(err)}`);
+          showToast(`删除失败：${getErrorMessage(err)}`);
         }
       }
       remoteCacheRef.current.delete(`${activeConnectionId}:${currentPath}`);
       await loadRemoteDirectory(currentPath, true);
     },
-    [activeConnectionId, initialRemotePath, loadRemoteDirectory, remoteListing?.path, remotePath]
+    [
+      activeConnectionId,
+      initialRemotePath,
+      loadRemoteDirectory,
+      remoteListing?.path,
+      remotePath,
+      requestConfirm,
+      showToast,
+    ]
   );
 
   const handleCreateLocalDir = useCallback(async () => {
@@ -969,7 +1056,11 @@ function SFTPView() {
   const handleCreateCommit = useCallback(async () => {
     if (editCommitRef.current) return;
     if (!createEdit) return;
-    const name = validateNameInput(createEdit.value);
+    const { name, error } = validateNameInput(createEdit.value);
+    if (error) {
+      showToast(error);
+      return;
+    }
     if (!name) {
       setCreateEdit(null);
       return;
@@ -994,7 +1085,7 @@ function SFTPView() {
       remoteCacheRef.current.delete(`${activeConnectionId}:${parent}`);
       await loadRemoteDirectory(parent, true);
     } catch (err) {
-      window.alert(`新建文件夹失败：${err instanceof Error ? err.message : String(err)}`);
+      showToast(`新建文件夹失败：${getErrorMessage(err)}`);
     } finally {
       editCommitRef.current = false;
     }
@@ -1008,12 +1099,17 @@ function SFTPView() {
     localPath,
     remoteListing?.path,
     remotePath,
+    showToast,
   ]);
 
   const handleRenameCommit = useCallback(async () => {
     if (editCommitRef.current) return;
     if (!renameEdit) return;
-    const name = validateNameInput(renameEdit.value);
+    const { name, error } = validateNameInput(renameEdit.value);
+    if (error) {
+      showToast(error);
+      return;
+    }
     if (!name || name === renameEdit.row.name) {
       setRenameEdit(null);
       return;
@@ -1040,7 +1136,7 @@ function SFTPView() {
       remoteCacheRef.current.delete(`${activeConnectionId}:${currentPath}`);
       await loadRemoteDirectory(currentPath, true);
     } catch (err) {
-      window.alert(`重命名失败：${err instanceof Error ? err.message : String(err)}`);
+      showToast(`重命名失败：${getErrorMessage(err)}`);
     } finally {
       editCommitRef.current = false;
     }
@@ -1054,6 +1150,7 @@ function SFTPView() {
     remoteListing?.path,
     remotePath,
     renameEdit,
+    showToast,
   ]);
 
   useEffect(() => {
@@ -1121,7 +1218,7 @@ function SFTPView() {
             transferTargetsRef.current.set(task.taskId, { ...target, connectionId });
           })
           .catch((err) => {
-            window.alert(`重试上传失败：${err instanceof Error ? err.message : String(err)}`);
+            showToast(`重试上传失败：${getErrorMessage(err)}`);
           });
         return;
       }
@@ -1139,13 +1236,13 @@ function SFTPView() {
           transferTargetsRef.current.set(task.taskId, { ...target, connectionId });
         })
         .catch((err) => {
-          window.alert(`重试下载失败：${err instanceof Error ? err.message : String(err)}`);
+          showToast(`重试下载失败：${getErrorMessage(err)}`);
         });
     };
 
     window.addEventListener('nocterm-sftp-retry', handleRetry);
     return () => window.removeEventListener('nocterm-sftp-retry', handleRetry);
-  }, [activeConnectionId]);
+  }, [activeConnectionId, showToast]);
 
   return (
     <div className={styles.view}>
@@ -1272,6 +1369,44 @@ function SFTPView() {
             }}
           />
         </main>
+      )}
+      {confirmState && (
+        <div className={styles.confirmLayer}>
+          <section className={styles.confirmDialog} role="dialog" aria-modal="true">
+            <h3>{confirmState.title}</h3>
+            <p>{confirmState.message}</p>
+            <div className={styles.confirmActions}>
+              <button type="button" onClick={() => closeConfirm(false)}>
+                取消
+              </button>
+              <button
+                type="button"
+                className={confirmState.danger ? styles.dangerButton : styles.primaryButton}
+                onClick={() => closeConfirm(true)}
+              >
+                {confirmState.confirmLabel || '确认'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+      {toasts.length > 0 && (
+        <div className={styles.toastStack}>
+          {toasts.map((toast) => (
+            <div
+              key={toast.id}
+              className={`${styles.toast} ${
+                toast.tone === 'error'
+                  ? styles.toastError
+                  : toast.tone === 'success'
+                    ? styles.toastSuccess
+                    : ''
+              }`}
+            >
+              {toast.message}
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );
