@@ -177,7 +177,8 @@
   font-weight: 800;
 }
 
-.pathBox {
+.pathBox,
+.pathInput {
   min-width: 0;
   height: 36px;
   padding: 0 12px;
@@ -190,10 +191,23 @@
   font-family: var(--font-mono);
   font-size: 13px;
   text-align: left;
+}
+
+.pathBox {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.pathInput {
+  width: 100%;
+  outline: none;
+}
+
+.pathInput:focus {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 2px var(--accent-blue-soft);
 }
 
 .tableHeader,

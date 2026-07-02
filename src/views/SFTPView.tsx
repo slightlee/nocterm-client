@@ -48,6 +48,11 @@ type CreateEditState = {
   value: string;
 };
 
+type PathEditState = {
+  scope: 'local' | 'remote';
+  value: string;
+};
+
 type ToastState = {
   id: number;
   tone: 'error' | 'info' | 'success';
@@ -259,6 +264,7 @@ function LocalFilePane({
   selectedNames,
   createEdit,
   renameEdit,
+  pathEdit,
   onSelect,
   onOpenDir,
   onOpenParent,
@@ -273,6 +279,10 @@ function LocalFilePane({
   onRenameValueChange,
   onRenameCommit,
   onRenameCancel,
+  onPathEditStart,
+  onPathEditValueChange,
+  onPathEditCommit,
+  onPathEditCancel,
 }: {
   path: string;
   parent: string | null;
@@ -282,6 +292,7 @@ function LocalFilePane({
   selectedNames: Set<string>;
   createEdit: CreateEditState | null;
   renameEdit: RenameEditState | null;
+  pathEdit: PathEditState | null;
   onSelect: (name: string, additive: boolean) => void;
   onOpenDir: (path: string) => void;
   onOpenParent: () => void;
@@ -296,6 +307,10 @@ function LocalFilePane({
   onRenameValueChange: (value: string) => void;
   onRenameCommit: () => void;
   onRenameCancel: () => void;
+  onPathEditStart: () => void;
+  onPathEditValueChange: (value: string) => void;
+  onPathEditCommit: () => void;
+  onPathEditCancel: () => void;
 }) {
   const selectedRows = rows.filter((row) => selectedNames.has(row.name));
   const actionRowsFor = (row: FileRow) =>
@@ -305,9 +320,23 @@ function LocalFilePane({
     <section className={styles.filePane}>
       <div className={styles.paneTop}>
         <span className={styles.paneTitle}>本地</span>
-        <button type="button" className={styles.pathBox} title={path}>
-          {path}
-        </button>
+        {pathEdit?.scope === 'local' ? (
+          <input
+            autoFocus
+            className={styles.pathInput}
+            value={pathEdit.value}
+            onChange={(event) => onPathEditValueChange(event.target.value)}
+            onBlur={onPathEditCommit}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') onPathEditCommit();
+              if (event.key === 'Escape') onPathEditCancel();
+            }}
+          />
+        ) : (
+          <button type="button" className={styles.pathBox} title={path} onClick={onPathEditStart}>
+            {path}
+          </button>
+        )}
         <button
           type="button"
           className={styles.paneAction}
@@ -486,6 +515,7 @@ function RemoteFilePane({
   selectedNames,
   createEdit,
   renameEdit,
+  pathEdit,
   onSelect,
   onOpenDir,
   onOpenParent,
@@ -500,6 +530,10 @@ function RemoteFilePane({
   onRenameValueChange,
   onRenameCommit,
   onRenameCancel,
+  onPathEditStart,
+  onPathEditValueChange,
+  onPathEditCommit,
+  onPathEditCancel,
 }: {
   path: string;
   parent: string | null;
@@ -509,6 +543,7 @@ function RemoteFilePane({
   selectedNames: Set<string>;
   createEdit: CreateEditState | null;
   renameEdit: RenameEditState | null;
+  pathEdit: PathEditState | null;
   onSelect: (name: string, additive: boolean) => void;
   onOpenDir: (path: string) => void;
   onOpenParent: () => void;
@@ -523,6 +558,10 @@ function RemoteFilePane({
   onRenameValueChange: (value: string) => void;
   onRenameCommit: () => void;
   onRenameCancel: () => void;
+  onPathEditStart: () => void;
+  onPathEditValueChange: (value: string) => void;
+  onPathEditCommit: () => void;
+  onPathEditCancel: () => void;
 }) {
   const selectedRows = rows.filter((row) => selectedNames.has(row.name));
   const actionRowsFor = (row: FileRow) =>
@@ -532,9 +571,23 @@ function RemoteFilePane({
     <section className={styles.filePane}>
       <div className={styles.paneTop}>
         <span className={styles.paneTitle}>远程</span>
-        <button type="button" className={styles.pathBox} title={path}>
-          {path}
-        </button>
+        {pathEdit?.scope === 'remote' ? (
+          <input
+            autoFocus
+            className={styles.pathInput}
+            value={pathEdit.value}
+            onChange={(event) => onPathEditValueChange(event.target.value)}
+            onBlur={onPathEditCommit}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') onPathEditCommit();
+              if (event.key === 'Escape') onPathEditCancel();
+            }}
+          />
+        ) : (
+          <button type="button" className={styles.pathBox} title={path} onClick={onPathEditStart}>
+            {path}
+          </button>
+        )}
         <button
           type="button"
           className={styles.paneAction}
@@ -737,6 +790,7 @@ function SFTPView() {
   const [remoteSelectedNames, setRemoteSelectedNames] = useState<Set<string>>(new Set());
   const [createEdit, setCreateEdit] = useState<CreateEditState | null>(null);
   const [renameEdit, setRenameEdit] = useState<RenameEditState | null>(null);
+  const [pathEdit, setPathEdit] = useState<PathEditState | null>(null);
   const [toasts, setToasts] = useState<ToastState[]>([]);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const localCacheRef = useRef<Map<string, LocalDirectoryListing>>(new Map());
@@ -1053,6 +1107,30 @@ function SFTPView() {
     [activeConnectionId]
   );
 
+  const handlePathCommit = useCallback(async () => {
+    if (editCommitRef.current) return;
+    if (!pathEdit) return;
+    const path = pathEdit.value.trim();
+    if (!path) {
+      setPathEdit(null);
+      return;
+    }
+
+    editCommitRef.current = true;
+    try {
+      if (pathEdit.scope === 'local') {
+        await loadLocalDirectory(path, true);
+      } else {
+        await loadRemoteDirectory(path, true);
+      }
+      setPathEdit(null);
+    } catch (err) {
+      showToast(`跳转目录失败：${getErrorMessage(err)}`);
+    } finally {
+      editCommitRef.current = false;
+    }
+  }, [loadLocalDirectory, loadRemoteDirectory, pathEdit, showToast]);
+
   const handleCreateCommit = useCallback(async () => {
     if (editCommitRef.current) return;
     if (!createEdit) return;
@@ -1315,6 +1393,7 @@ function SFTPView() {
             selectedNames={localSelectedNames}
             createEdit={createEdit}
             renameEdit={renameEdit}
+            pathEdit={pathEdit}
             onSelect={selectLocal}
             onOpenDir={(path) => void loadLocalDirectory(path)}
             onRefresh={() => void loadLocalDirectory(localListing?.path || localPath, true)}
@@ -1332,6 +1411,14 @@ function SFTPView() {
             }
             onRenameCommit={() => void handleRenameCommit()}
             onRenameCancel={() => setRenameEdit(null)}
+            onPathEditStart={() =>
+              setPathEdit({ scope: 'local', value: localListing?.path || localPath || '' })
+            }
+            onPathEditValueChange={(value) =>
+              setPathEdit((current) => (current ? { ...current, value } : current))
+            }
+            onPathEditCommit={() => void handlePathCommit()}
+            onPathEditCancel={() => setPathEdit(null)}
             onOpenParent={() => {
               if (localListing?.parent) void loadLocalDirectory(localListing.parent);
             }}
@@ -1345,6 +1432,7 @@ function SFTPView() {
             selectedNames={remoteSelectedNames}
             createEdit={createEdit}
             renameEdit={renameEdit}
+            pathEdit={pathEdit}
             onSelect={selectRemote}
             onOpenDir={(path) => void loadRemoteDirectory(path)}
             onRefresh={() =>
@@ -1364,6 +1452,17 @@ function SFTPView() {
             }
             onRenameCommit={() => void handleRenameCommit()}
             onRenameCancel={() => setRenameEdit(null)}
+            onPathEditStart={() =>
+              setPathEdit({
+                scope: 'remote',
+                value: remoteListing?.path || remotePath || initialRemotePath,
+              })
+            }
+            onPathEditValueChange={(value) =>
+              setPathEdit((current) => (current ? { ...current, value } : current))
+            }
+            onPathEditCommit={() => void handlePathCommit()}
+            onPathEditCancel={() => setPathEdit(null)}
             onOpenParent={() => {
               if (remoteListing?.parent) void loadRemoteDirectory(remoteListing.parent);
             }}
