@@ -23,7 +23,6 @@
 }
 
 .panelToggle,
-.closeButton,
 .paneAction {
   width: 34px;
   min-width: 34px;
@@ -44,7 +43,6 @@
 .panelToggle:hover,
 .panelToggle.on,
 .panelToggle.on:hover,
-.closeButton:hover,
 .paneAction:hover {
   background: var(--bg-tertiary);
   color: var(--text-primary);
@@ -142,14 +140,28 @@
   font-size: 12px;
 }
 
-.toolbarSpacer {
-  flex: 1;
-  min-width: 12px;
+.sessionCloseButton {
+  width: 22px;
+  min-width: 22px;
+  height: 22px;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-tertiary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
 }
 
-.closeButton {
-  font-size: 18px;
-  line-height: 1;
+.sessionCloseButton:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
 }
 
 .manager {
@@ -390,7 +402,7 @@
 .fileRow:focus-visible,
 .pathBox:focus-visible,
 .paneAction:focus-visible,
-.closeButton:focus-visible {
+.sessionCloseButton:focus-visible {
   outline: 2px solid var(--border-focus);
   outline-offset: -2px;
 }

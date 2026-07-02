@@ -1592,17 +1592,14 @@ function SFTPView() {
               <span className={styles.sessionMeta}>
                 {activeSession.username}@{activeSession.host}:{activeSession.port}
               </span>
+              <button
+                className={styles.sessionCloseButton}
+                title="关闭 SFTP"
+                onClick={() => closeSession(activeSession.connectionId)}
+              >
+                ×
+              </button>
             </div>
-
-            <div className={styles.toolbarSpacer} />
-
-            <button
-              className={styles.closeButton}
-              title="关闭 SFTP"
-              onClick={() => closeSession(activeSession.connectionId)}
-            >
-              ×
-            </button>
           </>
         )}
       </div>
