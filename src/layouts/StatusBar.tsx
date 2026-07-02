@@ -5,6 +5,7 @@ import {
   onFileTransferProgress,
   type FileTransferProgress,
 } from '../components/sftp/local-file-api';
+import { getSftpErrorMessage } from '../components/sftp/sftp-error';
 import { useSftpStore } from '../components/sftp/sftp-store';
 import { useTerminalStore } from '../components/terminal/terminal-store';
 import styles from './StatusBar.module.css';
@@ -218,9 +219,10 @@ function StatusBar() {
                     ? Math.min(100, Math.round((task.transferred / task.total) * 100))
                     : null;
                 const label = task.direction === 'upload' ? '上传' : '下载';
+                const taskError = task.error ? getSftpErrorMessage(task.error) : null;
                 const displayName =
-                  task.status === 'error' ? task.error || task.fileName : task.fileName;
-                const displayTitle = task.error ? `${task.fileName}：${task.error}` : task.fileName;
+                  task.status === 'error' ? taskError || task.fileName : task.fileName;
+                const displayTitle = taskError ? `${task.fileName}：${taskError}` : task.fileName;
                 return (
                   <div key={task.taskId} className={styles.transferItem}>
                     <div className={styles.transferItemTop}>
@@ -323,12 +325,14 @@ function StatusBar() {
               className={styles.transferName}
               title={
                 activeTransfer.error
-                  ? `${activeTransfer.fileName}：${activeTransfer.error}`
+                  ? `${activeTransfer.fileName}：${getSftpErrorMessage(activeTransfer.error)}`
                   : activeTransfer.fileName
               }
             >
               {activeTransfer.status === 'error'
-                ? activeTransfer.error || activeTransfer.fileName
+                ? activeTransfer.error
+                  ? getSftpErrorMessage(activeTransfer.error)
+                  : activeTransfer.fileName
                 : activeTransfer.fileName}
             </span>
             {transferPercent != null ? (

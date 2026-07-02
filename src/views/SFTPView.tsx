@@ -27,6 +27,7 @@ import {
   type RemoteDirectoryListing,
   type RemoteFileEntry,
 } from '../components/sftp/local-file-api';
+import { getSftpErrorMessage } from '../components/sftp/sftp-error';
 import { useSftpStore } from '../components/sftp/sftp-store';
 import { useAppStore } from '../shared/store/useAppStore';
 import ContextMenu from '../shared/components/ContextMenu';
@@ -360,6 +361,28 @@ function SortableTableHeader({
   );
 }
 
+function PaneNotice({
+  tone,
+  title,
+  message,
+}: {
+  tone: 'error' | 'info';
+  title: string;
+  message: string;
+}) {
+  return (
+    <div className={`${styles.paneNotice} ${styles[`paneNotice-${tone}`]}`}>
+      <span className={styles.noticeIcon} aria-hidden="true">
+        {tone === 'error' ? '!' : 'i'}
+      </span>
+      <div className={styles.noticeContent}>
+        <strong>{title}</strong>
+        <p>{message}</p>
+      </div>
+    </div>
+  );
+}
+
 function LocalFilePane({
   path,
   parent,
@@ -492,7 +515,7 @@ function LocalFilePane({
           {loading ? (
             <div className={styles.paneMessage}>加载本地目录中…</div>
           ) : error ? (
-            <div className={styles.paneError}>{error}</div>
+            <PaneNotice tone="error" title="本地目录加载失败" message={error} />
           ) : rows.length === 0 && !parent ? (
             <div className={styles.paneMessage}>目录为空</div>
           ) : (
@@ -759,7 +782,7 @@ function RemoteFilePane({
           {loading ? (
             <div className={styles.paneMessage}>加载远程目录中…</div>
           ) : error ? (
-            <div className={styles.paneError}>{error}</div>
+            <PaneNotice tone="error" title="远程目录加载失败" message={error} />
           ) : rows.length === 0 && !parent ? (
             <div className={styles.paneMessage}>目录为空</div>
           ) : (
@@ -910,12 +933,13 @@ function SFTPView() {
   const activeId = useSftpStore((s) => s.activeId);
   const closeSession = useSftpStore((s) => s.closeSession);
   const setCurrentPath = useSftpStore((s) => s.setCurrentPath);
+  const setSessionStatus = useSftpStore((s) => s.setSessionStatus);
   const setSelectionSummary = useSftpStore((s) => s.setSelectionSummary);
   const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed);
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
   const activeSession = sessions.find((session) => session.connectionId === activeId);
   const activeConnectionId = activeSession?.connectionId;
-  const initialRemotePath = activeSession?.initialPath || '/';
+  const activeRemotePath = activeSession?.currentPath || activeSession?.initialPath || '/';
   const [localListing, setLocalListing] = useState<LocalDirectoryListing | null>(null);
   const [remoteListing, setRemoteListing] = useState<RemoteDirectoryListing | null>(null);
   const [localPath, setLocalPath] = useState<string | undefined>();
@@ -939,6 +963,7 @@ function SFTPView() {
   const lastRemoteSelectedRef = useRef<string | null>(null);
   const editCommitRef = useRef(false);
   const toastIdRef = useRef(0);
+  const activeConnectionIdRef = useRef<string | null>(null);
   const transferTargetsRef = useRef<
     Map<
       string,
@@ -952,6 +977,8 @@ function SFTPView() {
       }
     >
   >(new Map());
+
+  activeConnectionIdRef.current = activeConnectionId ?? null;
 
   const localRows = useMemo(
     () => sortRows(toLocalRows(localListing), localSort),
@@ -1043,20 +1070,25 @@ function SFTPView() {
 
   const loadRemoteDirectory = useCallback(
     async (path?: string, force = false) => {
-      if (!activeConnectionId) return;
+      const connectionId = activeConnectionId;
+      if (!connectionId) return;
       if (!isLocalFileApiAvailable()) {
         setRemoteListing(null);
-        setRemoteError('当前环境不支持读取远程目录，请在 Tauri 客户端中使用。');
+        const message = '当前环境不支持读取远程目录，请在 Tauri 客户端中使用。';
+        setRemoteError(message);
+        setSessionStatus(connectionId, 'error', message);
         return;
       }
 
-      const cacheKey = `${activeConnectionId}:${path || ''}`;
+      const cacheKey = `${connectionId}:${path || ''}`;
       if (!force) {
         const cached = remoteCacheRef.current.get(cacheKey);
         if (cached) {
+          if (activeConnectionIdRef.current !== connectionId) return;
           setRemoteListing(cached);
           setRemotePath(cached.path);
-          setCurrentPath(activeConnectionId, cached.path);
+          setCurrentPath(connectionId, cached.path);
+          setSessionStatus(connectionId, 'connected');
           setRemoteSelectedNames(new Set());
           lastRemoteSelectedRef.current = null;
           setRemoteError('');
@@ -1066,22 +1098,28 @@ function SFTPView() {
 
       setRemoteLoading(true);
       setRemoteError('');
+      setSessionStatus(connectionId, 'connecting');
       try {
-        const listing = await listRemoteDir(activeConnectionId, path);
+        const listing = await listRemoteDir(connectionId, path);
         remoteCacheRef.current.set(cacheKey, listing);
-        remoteCacheRef.current.set(`${activeConnectionId}:${listing.path}`, listing);
+        remoteCacheRef.current.set(`${connectionId}:${listing.path}`, listing);
+        if (activeConnectionIdRef.current !== connectionId) return;
         setRemoteListing(listing);
         setRemotePath(listing.path);
-        setCurrentPath(activeConnectionId, listing.path);
+        setCurrentPath(connectionId, listing.path);
+        setSessionStatus(connectionId, 'connected');
         setRemoteSelectedNames(new Set());
         lastRemoteSelectedRef.current = null;
       } catch (err) {
-        setRemoteError(err instanceof Error ? err.message : String(err));
+        if (activeConnectionIdRef.current !== connectionId) return;
+        const message = getSftpErrorMessage(err);
+        setRemoteError(message);
+        setSessionStatus(connectionId, 'error', message);
       } finally {
-        setRemoteLoading(false);
+        if (activeConnectionIdRef.current === connectionId) setRemoteLoading(false);
       }
     },
-    [activeConnectionId, setCurrentPath]
+    [activeConnectionId, setCurrentPath, setSessionStatus]
   );
 
   const selectLocal = useCallback(
@@ -1133,7 +1171,7 @@ function SFTPView() {
   const handleUpload = useCallback(
     async (rows: FileRow[]) => {
       if (!activeConnectionId || rows.length === 0) return;
-      const targetRemoteDir = remoteListing?.path || remotePath || initialRemotePath;
+      const targetRemoteDir = remoteListing?.path || remotePath || activeRemotePath;
       for (const row of rows) {
         if (!row.path) continue;
         try {
@@ -1157,13 +1195,13 @@ function SFTPView() {
             sourcePath: row.path,
           });
         } catch (err) {
-          showToast(`上传失败：${getErrorMessage(err)}`);
+          showToast(`上传失败：${getSftpErrorMessage(err)}`);
         }
       }
     },
     [
       activeConnectionId,
-      initialRemotePath,
+      activeRemotePath,
       remoteListing?.path,
       remotePath,
       requestConfirm,
@@ -1207,7 +1245,7 @@ function SFTPView() {
             isDir: row.isDir,
           });
         } catch (err) {
-          showToast(`下载失败：${getErrorMessage(err)}`);
+          showToast(`下载失败：${getSftpErrorMessage(err)}`);
         }
       }
     },
@@ -1257,13 +1295,13 @@ function SFTPView() {
         danger: true,
       });
       if (!confirmed) return;
-      const currentPath = remoteListing?.path || remotePath || initialRemotePath;
+      const currentPath = remoteListing?.path || remotePath || activeRemotePath;
       for (const row of rows) {
         if (!row.path) continue;
         try {
           await deleteRemotePath(activeConnectionId, row.path);
         } catch (err) {
-          showToast(`删除失败：${getErrorMessage(err)}`);
+          showToast(`删除失败：${getSftpErrorMessage(err)}`);
         }
       }
       remoteCacheRef.current.delete(`${activeConnectionId}:${currentPath}`);
@@ -1271,7 +1309,7 @@ function SFTPView() {
     },
     [
       activeConnectionId,
-      initialRemotePath,
+      activeRemotePath,
       loadRemoteDirectory,
       remoteListing?.path,
       remotePath,
@@ -1319,7 +1357,9 @@ function SFTPView() {
       }
       setPathEdit(null);
     } catch (err) {
-      showToast(`跳转目录失败：${getErrorMessage(err)}`);
+      showToast(
+        `跳转目录失败：${pathEdit.scope === 'remote' ? getSftpErrorMessage(err) : getErrorMessage(err)}`
+      );
     } finally {
       editCommitRef.current = false;
     }
@@ -1351,20 +1391,24 @@ function SFTPView() {
       }
 
       if (!activeConnectionId) return;
-      const parent = remoteListing?.path || remotePath || initialRemotePath;
+      const parent = remoteListing?.path || remotePath || activeRemotePath;
       await createRemoteDir(activeConnectionId, parent, name);
       setCreateEdit(null);
       remoteCacheRef.current.delete(`${activeConnectionId}:${parent}`);
       await loadRemoteDirectory(parent, true);
     } catch (err) {
-      showToast(`新建文件夹失败：${getErrorMessage(err)}`);
+      showToast(
+        `新建文件夹失败：${
+          createEdit.scope === 'remote' ? getSftpErrorMessage(err) : getErrorMessage(err)
+        }`
+      );
     } finally {
       editCommitRef.current = false;
     }
   }, [
     activeConnectionId,
+    activeRemotePath,
     createEdit,
-    initialRemotePath,
     loadLocalDirectory,
     loadRemoteDirectory,
     localListing?.path,
@@ -1402,19 +1446,23 @@ function SFTPView() {
       }
 
       if (!activeConnectionId || !renameEdit.row.path) return;
-      const currentPath = remoteListing?.path || remotePath || initialRemotePath;
+      const currentPath = remoteListing?.path || remotePath || activeRemotePath;
       await renameRemotePath(activeConnectionId, renameEdit.row.path, name);
       setRenameEdit(null);
       remoteCacheRef.current.delete(`${activeConnectionId}:${currentPath}`);
       await loadRemoteDirectory(currentPath, true);
     } catch (err) {
-      showToast(`重命名失败：${getErrorMessage(err)}`);
+      showToast(
+        `重命名失败：${
+          renameEdit.scope === 'remote' ? getSftpErrorMessage(err) : getErrorMessage(err)
+        }`
+      );
     } finally {
       editCommitRef.current = false;
     }
   }, [
     activeConnectionId,
-    initialRemotePath,
+    activeRemotePath,
     loadLocalDirectory,
     loadRemoteDirectory,
     localListing?.path,
@@ -1441,8 +1489,8 @@ function SFTPView() {
       remoteCacheRef.current.clear();
       return;
     }
-    void loadRemoteDirectory(initialRemotePath);
-  }, [activeConnectionId, initialRemotePath, loadRemoteDirectory]);
+    void loadRemoteDirectory(activeRemotePath);
+  }, [activeConnectionId, activeRemotePath, loadRemoteDirectory]);
 
   useEffect(() => {
     let disposed = false;
@@ -1492,7 +1540,7 @@ function SFTPView() {
             transferTargetsRef.current.set(task.taskId, { ...target, connectionId });
           })
           .catch((err) => {
-            showToast(`重新上传失败：${getErrorMessage(err)}`);
+            showToast(`重新上传失败：${getSftpErrorMessage(err)}`);
           });
         return;
       }
@@ -1510,7 +1558,7 @@ function SFTPView() {
           transferTargetsRef.current.set(task.taskId, { ...target, connectionId });
         })
         .catch((err) => {
-          showToast(`重新下载失败：${getErrorMessage(err)}`);
+          showToast(`重新下载失败：${getSftpErrorMessage(err)}`);
         });
     };
 
@@ -1537,7 +1585,9 @@ function SFTPView() {
         {activeSession && (
           <>
             <div className={styles.sessionBlock}>
-              <span className={styles.statusDot} />
+              <span
+                className={`${styles.statusDot} ${styles[`statusDot-${activeSession.status}`]}`}
+              />
               <span className={styles.sessionName}>{activeSession.connectionName}</span>
               <span className={styles.sessionMeta}>
                 {activeSession.username}@{activeSession.host}:{activeSession.port}
@@ -1630,7 +1680,7 @@ function SFTPView() {
             }}
           />
           <RemoteFilePane
-            path={remoteListing?.path || remotePath || initialRemotePath}
+            path={remoteListing?.path || remotePath || activeRemotePath}
             parent={remoteListing?.parent ?? null}
             rows={remoteRows}
             loading={remoteLoading}
@@ -1651,7 +1701,7 @@ function SFTPView() {
             }}
             onOpenDir={(path) => void loadRemoteDirectory(path)}
             onRefresh={() =>
-              void loadRemoteDirectory(remoteListing?.path || remotePath || initialRemotePath, true)
+              void loadRemoteDirectory(remoteListing?.path || remotePath || activeRemotePath, true)
             }
             onSort={(key) => setRemoteSort((current) => nextSortState(current, key))}
             onDownload={(rows) => void handleDownload(rows)}
@@ -1671,7 +1721,7 @@ function SFTPView() {
             onPathEditStart={() =>
               setPathEdit({
                 scope: 'remote',
-                value: remoteListing?.path || remotePath || initialRemotePath,
+                value: remoteListing?.path || remotePath || activeRemotePath,
               })
             }
             onPathEditValueChange={(value) =>

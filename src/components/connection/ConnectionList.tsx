@@ -107,6 +107,7 @@ function ConnectionList({ mode = 'terminal' }: ConnectionListProps) {
   const activeSftpId = useSftpStore((s) => s.activeId);
   const openSftpSession = useSftpStore((s) => s.openSession);
   const closeSftpSession = useSftpStore((s) => s.closeSession);
+  const setActiveSftpSession = useSftpStore((s) => s.setActive);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ServerConnection | null>(null);
@@ -197,6 +198,7 @@ function ConnectionList({ mode = 'terminal' }: ConnectionListProps) {
 
   const handleOpenSftp = useCallback(
     (conn: ServerConnection) => {
+      selectConnection(conn.connectionId);
       if (!isConnectionReady(conn)) {
         handleCredentialRequired(conn);
         return;
@@ -205,19 +207,23 @@ function ConnectionList({ mode = 'terminal' }: ConnectionListProps) {
       setActionMessage('');
       openSftpSession(conn);
     },
-    [handleCredentialRequired, openSftpSession]
+    [handleCredentialRequired, openSftpSession, selectConnection]
   );
 
   const handleClick = useCallback(
     (conn: ServerConnection) => {
       if (shouldSuppressClick()) return;
-      if (mode === 'sftp') {
-        handleOpenSftp(conn);
-        return;
+      if (
+        mode === 'sftp' &&
+        sftpSessions.some((session) => session.connectionId === conn.connectionId)
+      ) {
+        setActionError('');
+        setActionMessage('');
+        setActiveSftpSession(conn.connectionId);
       }
       selectConnection(conn.connectionId);
     },
-    [handleOpenSftp, mode, selectConnection, shouldSuppressClick]
+    [mode, selectConnection, setActiveSftpSession, sftpSessions, shouldSuppressClick]
   );
 
   const handleDoubleClick = useCallback(
@@ -525,60 +531,73 @@ function ConnectionList({ mode = 'terminal' }: ConnectionListProps) {
                 Boolean(dragState?.started)
               }
             >
-              {group.connections.map((conn) => (
-                <ConnectionItem
-                  key={conn.connectionId}
-                  connection={conn}
-                  connecting={mode === 'terminal' && connectingId === conn.connectionId}
-                  selected={
-                    mode === 'sftp'
-                      ? activeSftpId === conn.connectionId
-                      : selectedId === conn.connectionId
-                  }
-                  connected={
-                    mode === 'sftp'
-                      ? sftpSessions.some((session) => session.connectionId === conn.connectionId)
-                      : undefined
-                  }
-                  lastError={mode === 'sftp' ? null : undefined}
-                  connectLabel={mode === 'sftp' ? '打开 SFTP' : '连接'}
-                  disconnectLabel={mode === 'sftp' ? '关闭 SFTP' : '断开连接'}
-                  onClick={() => handleClick(conn)}
-                  onDoubleClick={() => handleDoubleClick(conn)}
-                  onConnect={() => handleConnect(conn)}
-                  onEdit={() => handleEdit(conn)}
-                  onDelete={() => handleDelete(conn)}
-                  onDisconnect={() => {
-                    setActionError('');
-                    setActionMessage('');
-                    if (mode === 'sftp') {
-                      closeSftpSession(conn.connectionId);
-                      return;
+              {group.connections.map((conn) => {
+                const sftpSession = sftpSessions.find(
+                  (session) => session.connectionId === conn.connectionId
+                );
+
+                return (
+                  <ConnectionItem
+                    key={conn.connectionId}
+                    connection={conn}
+                    connecting={
+                      mode === 'terminal'
+                        ? connectingId === conn.connectionId
+                        : sftpSession?.status === 'connecting'
                     }
-                    disconnectFromServer(conn.connectionId).catch((err: unknown) => {
+                    selected={
+                      mode === 'sftp'
+                        ? (selectedId ?? activeSftpId) === conn.connectionId
+                        : selectedId === conn.connectionId
+                    }
+                    connected={mode === 'sftp' ? sftpSession?.status === 'connected' : undefined}
+                    lastError={
+                      mode === 'sftp'
+                        ? sftpSession?.status === 'error'
+                          ? sftpSession.lastError
+                          : null
+                        : undefined
+                    }
+                    connectLabel={mode === 'sftp' ? '打开 SFTP' : '连接'}
+                    disconnectLabel={mode === 'sftp' ? '关闭 SFTP' : '断开连接'}
+                    onClick={() => handleClick(conn)}
+                    onDoubleClick={() => handleDoubleClick(conn)}
+                    onConnect={() => handleConnect(conn)}
+                    onEdit={() => handleEdit(conn)}
+                    onDelete={() => handleDelete(conn)}
+                    onDisconnect={() => {
+                      setActionError('');
                       setActionMessage('');
-                      setActionError(`断开连接失败：${getErrorMessage(err)}`);
-                    });
-                  }}
-                  onClone={() => handleClone(conn)}
-                  dragging={
-                    dragState?.connectionId === conn.connectionId && Boolean(dragState.started)
-                  }
-                  dropPosition={
-                    dropTarget?.connectionId === conn.connectionId && dropTarget.position !== 'end'
-                      ? dropTarget.position
-                      : null
-                  }
-                  onDragPointerDown={(event) => {
-                    setActionError('');
-                    setActionMessage('');
-                    beginDrag(conn.connectionId, event.clientX, event.clientY);
-                    if (mode === 'terminal') {
-                      selectConnection(conn.connectionId);
+                      if (mode === 'sftp') {
+                        closeSftpSession(conn.connectionId);
+                        return;
+                      }
+                      disconnectFromServer(conn.connectionId).catch((err: unknown) => {
+                        setActionMessage('');
+                        setActionError(`断开连接失败：${getErrorMessage(err)}`);
+                      });
+                    }}
+                    onClone={() => handleClone(conn)}
+                    dragging={
+                      dragState?.connectionId === conn.connectionId && Boolean(dragState.started)
                     }
-                  }}
-                />
-              ))}
+                    dropPosition={
+                      dropTarget?.connectionId === conn.connectionId &&
+                      dropTarget.position !== 'end'
+                        ? dropTarget.position
+                        : null
+                    }
+                    onDragPointerDown={(event) => {
+                      setActionError('');
+                      setActionMessage('');
+                      beginDrag(conn.connectionId, event.clientX, event.clientY);
+                      if (mode === 'terminal') {
+                        selectConnection(conn.connectionId);
+                      }
+                    }}
+                  />
+                );
+              })}
             </ConnectionGroup>
           ))
         )}

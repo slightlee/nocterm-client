@@ -85,6 +85,41 @@ struct FileTransferProgress {
     error: Option<String>,
 }
 
+#[derive(Clone, Copy)]
+enum SftpErrorCode {
+    PasswordUnsupported,
+    AuthFailed,
+    HostKeyFailed,
+    Timeout,
+    ConnectionRefused,
+    HostUnreachable,
+    HostResolveFailed,
+    PathMissing,
+    PermissionDenied,
+    InvalidPath,
+    LocalCredentialMissing,
+    Unknown,
+}
+
+impl SftpErrorCode {
+    fn as_str(self) -> &'static str {
+        match self {
+            SftpErrorCode::PasswordUnsupported => "passwordUnsupported",
+            SftpErrorCode::AuthFailed => "authFailed",
+            SftpErrorCode::HostKeyFailed => "hostKeyFailed",
+            SftpErrorCode::Timeout => "timeout",
+            SftpErrorCode::ConnectionRefused => "connectionRefused",
+            SftpErrorCode::HostUnreachable => "hostUnreachable",
+            SftpErrorCode::HostResolveFailed => "hostResolveFailed",
+            SftpErrorCode::PathMissing => "pathMissing",
+            SftpErrorCode::PermissionDenied => "permissionDenied",
+            SftpErrorCode::InvalidPath => "invalidPath",
+            SftpErrorCode::LocalCredentialMissing => "localCredentialMissing",
+            SftpErrorCode::Unknown => "unknown",
+        }
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct LocalTerminalOpenResponse {
@@ -325,7 +360,10 @@ fn list_remote_dir(
         .filter(|value| !value.is_empty())
         .unwrap_or(".");
     if requested_path.contains('\n') || requested_path.contains('\r') {
-        return Err("远程路径不能包含换行符".to_string());
+        return Err(sftp_error(
+            SftpErrorCode::InvalidPath,
+            "远程路径不能包含换行符",
+        ));
     }
 
     let command_id = format!("sftp-list-{}-{}", now_millis(), std::process::id());
@@ -360,11 +398,11 @@ done"#
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        return Err(if stderr.is_empty() {
-            format!("读取远程目录失败，退出码 {:?}", output.status.code())
-        } else {
-            stderr
-        });
+        return Err(sftp_command_failure(
+            "读取远程目录",
+            output.status.code(),
+            stderr,
+        ));
     }
 
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -560,9 +598,9 @@ fn build_ssh_process_command(
     command_id: &str,
     connection_id: &str,
 ) -> Result<(Command, Option<PathBuf>), String> {
-    let profile = find_connection_profile(app, connection_id)?;
-    let binding = find_credential_binding(app, connection_id)?;
-    ensure_tauri_ssh_credential(&profile, binding.as_ref(), true)?;
+    let profile = find_connection_profile(app, connection_id).map_err(normalize_sftp_error)?;
+    let binding = find_credential_binding(app, connection_id).map_err(normalize_sftp_error)?;
+    ensure_tauri_ssh_credential(&profile, binding.as_ref(), true).map_err(normalize_sftp_error)?;
 
     let mut cmd = Command::new("ssh");
     let control_path = format!(
@@ -589,22 +627,25 @@ fn build_ssh_process_command(
     let mut secret_dir = None;
     let binding = binding.as_ref();
     if profile.auth_type == 1 {
-        return Err(
-            "SFTP 文件浏览暂不支持交互式密码认证；请为该连接绑定私钥或使用 SSH Agent".to_string(),
-        );
+        return Err(sftp_error(
+            SftpErrorCode::PasswordUnsupported,
+            "SFTP 文件浏览暂不支持交互式密码认证；请为该连接绑定私钥或使用 SSH Agent",
+        ));
     }
     if let Some(binding) = binding {
         if let Some(key_path) = private_key_path_from_binding(binding) {
             if !key_path.exists() {
-                return Err(format!(
-                    "本机私钥文件不存在: {}",
-                    key_path.to_string_lossy()
+                return Err(sftp_error(
+                    SftpErrorCode::LocalCredentialMissing,
+                    format!("本机私钥文件不存在: {}", key_path.to_string_lossy()),
                 ));
             }
             cmd.args(["-i", key_path.to_string_lossy().as_ref()]);
         } else if binding.credential_kind == "private_key" && binding.credential_status == "bound" {
-            let private_key = read_system_secret(connection_id, "private_key")?;
-            let key_path = write_private_key_file(command_id, &private_key)?;
+            let private_key =
+                read_system_secret(connection_id, "private_key").map_err(normalize_sftp_error)?;
+            let key_path =
+                write_private_key_file(command_id, &private_key).map_err(normalize_sftp_error)?;
             cmd.args(["-i", key_path.to_string_lossy().as_ref()]);
             secret_dir = Some(ssh_secret_dir(command_id));
         }
@@ -709,11 +750,11 @@ fn run_remote_command(
         return Ok(());
     }
     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-    Err(if stderr.is_empty() {
-        format!("执行远程命令失败，退出码 {:?}", output.status.code())
-    } else {
-        stderr
-    })
+    Err(sftp_command_failure(
+        "执行远程命令",
+        output.status.code(),
+        stderr,
+    ))
 }
 
 fn validate_file_name(name: &str) -> Result<(), String> {
@@ -783,7 +824,10 @@ fn remote_path_exists(
     remote_path: String,
 ) -> Result<bool, String> {
     if remote_path.contains('\n') || remote_path.contains('\r') {
-        return Err("远程路径不能包含换行符".to_string());
+        return Err(sftp_error(
+            SftpErrorCode::InvalidPath,
+            "远程路径不能包含换行符",
+        ));
     }
     let command_id = format!("sftp-exists-{}-{}", now_millis(), std::process::id());
     let (mut cmd, secret_dir) = build_ssh_process_command(&app, &command_id, &connection_id)?;
@@ -850,11 +894,11 @@ fn create_remote_dir(
         return Ok(());
     }
     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-    Err(if stderr.is_empty() {
-        format!("创建远程目录失败，退出码 {:?}", output.status.code())
-    } else {
-        stderr
-    })
+    Err(sftp_command_failure(
+        "创建远程目录",
+        output.status.code(),
+        stderr,
+    ))
 }
 
 #[tauri::command]
@@ -877,10 +921,13 @@ fn rename_remote_path(
 ) -> Result<(), String> {
     validate_file_name(&new_name)?;
     if remote_path.trim().is_empty() || remote_path == "/" {
-        return Err("不能重命名远程根目录".to_string());
+        return Err(sftp_error(
+            SftpErrorCode::InvalidPath,
+            "不能重命名远程根目录",
+        ));
     }
-    let parent =
-        parent_remote_path(&remote_path).ok_or_else(|| "无法定位远程父目录".to_string())?;
+    let parent = parent_remote_path(&remote_path)
+        .ok_or_else(|| sftp_error(SftpErrorCode::InvalidPath, "无法定位远程父目录"))?;
     let target = join_remote_path(&parent, &new_name);
     let command_id = format!("sftp-rename-{}-{}", now_millis(), std::process::id());
     let (mut cmd, secret_dir) = build_ssh_process_command(&app, &command_id, &connection_id)?;
@@ -900,11 +947,11 @@ fn rename_remote_path(
         return Ok(());
     }
     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-    Err(if stderr.is_empty() {
-        format!("重命名远程路径失败，退出码 {:?}", output.status.code())
-    } else {
-        stderr
-    })
+    Err(sftp_command_failure(
+        "重命名远程路径",
+        output.status.code(),
+        stderr,
+    ))
 }
 
 #[tauri::command]
@@ -962,7 +1009,7 @@ fn upload_local_to_remote(
 
     let mut child = cmd
         .spawn()
-        .map_err(|err| format!("启动上传任务失败: {err}"))?;
+        .map_err(|err| normalize_sftp_error(format!("启动上传任务失败: {err}")))?;
     let mut stdin = child
         .stdin
         .take()
@@ -1130,7 +1177,7 @@ fn upload_local_to_remote(
                                 transferred,
                                 total,
                                 status: "error".to_string(),
-                                error: Some(format!("写入远程失败: {err}")),
+                                error: Some(normalize_sftp_error(format!("写入远程失败: {err}"))),
                             },
                         );
                         unregister_transfer_cancel(&cancel_flags, &task_id_for_thread);
@@ -1273,7 +1320,9 @@ fn upload_local_to_remote(
                         transferred,
                         total,
                         status: "error".to_string(),
-                        error: Some(String::from_utf8_lossy(&output.stderr).trim().to_string()),
+                        error: Some(normalize_sftp_error(
+                            String::from_utf8_lossy(&output.stderr).trim(),
+                        )),
                     },
                 );
             }
@@ -1288,7 +1337,7 @@ fn upload_local_to_remote(
                         transferred,
                         total,
                         status: "error".to_string(),
-                        error: Some(format!("等待上传任务失败: {err}")),
+                        error: Some(normalize_sftp_error(format!("等待上传任务失败: {err}"))),
                     },
                 );
             }
@@ -1344,7 +1393,7 @@ fn download_remote_to_local(
 
     let mut child = cmd
         .spawn()
-        .map_err(|err| format!("启动下载任务失败: {err}"))?;
+        .map_err(|err| normalize_sftp_error(format!("启动下载任务失败: {err}")))?;
     let mut stdout = child
         .stdout
         .take()
@@ -1516,7 +1565,7 @@ fn download_remote_to_local(
                             transferred,
                             total,
                             status: "error".to_string(),
-                            error: Some(format!("读取远程文件失败: {err}")),
+                            error: Some(normalize_sftp_error(format!("读取远程文件失败: {err}"))),
                         },
                     );
                     remove_path_if_exists(&temp_path);
@@ -1539,7 +1588,9 @@ fn download_remote_to_local(
                             transferred,
                             total,
                             status: "error".to_string(),
-                            error: Some(String::from_utf8_lossy(&output.stderr).trim().to_string()),
+                            error: Some(normalize_sftp_error(
+                                String::from_utf8_lossy(&output.stderr).trim(),
+                            )),
                         },
                     );
                     remove_path_if_exists(&temp_path);
@@ -1618,7 +1669,9 @@ fn download_remote_to_local(
                         transferred,
                         total,
                         status: "error".to_string(),
-                        error: Some(String::from_utf8_lossy(&output.stderr).trim().to_string()),
+                        error: Some(normalize_sftp_error(
+                            String::from_utf8_lossy(&output.stderr).trim(),
+                        )),
                     },
                 );
             }
@@ -1633,7 +1686,7 @@ fn download_remote_to_local(
                         transferred,
                         total,
                         status: "error".to_string(),
-                        error: Some(format!("等待下载任务失败: {err}")),
+                        error: Some(normalize_sftp_error(format!("等待下载任务失败: {err}"))),
                     },
                 );
             }
@@ -1667,10 +1720,13 @@ fn delete_remote_path(
     remote_path: String,
 ) -> Result<(), String> {
     if remote_path.trim().is_empty() || remote_path == "/" {
-        return Err("不能删除远程根目录".to_string());
+        return Err(sftp_error(SftpErrorCode::InvalidPath, "不能删除远程根目录"));
     }
     if remote_path.contains('\n') || remote_path.contains('\r') {
-        return Err("远程路径不能包含换行符".to_string());
+        return Err(sftp_error(
+            SftpErrorCode::InvalidPath,
+            "远程路径不能包含换行符",
+        ));
     }
 
     let command_id = format!("sftp-delete-{}-{}", now_millis(), std::process::id());
@@ -1688,11 +1744,11 @@ fn delete_remote_path(
         return Ok(());
     }
     let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-    Err(if stderr.is_empty() {
-        format!("删除远程路径失败，退出码 {:?}", output.status.code())
-    } else {
-        stderr
-    })
+    Err(sftp_command_failure(
+        "删除远程路径",
+        output.status.code(),
+        stderr,
+    ))
 }
 
 fn is_ssh_password_prompt(output: &str) -> bool {
@@ -2003,6 +2059,100 @@ fn now_millis() -> u64 {
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_millis() as u64)
         .unwrap_or_default()
+}
+
+fn encode_sftp_error_detail(detail: &str) -> String {
+    let mut encoded = String::new();
+    for byte in detail.as_bytes() {
+        if byte.is_ascii_alphanumeric()
+            || matches!(byte, b'-' | b'_' | b'.' | b'~' | b' ' | b':' | b'/' | b'@')
+        {
+            encoded.push(*byte as char);
+        } else {
+            encoded.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    encoded
+}
+
+fn sftp_error(code: SftpErrorCode, detail: impl AsRef<str>) -> String {
+    format!(
+        "__NOCTERM_SFTP_ERROR__\t{}\t{}",
+        code.as_str(),
+        encode_sftp_error_detail(detail.as_ref())
+    )
+}
+
+fn classify_sftp_error(detail: &str) -> SftpErrorCode {
+    let lower = detail.to_ascii_lowercase();
+    if detail.contains("AI 命令执行不能使用交互式密码认证")
+        || detail.contains("SFTP 文件浏览暂不支持交互式密码认证")
+    {
+        return SftpErrorCode::PasswordUnsupported;
+    }
+    if detail.contains("macOS Keychain 中未找到")
+        || detail.contains("本地客户端未绑定私钥")
+        || detail.contains("本机私钥文件不存在")
+        || detail.contains("凭据")
+    {
+        return SftpErrorCode::LocalCredentialMissing;
+    }
+    if lower.contains("permission denied") {
+        if lower.contains("publickey")
+            || lower.contains("password")
+            || lower.contains("keyboard-interactive")
+        {
+            return SftpErrorCode::AuthFailed;
+        }
+        return SftpErrorCode::PermissionDenied;
+    }
+    if lower.contains("host key verification failed")
+        || lower.contains("remote host identification has changed")
+    {
+        return SftpErrorCode::HostKeyFailed;
+    }
+    if lower.contains("connection timed out")
+        || lower.contains("operation timed out")
+        || lower.contains("i/o timeout")
+    {
+        return SftpErrorCode::Timeout;
+    }
+    if lower.contains("connection refused") {
+        return SftpErrorCode::ConnectionRefused;
+    }
+    if lower.contains("no route to host") || lower.contains("network is unreachable") {
+        return SftpErrorCode::HostUnreachable;
+    }
+    if lower.contains("could not resolve hostname")
+        || lower.contains("name or service not known")
+        || lower.contains("nodename nor servname provided")
+        || lower.contains("temporary failure in name resolution")
+    {
+        return SftpErrorCode::HostResolveFailed;
+    }
+    if lower.contains("no such file or directory") || lower.contains("not a directory") {
+        return SftpErrorCode::PathMissing;
+    }
+    if detail.contains("远程路径不能包含换行符")
+        || detail.contains("不能删除远程根目录")
+        || detail.contains("不能重命名远程根目录")
+    {
+        return SftpErrorCode::InvalidPath;
+    }
+    SftpErrorCode::Unknown
+}
+
+fn normalize_sftp_error(detail: impl AsRef<str>) -> String {
+    let detail = detail.as_ref().trim();
+    sftp_error(classify_sftp_error(detail), detail)
+}
+
+fn sftp_command_failure(action: &str, code: Option<i32>, stderr: String) -> String {
+    if stderr.trim().is_empty() {
+        normalize_sftp_error(format!("{action}失败，退出码 {code:?}"))
+    } else {
+        normalize_sftp_error(stderr)
+    }
 }
 
 fn local_store_dir(app: &AppHandle) -> Result<PathBuf, String> {

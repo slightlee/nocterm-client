@@ -108,8 +108,20 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--accent-green);
+  background: var(--text-tertiary);
   flex: none;
+}
+
+.statusDot-connecting {
+  background: var(--accent-orange);
+}
+
+.statusDot-connected {
+  background: var(--accent-green);
+}
+
+.statusDot-error {
+  background: var(--accent-red);
 }
 
 .sessionName,
@@ -287,6 +299,71 @@
 
 .paneError {
   color: var(--accent-red);
+}
+
+.paneNotice {
+  margin: 40px auto 0;
+  width: min(520px, calc(100% - 48px));
+  padding: 14px 16px;
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.paneNotice-error {
+  border-color: rgb(239 68 68 / 18%);
+  background: rgb(239 68 68 / 4%);
+}
+
+.paneNotice-info {
+  border-color: rgb(59 130 246 / 18%);
+  background: rgb(59 130 246 / 4%);
+}
+
+.noticeIcon {
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.paneNotice-error .noticeIcon {
+  color: var(--accent-red);
+  background: rgb(239 68 68 / 10%);
+}
+
+.paneNotice-info .noticeIcon {
+  color: var(--accent-blue);
+  background: rgb(59 130 246 / 10%);
+}
+
+.noticeContent {
+  min-width: 0;
+}
+
+.noticeContent strong {
+  display: block;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.noticeContent p {
+  margin: 3px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
 .fileRow {
