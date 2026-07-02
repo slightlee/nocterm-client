@@ -24,6 +24,7 @@ const ACTIVITY_ROUTES = ['/connections', '/sftp', '/monitor', '/snippets'];
 function SidebarContent() {
   const location = useLocation();
   if (location.pathname.startsWith('/connections')) return <ConnectionList />;
+  if (location.pathname.startsWith('/sftp')) return <ConnectionList mode="sftp" />;
   return null;
 }
 
@@ -32,6 +33,7 @@ function AppShell() {
   const navigate = useNavigate();
   const showSidebar = SIDEBAR_ROUTES.some((path) => location.pathname.startsWith(path));
   const showConnections = location.pathname.startsWith('/connections');
+  const showSftp = location.pathname.startsWith('/sftp');
 
   useTheme();
   useAutoCollapse();
@@ -86,7 +88,9 @@ function AppShell() {
       </section>
 
       {/* AI Agent 面板 */}
-      {!aiPanelCollapsed && <AIPanel defaultWidth={aiPanelWidth} onWidthChange={setAIPanelWidth} />}
+      {!showSftp && !aiPanelCollapsed && (
+        <AIPanel defaultWidth={aiPanelWidth} onWidthChange={setAIPanelWidth} />
+      )}
     </div>
   );
 }

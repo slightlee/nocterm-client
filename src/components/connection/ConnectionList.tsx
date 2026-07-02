@@ -17,6 +17,7 @@ import {
   importConnectionsFromSshConfigFile,
   importLocalConnectionsFromFile,
 } from './local-connection-api';
+import { useSftpStore } from '../sftp/sftp-store';
 import styles from './ConnectionList.module.css';
 
 /** 按后端分组信息组织连接列表 */
@@ -74,7 +75,11 @@ function getErrorMessage(err: unknown) {
   return err instanceof Error ? err.message : String(err);
 }
 
-function ConnectionList() {
+interface ConnectionListProps {
+  mode?: 'terminal' | 'sftp';
+}
+
+function ConnectionList({ mode = 'terminal' }: ConnectionListProps) {
   const {
     connections,
     groups: connectionGroups,
@@ -98,6 +103,10 @@ function ConnectionList() {
     renameGroup,
     removeGroup,
   } = useConnectionStore();
+  const sftpSessions = useSftpStore((s) => s.sessions);
+  const activeSftpId = useSftpStore((s) => s.activeId);
+  const openSftpSession = useSftpStore((s) => s.openSession);
+  const closeSftpSession = useSftpStore((s) => s.closeSession);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ServerConnection | null>(null);
@@ -171,14 +180,6 @@ function ConnectionList() {
       onMoveError: handleDragMoveError,
     });
 
-  const handleClick = useCallback(
-    (conn: ServerConnection) => {
-      if (shouldSuppressClick()) return;
-      selectConnection(conn.connectionId);
-    },
-    [selectConnection, shouldSuppressClick]
-  );
-
   const handleEdit = useCallback((conn: ServerConnection, notice = '') => {
     setActionError('');
     setActionMessage('');
@@ -194,8 +195,37 @@ function ConnectionList() {
     [handleEdit]
   );
 
+  const handleOpenSftp = useCallback(
+    (conn: ServerConnection) => {
+      if (!isConnectionReady(conn)) {
+        handleCredentialRequired(conn);
+        return;
+      }
+      setActionError('');
+      setActionMessage('');
+      openSftpSession(conn);
+    },
+    [handleCredentialRequired, openSftpSession]
+  );
+
+  const handleClick = useCallback(
+    (conn: ServerConnection) => {
+      if (shouldSuppressClick()) return;
+      if (mode === 'sftp') {
+        handleOpenSftp(conn);
+        return;
+      }
+      selectConnection(conn.connectionId);
+    },
+    [handleOpenSftp, mode, selectConnection, shouldSuppressClick]
+  );
+
   const handleDoubleClick = useCallback(
     (conn: ServerConnection) => {
+      if (mode === 'sftp') {
+        handleOpenSftp(conn);
+        return;
+      }
       selectConnection(conn.connectionId);
       if (!isConnectionReady(conn)) {
         handleCredentialRequired(conn);
@@ -210,11 +240,22 @@ function ConnectionList() {
         });
       }
     },
-    [connectToServer, handleCredentialRequired, selectConnection, setConnectionLastError]
+    [
+      connectToServer,
+      handleCredentialRequired,
+      handleOpenSftp,
+      mode,
+      selectConnection,
+      setConnectionLastError,
+    ]
   );
 
   const handleConnect = useCallback(
     (conn: ServerConnection) => {
+      if (mode === 'sftp') {
+        handleOpenSftp(conn);
+        return;
+      }
       selectConnection(conn.connectionId);
       if (!isConnectionReady(conn)) {
         handleCredentialRequired(conn);
@@ -229,7 +270,14 @@ function ConnectionList() {
         });
       }
     },
-    [connectToServer, handleCredentialRequired, selectConnection, setConnectionLastError]
+    [
+      connectToServer,
+      handleCredentialRequired,
+      handleOpenSftp,
+      mode,
+      selectConnection,
+      setConnectionLastError,
+    ]
   );
 
   const handleNew = useCallback((groupId?: string) => {
@@ -481,8 +529,20 @@ function ConnectionList() {
                 <ConnectionItem
                   key={conn.connectionId}
                   connection={conn}
-                  connecting={connectingId === conn.connectionId}
-                  selected={selectedId === conn.connectionId}
+                  connecting={mode === 'terminal' && connectingId === conn.connectionId}
+                  selected={
+                    mode === 'sftp'
+                      ? activeSftpId === conn.connectionId
+                      : selectedId === conn.connectionId
+                  }
+                  connected={
+                    mode === 'sftp'
+                      ? sftpSessions.some((session) => session.connectionId === conn.connectionId)
+                      : undefined
+                  }
+                  lastError={mode === 'sftp' ? null : undefined}
+                  connectLabel={mode === 'sftp' ? '打开 SFTP' : '连接'}
+                  disconnectLabel={mode === 'sftp' ? '关闭 SFTP' : '断开连接'}
                   onClick={() => handleClick(conn)}
                   onDoubleClick={() => handleDoubleClick(conn)}
                   onConnect={() => handleConnect(conn)}
@@ -491,6 +551,10 @@ function ConnectionList() {
                   onDisconnect={() => {
                     setActionError('');
                     setActionMessage('');
+                    if (mode === 'sftp') {
+                      closeSftpSession(conn.connectionId);
+                      return;
+                    }
                     disconnectFromServer(conn.connectionId).catch((err: unknown) => {
                       setActionMessage('');
                       setActionError(`断开连接失败：${getErrorMessage(err)}`);
@@ -509,7 +573,9 @@ function ConnectionList() {
                     setActionError('');
                     setActionMessage('');
                     beginDrag(conn.connectionId, event.clientX, event.clientY);
-                    selectConnection(conn.connectionId);
+                    if (mode === 'terminal') {
+                      selectConnection(conn.connectionId);
+                    }
                   }}
                 />
               ))}

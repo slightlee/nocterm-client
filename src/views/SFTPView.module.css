@@ -1,0 +1,469 @@
+.view {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.topBar {
+  height: var(--layout-tab);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px 6px 10px;
+  overflow: hidden;
+  user-select: none;
+  background: var(--term-panel);
+  border-bottom: 1px solid var(--term-border);
+}
+
+.panelToggle,
+.closeButton,
+.paneAction {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-tertiary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: none;
+  flex: none;
+}
+
+.panelToggle:hover,
+.panelToggle.on,
+.panelToggle.on:hover,
+.closeButton:hover,
+.paneAction:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.paneAction:disabled {
+  cursor: default;
+  opacity: 0.42;
+}
+
+.paneAction:disabled:hover {
+  background: transparent;
+  color: var(--text-tertiary);
+}
+
+.paneAction svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.toggleIcon {
+  width: 26px;
+  height: 26px;
+  display: block;
+  flex: none;
+  background: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+.toggleIconLeft {
+  mask-image: url('/assets/toggle-left.svg');
+}
+
+.toggleIconRight {
+  mask-image: url('/assets/toggle-right.svg');
+}
+
+.sessionBlock {
+  min-width: 176px;
+  max-width: 360px;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--term-border);
+  border-radius: var(--radius-md);
+  background: var(--term);
+  color: var(--term-text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 1;
+}
+
+.statusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-green);
+  flex: none;
+}
+
+.sessionName,
+.sessionMeta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sessionName {
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.sessionMeta {
+  color: var(--term-muted);
+  font-size: 12px;
+}
+
+.toolbarSpacer {
+  flex: 1;
+  min-width: 12px;
+}
+
+.closeButton {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.manager {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  background: var(--bg-primary);
+}
+
+.filePane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border-secondary);
+}
+
+.filePane:last-child {
+  border-right: 0;
+}
+
+.paneTop {
+  height: 56px;
+  padding: 8px 12px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--border-secondary);
+  background: var(--bg-secondary);
+}
+
+.paneTitle {
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.pathBox {
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tableHeader,
+.fileRow {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) 110px 110px;
+  align-items: center;
+}
+
+.tableHeader {
+  height: 38px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border-secondary);
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.tableHeader span:nth-child(2),
+.tableHeader span:nth-child(3),
+.sizeCell,
+.timeCell {
+  text-align: right;
+}
+
+.fileRows {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.paneMessage,
+.paneError {
+  padding: 28px 18px;
+  color: var(--text-tertiary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.paneError {
+  color: var(--accent-red);
+}
+
+.fileRow {
+  height: 44px;
+  padding: 0 12px;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--border-secondary);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fileRow:hover {
+  background: var(--bg-hover);
+}
+
+.fileRow.selected {
+  background: var(--accent-blue-soft);
+}
+
+.fileRow:focus-visible,
+.pathBox:focus-visible,
+.paneAction:focus-visible,
+.closeButton:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: -2px;
+}
+
+.nameCell {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nameCell span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sizeCell,
+.timeCell {
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.fileIcon {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.fileIcon-folder {
+  color: #8fa7d8;
+  stroke: currentColor;
+  fill: #edf3ff;
+  opacity: 1;
+}
+
+.fileIcon-parent {
+  color: var(--text-tertiary);
+  stroke: currentColor;
+}
+
+.fileIcon-file {
+  color: var(--text-tertiary);
+}
+
+.fileIcon-code {
+  color: var(--accent-green);
+}
+
+.fileIcon-log {
+  color: var(--accent-orange);
+}
+
+.fileIcon-archive,
+.fileIcon-env {
+  color: var(--accent-purple);
+}
+
+.fileName {
+  color: var(--text-secondary);
+}
+
+.renameInput {
+  min-width: 80px;
+  width: min(260px, 100%);
+  height: 28px;
+  padding: 0 7px;
+  border: 1px solid var(--border-focus);
+  border-radius: var(--radius-sm);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 650;
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent-blue-soft);
+}
+
+.directoryName {
+  color: var(--text-primary);
+  font-weight: 650;
+}
+
+.fileName-code {
+  color: var(--accent-green);
+}
+
+.fileName-log {
+  color: var(--accent-orange);
+}
+
+.fileName-archive,
+.fileName-env {
+  color: var(--accent-purple);
+}
+
+.fileRow:hover .directoryName {
+  color: var(--text-primary);
+}
+
+.fileRow:hover .fileIcon-folder {
+  color: #7894cc;
+  fill: #e7efff;
+}
+
+.fileRow.selected .directoryName,
+.fileRow.selected .fileName {
+  color: var(--text-primary);
+}
+
+.fileIconAccent {
+  stroke: var(--accent-purple);
+}
+
+.remotePlaceholder {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  text-align: center;
+  color: var(--text-tertiary);
+}
+
+.remotePlaceholder .fileIcon {
+  width: 42px;
+  height: 42px;
+  margin-bottom: 12px;
+  opacity: 0.7;
+}
+
+.remotePlaceholder h2 {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.remotePlaceholder p {
+  margin: 6px 0 0;
+  max-width: 320px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.empty {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.emptyState {
+  width: min(420px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.emptyIcon {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 6px;
+  color: var(--text-tertiary);
+}
+
+.emptyTitle {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.emptyHint {
+  margin: 0;
+  max-width: 360px;
+  color: var(--text-tertiary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (width <= 980px) {
+  .manager {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filePane {
+    min-height: 280px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-secondary);
+  }
+}

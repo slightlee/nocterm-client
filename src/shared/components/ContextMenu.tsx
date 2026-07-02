@@ -30,7 +30,7 @@ function ContextMenu({ items, children }: ContextMenuProps) {
                 key={item.label}
                 className={`${styles.item} ${item.danger ? styles.danger : ''}`}
                 disabled={item.disabled}
-                onSelect={item.onClick}
+                onSelect={() => window.setTimeout(item.onClick, 0)}
               >
                 {item.icon && <span className={styles.itemIcon}>{item.icon}</span>}
                 {item.label}

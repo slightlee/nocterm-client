@@ -10,6 +10,10 @@ interface ConnectionItemProps {
   connection: ServerConnection;
   connecting: boolean;
   selected: boolean;
+  connectLabel?: string;
+  disconnectLabel?: string;
+  connected?: boolean;
+  lastError?: string | null;
   onClick: () => void;
   onDoubleClick: () => void;
   onConnect: () => void;
@@ -26,6 +30,10 @@ function ConnectionItem({
   connection,
   connecting,
   selected,
+  connectLabel = '连接',
+  disconnectLabel = '断开连接',
+  connected,
+  lastError = connection.lastError,
   onClick,
   onDoubleClick,
   onConnect,
@@ -37,13 +45,13 @@ function ConnectionItem({
   dropPosition = null,
   onDragPointerDown,
 }: ConnectionItemProps) {
-  const isConnected = connection.status === 1;
+  const isConnected = connected ?? connection.status === 1;
 
   const iconOption = getConnectionIconOption(connection.icon);
   const address = `${connection.host}:${connection.port}`;
   const ready = isConnectionReady(connection);
   const readinessTitle = getConnectionReadinessMessage(connection);
-  const lastErrorTitle = connection.lastError ? `最近连接失败：${connection.lastError}` : '';
+  const lastErrorTitle = lastError ? `最近连接失败：${lastError}` : '';
 
   const handleCopyAddress = useCallback(() => {
     void navigator.clipboard.writeText(address);
@@ -52,7 +60,7 @@ function ConnectionItem({
   const menuItems: (ContextMenuItem | 'separator')[] = [
     isConnected
       ? {
-          label: '断开连接',
+          label: disconnectLabel,
           icon: (
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <line x1="18" y1="6" x2="6" y2="18" />
@@ -62,7 +70,7 @@ function ConnectionItem({
           onClick: onDisconnect,
         }
       : {
-          label: ready ? '连接' : '补全凭据',
+          label: ready ? connectLabel : '补全凭据',
           icon: (
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M5 12h14M12 5l7 7-7 7" />
@@ -150,14 +158,14 @@ function ConnectionItem({
             </span>
           )}
         </div>
-        {!ready && !connection.lastError && (
+        {!ready && !lastError && (
           <span
             className={styles.readinessDot}
             title={readinessTitle}
             aria-label={readinessTitle}
           />
         )}
-        {connection.lastError && !isConnected && (
+        {lastError && !isConnected && (
           <span className={styles.errorDot} title={lastErrorTitle} aria-label={lastErrorTitle} />
         )}
         {isConnected && <span className={styles.onlineDot} aria-label="已连接" />}

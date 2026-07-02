@@ -1,15 +1,1278 @@
-function SFTPView() {
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import {
+  createLocalDir,
+  createRemoteDir,
+  deleteLocalPath,
+  deleteRemotePath,
+  isLocalFileApiAvailable,
+  downloadRemoteToLocal,
+  listLocalDir,
+  listRemoteDir,
+  localPathExists,
+  onFileTransferProgress,
+  remotePathExists,
+  renameLocalPath,
+  renameRemotePath,
+  uploadLocalToRemote,
+  type LocalDirectoryListing,
+  type LocalFileEntry,
+  type RemoteDirectoryListing,
+  type RemoteFileEntry,
+} from '../components/sftp/local-file-api';
+import { useSftpStore } from '../components/sftp/sftp-store';
+import { useAppStore } from '../shared/store/useAppStore';
+import ContextMenu from '../shared/components/ContextMenu';
+import type { ContextMenuItem } from '../shared/components/ContextMenu';
+import styles from './SFTPView.module.css';
+
+type FileKind = 'parent' | 'folder' | 'archive' | 'env' | 'code' | 'log' | 'file';
+
+interface FileRow {
+  name: string;
+  kind: FileKind;
+  size: string;
+  sizeBytes: number | null;
+  modified: string;
+  path?: string;
+  isDir?: boolean;
+}
+
+type RenameEditState = {
+  scope: 'local' | 'remote';
+  row: FileRow;
+  value: string;
+};
+
+type CreateEditState = {
+  scope: 'local' | 'remote';
+  value: string;
+};
+
+function getFileKind(entry: LocalFileEntry | RemoteFileEntry): FileKind {
+  if (entry.isDir) return 'folder';
+  if (/\.(tar|gz|zip|rar|7z)$/i.test(entry.name)) return 'archive';
+  if (entry.name === '.env' || /\.env$/i.test(entry.name)) return 'env';
+  if (/\.(sh|ts|tsx|js|jsx|json|rs|py|go|java)$/i.test(entry.name)) return 'code';
+  if (/\.log$/i.test(entry.name)) return 'log';
+  return 'file';
+}
+
+function formatSize(size: number | null): string {
+  if (size == null) return '-';
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(size < 10 * 1024 ? 1 : 0)} KB`;
+  if (size < 1024 * 1024 * 1024) return `${(size / 1024 / 1024).toFixed(1)} MB`;
+  return `${(size / 1024 / 1024 / 1024).toFixed(1)} GB`;
+}
+
+function formatModified(seconds: number | null): string {
+  if (!seconds) return '-';
+  const date = new Date(seconds * 1000);
+  const today = new Date();
+  if (date.toDateString() === today.toDateString()) {
+    return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+  }
+  return date.toLocaleDateString('zh-CN', { month: '2-digit', day: '2-digit' });
+}
+
+function toLocalRows(listing: LocalDirectoryListing | null): FileRow[] {
+  if (!listing) return [];
+  return listing.entries.map((entry) => ({
+    name: entry.name,
+    kind: getFileKind(entry),
+    size: formatSize(entry.size),
+    sizeBytes: entry.size,
+    modified: formatModified(entry.modifiedAt),
+    path: entry.path,
+    isDir: entry.isDir,
+  }));
+}
+
+function toRemoteRows(listing: RemoteDirectoryListing | null): FileRow[] {
+  if (!listing) return [];
+  return listing.entries.map((entry) => ({
+    name: entry.name,
+    kind: getFileKind(entry),
+    size: formatSize(entry.size),
+    sizeBytes: entry.size,
+    modified: formatModified(entry.modifiedAt),
+    path: `${listing.path.replace(/\/$/, '')}/${entry.name}`,
+    isDir: entry.isDir,
+  }));
+}
+
+function joinPath(parent: string, name: string): string {
+  if (parent === '/') return `/${name}`;
+  return `${parent.replace(/\/$/, '')}/${name}`;
+}
+
+function validateNameInput(value: string | null): string | null {
+  const name = value?.trim();
+  if (!name) return null;
+  if (name.includes('/') || name.includes('\\')) {
+    window.alert('名称不能包含路径分隔符');
+    return null;
+  }
+  return name;
+}
+
+function FileIcon({ kind }: { kind: FileKind }) {
+  const iconClassName = `${styles.fileIcon} ${styles[`fileIcon-${kind}`]}`;
+
+  if (kind === 'parent') {
+    return (
+      <svg className={iconClassName} viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 12h14" />
+        <path d="M10 6l-6 6 6 6" />
+      </svg>
+    );
+  }
+
+  if (kind === 'folder') {
+    return (
+      <svg className={iconClassName} viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h4.2l2 2.4H18a2.5 2.5 0 0 1 2.5 2.5v6.6A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5z" />
+      </svg>
+    );
+  }
+
   return (
-    <div
-      style={{
-        flex: 1,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        color: 'var(--text-tertiary)',
-      }}
+    <svg className={iconClassName} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+      <path d="M14 3v5h5" />
+      {kind === 'code' && <path d="M9.5 13.5 8 15l1.5 1.5M14.5 13.5 16 15l-1.5 1.5" />}
+      {kind === 'archive' && <path d="M11 7h2M11 10h2M11 13h2M10 16h4" />}
+      {kind === 'env' && <path d="M8.5 15.5h7M8.5 12h7" />}
+      {kind === 'log' && <path d="M8.5 12h7M8.5 15h5M8.5 18h6" />}
+    </svg>
+  );
+}
+
+function RefreshIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M21 12a9 9 0 0 1-15.5 6.2" />
+      <path d="M3 12A9 9 0 0 1 18.5 5.8" />
+      <path d="M18.5 2.5v3.3h-3.3" />
+      <path d="M5.5 21.5v-3.3h3.3" />
+    </svg>
+  );
+}
+
+function MenuIcon({
+  name,
+}: {
+  name: 'upload' | 'download' | 'copy' | 'enter' | 'delete' | 'rename' | 'folder';
+}) {
+  const icons = {
+    upload: (
+      <>
+        <path d="M12 19V5" />
+        <path d="M7 10l5-5 5 5" />
+        <path d="M5 19h14" />
+      </>
+    ),
+    download: (
+      <>
+        <path d="M12 5v14" />
+        <path d="M7 14l5 5 5-5" />
+        <path d="M5 5h14" />
+      </>
+    ),
+    copy: (
+      <>
+        <rect x="9" y="9" width="11" height="11" rx="2" />
+        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+      </>
+    ),
+    enter: (
+      <>
+        <path d="M5 12h14" />
+        <path d="m13 6 6 6-6 6" />
+      </>
+    ),
+    delete: (
+      <>
+        <path d="M3 6h18" />
+        <path d="M8 6V4h8v2" />
+        <path d="M19 6l-1 14H6L5 6" />
+      </>
+    ),
+    rename: (
+      <>
+        <path d="M4 20h16" />
+        <path d="M14.5 4.5 19.5 9.5 10 19H5v-5z" />
+      </>
+    ),
+    folder: (
+      <>
+        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+        <path d="M12 11v5" />
+        <path d="M9.5 13.5h5" />
+      </>
+    ),
+  };
+
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
     >
-      SFTP File Manager (Step 5)
+      {icons[name]}
+    </svg>
+  );
+}
+
+function copyText(value: string | undefined) {
+  if (!value) return;
+  void navigator.clipboard.writeText(value);
+}
+
+function LocalFilePane({
+  path,
+  parent,
+  rows,
+  loading,
+  error,
+  selectedNames,
+  createEdit,
+  renameEdit,
+  onSelect,
+  onOpenDir,
+  onOpenParent,
+  onRefresh,
+  onUpload,
+  onCreateDir,
+  onRename,
+  onDelete,
+  onCreateValueChange,
+  onCreateCommit,
+  onCreateCancel,
+  onRenameValueChange,
+  onRenameCommit,
+  onRenameCancel,
+}: {
+  path: string;
+  parent: string | null;
+  rows: FileRow[];
+  loading: boolean;
+  error: string;
+  selectedNames: Set<string>;
+  createEdit: CreateEditState | null;
+  renameEdit: RenameEditState | null;
+  onSelect: (name: string, additive: boolean) => void;
+  onOpenDir: (path: string) => void;
+  onOpenParent: () => void;
+  onRefresh: () => void;
+  onUpload: (rows: FileRow[]) => void;
+  onCreateDir: () => void;
+  onRename: (row: FileRow) => void;
+  onDelete: (rows: FileRow[]) => void;
+  onCreateValueChange: (value: string) => void;
+  onCreateCommit: () => void;
+  onCreateCancel: () => void;
+  onRenameValueChange: (value: string) => void;
+  onRenameCommit: () => void;
+  onRenameCancel: () => void;
+}) {
+  const selectedRows = rows.filter((row) => selectedNames.has(row.name));
+  const actionRowsFor = (row: FileRow) =>
+    selectedNames.has(row.name) && selectedRows.length > 0 ? selectedRows : [row];
+
+  return (
+    <section className={styles.filePane}>
+      <div className={styles.paneTop}>
+        <span className={styles.paneTitle}>本地</span>
+        <button type="button" className={styles.pathBox} title={path}>
+          {path}
+        </button>
+        <button
+          type="button"
+          className={styles.paneAction}
+          title="刷新本地目录"
+          disabled={loading}
+          onClick={onRefresh}
+        >
+          <RefreshIcon />
+        </button>
+      </div>
+
+      <div className={styles.tableHeader}>
+        <span>名称</span>
+        <span>大小</span>
+        <span>修改时间</span>
+      </div>
+
+      <ContextMenu
+        items={[
+          {
+            label: '新建文件夹',
+            icon: <MenuIcon name="folder" />,
+            onClick: onCreateDir,
+          },
+          {
+            label: '刷新',
+            onClick: onRefresh,
+          },
+        ]}
+      >
+        <div className={styles.fileRows}>
+          {loading ? (
+            <div className={styles.paneMessage}>加载本地目录中…</div>
+          ) : error ? (
+            <div className={styles.paneError}>{error}</div>
+          ) : rows.length === 0 && !parent ? (
+            <div className={styles.paneMessage}>目录为空</div>
+          ) : (
+            <>
+              {parent && (
+                <button
+                  type="button"
+                  className={styles.fileRow}
+                  onClick={onOpenParent}
+                  title="返回上级目录"
+                >
+                  <span className={styles.nameCell}>
+                    <FileIcon kind="parent" />
+                    <span className={`${styles.fileName} ${styles.directoryName}`}>..</span>
+                  </span>
+                  <span className={styles.sizeCell}>-</span>
+                  <span className={styles.timeCell}>上级</span>
+                </button>
+              )}
+              {createEdit?.scope === 'local' && (
+                <div className={styles.fileRow}>
+                  <span className={styles.nameCell}>
+                    <FileIcon kind="folder" />
+                    <input
+                      autoFocus
+                      className={styles.renameInput}
+                      value={createEdit.value}
+                      placeholder="新建文件夹"
+                      onChange={(event) => onCreateValueChange(event.target.value)}
+                      onBlur={onCreateCommit}
+                      onClick={(event) => event.stopPropagation()}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') onCreateCommit();
+                        if (event.key === 'Escape') onCreateCancel();
+                      }}
+                    />
+                  </span>
+                  <span className={styles.sizeCell}>-</span>
+                  <span className={styles.timeCell}>新建</span>
+                </div>
+              )}
+              {rows.map((row) => (
+                <ContextMenu
+                  key={row.path || row.name}
+                  items={[
+                    {
+                      label:
+                        selectedNames.has(row.name) && selectedRows.length > 1
+                          ? `上传选中 ${selectedRows.length} 项`
+                          : '上传到远程',
+                      icon: <MenuIcon name="upload" />,
+                      onClick: () => onUpload(actionRowsFor(row)),
+                    },
+                    {
+                      label: '新建文件夹',
+                      icon: <MenuIcon name="folder" />,
+                      onClick: onCreateDir,
+                    },
+                    {
+                      label: '重命名',
+                      icon: <MenuIcon name="rename" />,
+                      disabled: actionRowsFor(row).length !== 1,
+                      onClick: () => onRename(row),
+                    },
+                    {
+                      label: '复制路径',
+                      icon: <MenuIcon name="copy" />,
+                      onClick: () => copyText(row.path),
+                    },
+                    'separator',
+                    {
+                      label:
+                        selectedNames.has(row.name) && selectedRows.length > 1
+                          ? `删除选中 ${selectedRows.length} 项`
+                          : '删除',
+                      icon: <MenuIcon name="delete" />,
+                      danger: true,
+                      onClick: () => onDelete(actionRowsFor(row)),
+                    },
+                  ]}
+                >
+                  <button
+                    type="button"
+                    className={`${styles.fileRow} ${selectedNames.has(row.name) ? styles.selected : ''}`}
+                    onClick={(event: MouseEvent<HTMLButtonElement>) =>
+                      onSelect(row.name, event.metaKey || event.ctrlKey)
+                    }
+                    onContextMenu={() => {
+                      if (!selectedNames.has(row.name)) onSelect(row.name, false);
+                    }}
+                    onDoubleClick={() => {
+                      if (row.isDir && row.path) onOpenDir(row.path);
+                    }}
+                    title={row.isDir ? '双击进入目录' : row.name}
+                  >
+                    <span className={styles.nameCell}>
+                      <FileIcon kind={row.kind} />
+                      {renameEdit?.scope === 'local' && renameEdit.row.path === row.path ? (
+                        <input
+                          autoFocus
+                          className={styles.renameInput}
+                          value={renameEdit.value}
+                          onChange={(event) => onRenameValueChange(event.target.value)}
+                          onBlur={onRenameCommit}
+                          onClick={(event) => event.stopPropagation()}
+                          onDoubleClick={(event) => event.stopPropagation()}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') onRenameCommit();
+                            if (event.key === 'Escape') onRenameCancel();
+                          }}
+                        />
+                      ) : (
+                        <span
+                          className={`${styles.fileName} ${
+                            row.isDir ? styles.directoryName : styles[`fileName-${row.kind}`]
+                          }`}
+                        >
+                          {row.name}
+                        </span>
+                      )}
+                    </span>
+                    <span className={styles.sizeCell}>{row.size}</span>
+                    <span className={styles.timeCell}>{row.modified}</span>
+                  </button>
+                </ContextMenu>
+              ))}
+            </>
+          )}
+        </div>
+      </ContextMenu>
+    </section>
+  );
+}
+
+function RemoteFilePane({
+  path,
+  parent,
+  rows,
+  loading,
+  error,
+  selectedNames,
+  createEdit,
+  renameEdit,
+  onSelect,
+  onOpenDir,
+  onOpenParent,
+  onRefresh,
+  onDownload,
+  onCreateDir,
+  onRename,
+  onDelete,
+  onCreateValueChange,
+  onCreateCommit,
+  onCreateCancel,
+  onRenameValueChange,
+  onRenameCommit,
+  onRenameCancel,
+}: {
+  path: string;
+  parent: string | null;
+  rows: FileRow[];
+  loading: boolean;
+  error: string;
+  selectedNames: Set<string>;
+  createEdit: CreateEditState | null;
+  renameEdit: RenameEditState | null;
+  onSelect: (name: string, additive: boolean) => void;
+  onOpenDir: (path: string) => void;
+  onOpenParent: () => void;
+  onRefresh: () => void;
+  onDownload: (rows: FileRow[]) => void;
+  onCreateDir: () => void;
+  onRename: (row: FileRow) => void;
+  onDelete: (rows: FileRow[]) => void;
+  onCreateValueChange: (value: string) => void;
+  onCreateCommit: () => void;
+  onCreateCancel: () => void;
+  onRenameValueChange: (value: string) => void;
+  onRenameCommit: () => void;
+  onRenameCancel: () => void;
+}) {
+  const selectedRows = rows.filter((row) => selectedNames.has(row.name));
+  const actionRowsFor = (row: FileRow) =>
+    selectedNames.has(row.name) && selectedRows.length > 0 ? selectedRows : [row];
+
+  return (
+    <section className={styles.filePane}>
+      <div className={styles.paneTop}>
+        <span className={styles.paneTitle}>远程</span>
+        <button type="button" className={styles.pathBox} title={path}>
+          {path}
+        </button>
+        <button
+          type="button"
+          className={styles.paneAction}
+          title="刷新远程目录"
+          disabled={loading}
+          onClick={onRefresh}
+        >
+          <RefreshIcon />
+        </button>
+      </div>
+
+      <div className={styles.tableHeader}>
+        <span>名称</span>
+        <span>大小</span>
+        <span>修改时间</span>
+      </div>
+
+      <ContextMenu
+        items={[
+          {
+            label: '新建文件夹',
+            icon: <MenuIcon name="folder" />,
+            onClick: onCreateDir,
+          },
+          {
+            label: '刷新',
+            onClick: onRefresh,
+          },
+        ]}
+      >
+        <div className={styles.fileRows}>
+          {loading ? (
+            <div className={styles.paneMessage}>加载远程目录中…</div>
+          ) : error ? (
+            <div className={styles.paneError}>{error}</div>
+          ) : rows.length === 0 && !parent ? (
+            <div className={styles.paneMessage}>目录为空</div>
+          ) : (
+            <>
+              {parent && (
+                <button
+                  type="button"
+                  className={styles.fileRow}
+                  onClick={onOpenParent}
+                  title="返回上级目录"
+                >
+                  <span className={styles.nameCell}>
+                    <FileIcon kind="parent" />
+                    <span className={`${styles.fileName} ${styles.directoryName}`}>..</span>
+                  </span>
+                  <span className={styles.sizeCell}>-</span>
+                  <span className={styles.timeCell}>上级</span>
+                </button>
+              )}
+              {createEdit?.scope === 'remote' && (
+                <div className={styles.fileRow}>
+                  <span className={styles.nameCell}>
+                    <FileIcon kind="folder" />
+                    <input
+                      autoFocus
+                      className={styles.renameInput}
+                      value={createEdit.value}
+                      placeholder="新建文件夹"
+                      onChange={(event) => onCreateValueChange(event.target.value)}
+                      onBlur={onCreateCommit}
+                      onClick={(event) => event.stopPropagation()}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') onCreateCommit();
+                        if (event.key === 'Escape') onCreateCancel();
+                      }}
+                    />
+                  </span>
+                  <span className={styles.sizeCell}>-</span>
+                  <span className={styles.timeCell}>新建</span>
+                </div>
+              )}
+              {rows.map((row) => (
+                <ContextMenu
+                  key={row.path || row.name}
+                  items={
+                    [
+                      row.isDir
+                        ? {
+                            label: '进入目录',
+                            icon: <MenuIcon name="enter" />,
+                            onClick: () => {
+                              if (row.path) onOpenDir(row.path);
+                            },
+                          }
+                        : null,
+                      {
+                        label:
+                          selectedNames.has(row.name) && selectedRows.length > 1
+                            ? `下载选中 ${selectedRows.length} 项`
+                            : '下载到本地',
+                        icon: <MenuIcon name="download" />,
+                        onClick: () => onDownload(actionRowsFor(row)),
+                      },
+                      {
+                        label: '新建文件夹',
+                        icon: <MenuIcon name="folder" />,
+                        onClick: onCreateDir,
+                      },
+                      {
+                        label: '重命名',
+                        icon: <MenuIcon name="rename" />,
+                        disabled: actionRowsFor(row).length !== 1,
+                        onClick: () => onRename(row),
+                      },
+                      {
+                        label: '复制路径',
+                        icon: <MenuIcon name="copy" />,
+                        onClick: () => copyText(row.path),
+                      },
+                      'separator',
+                      {
+                        label:
+                          selectedNames.has(row.name) && selectedRows.length > 1
+                            ? `删除选中 ${selectedRows.length} 项`
+                            : '删除',
+                        icon: <MenuIcon name="delete" />,
+                        danger: true,
+                        onClick: () => onDelete(actionRowsFor(row)),
+                      },
+                    ].filter(Boolean) as ContextMenuItem[]
+                  }
+                >
+                  <button
+                    type="button"
+                    className={`${styles.fileRow} ${selectedNames.has(row.name) ? styles.selected : ''}`}
+                    onClick={(event: MouseEvent<HTMLButtonElement>) =>
+                      onSelect(row.name, event.metaKey || event.ctrlKey)
+                    }
+                    onContextMenu={() => {
+                      if (!selectedNames.has(row.name)) onSelect(row.name, false);
+                    }}
+                    onDoubleClick={() => {
+                      if (row.isDir && row.path) onOpenDir(row.path);
+                    }}
+                    title={row.isDir ? '双击进入远程目录' : row.name}
+                  >
+                    <span className={styles.nameCell}>
+                      <FileIcon kind={row.kind} />
+                      {renameEdit?.scope === 'remote' && renameEdit.row.path === row.path ? (
+                        <input
+                          autoFocus
+                          className={styles.renameInput}
+                          value={renameEdit.value}
+                          onChange={(event) => onRenameValueChange(event.target.value)}
+                          onBlur={onRenameCommit}
+                          onClick={(event) => event.stopPropagation()}
+                          onDoubleClick={(event) => event.stopPropagation()}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter') onRenameCommit();
+                            if (event.key === 'Escape') onRenameCancel();
+                          }}
+                        />
+                      ) : (
+                        <span
+                          className={`${styles.fileName} ${
+                            row.isDir ? styles.directoryName : styles[`fileName-${row.kind}`]
+                          }`}
+                        >
+                          {row.name}
+                        </span>
+                      )}
+                    </span>
+                    <span className={styles.sizeCell}>{row.size}</span>
+                    <span className={styles.timeCell}>{row.modified}</span>
+                  </button>
+                </ContextMenu>
+              ))}
+            </>
+          )}
+        </div>
+      </ContextMenu>
+    </section>
+  );
+}
+
+function SFTPView() {
+  const sessions = useSftpStore((s) => s.sessions);
+  const activeId = useSftpStore((s) => s.activeId);
+  const closeSession = useSftpStore((s) => s.closeSession);
+  const setCurrentPath = useSftpStore((s) => s.setCurrentPath);
+  const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed);
+  const toggleSidebar = useAppStore((s) => s.toggleSidebar);
+  const activeSession = sessions.find((session) => session.connectionId === activeId);
+  const activeConnectionId = activeSession?.connectionId;
+  const initialRemotePath = activeSession?.initialPath || '/';
+  const [localListing, setLocalListing] = useState<LocalDirectoryListing | null>(null);
+  const [remoteListing, setRemoteListing] = useState<RemoteDirectoryListing | null>(null);
+  const [localPath, setLocalPath] = useState<string | undefined>();
+  const [remotePath, setRemotePath] = useState<string | undefined>();
+  const [localLoading, setLocalLoading] = useState(false);
+  const [remoteLoading, setRemoteLoading] = useState(false);
+  const [localError, setLocalError] = useState('');
+  const [remoteError, setRemoteError] = useState('');
+  const [localSelectedNames, setLocalSelectedNames] = useState<Set<string>>(new Set());
+  const [remoteSelectedNames, setRemoteSelectedNames] = useState<Set<string>>(new Set());
+  const [createEdit, setCreateEdit] = useState<CreateEditState | null>(null);
+  const [renameEdit, setRenameEdit] = useState<RenameEditState | null>(null);
+  const localCacheRef = useRef<Map<string, LocalDirectoryListing>>(new Map());
+  const remoteCacheRef = useRef<Map<string, RemoteDirectoryListing>>(new Map());
+  const editCommitRef = useRef(false);
+  const transferTargetsRef = useRef<
+    Map<
+      string,
+      {
+        type: 'upload' | 'download';
+        path: string;
+        connectionId?: string;
+        sourcePath: string;
+        total?: number | null;
+        isDir?: boolean;
+      }
+    >
+  >(new Map());
+
+  const localRows = useMemo(() => toLocalRows(localListing), [localListing]);
+  const remoteRows = useMemo(() => toRemoteRows(remoteListing), [remoteListing]);
+
+  const loadLocalDirectory = useCallback(async (path?: string, force = false) => {
+    if (!isLocalFileApiAvailable()) {
+      setLocalListing(null);
+      setLocalError('当前环境不支持读取本地目录，请在 Tauri 客户端中使用。');
+      return;
+    }
+
+    const cacheKey = path || '';
+    if (!force) {
+      const cached = localCacheRef.current.get(cacheKey);
+      if (cached) {
+        setLocalListing(cached);
+        setLocalPath(cached.path);
+        setLocalSelectedNames(new Set());
+        setLocalError('');
+        return;
+      }
+    }
+
+    setLocalLoading(true);
+    setLocalError('');
+    try {
+      const listing = await listLocalDir(path);
+      localCacheRef.current.set(cacheKey, listing);
+      localCacheRef.current.set(listing.path, listing);
+      setLocalListing(listing);
+      setLocalPath(listing.path);
+      setLocalSelectedNames(new Set());
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLocalLoading(false);
+    }
+  }, []);
+
+  const loadRemoteDirectory = useCallback(
+    async (path?: string, force = false) => {
+      if (!activeConnectionId) return;
+      if (!isLocalFileApiAvailable()) {
+        setRemoteListing(null);
+        setRemoteError('当前环境不支持读取远程目录，请在 Tauri 客户端中使用。');
+        return;
+      }
+
+      const cacheKey = `${activeConnectionId}:${path || ''}`;
+      if (!force) {
+        const cached = remoteCacheRef.current.get(cacheKey);
+        if (cached) {
+          setRemoteListing(cached);
+          setRemotePath(cached.path);
+          setCurrentPath(activeConnectionId, cached.path);
+          setRemoteSelectedNames(new Set());
+          setRemoteError('');
+          return;
+        }
+      }
+
+      setRemoteLoading(true);
+      setRemoteError('');
+      try {
+        const listing = await listRemoteDir(activeConnectionId, path);
+        remoteCacheRef.current.set(cacheKey, listing);
+        remoteCacheRef.current.set(`${activeConnectionId}:${listing.path}`, listing);
+        setRemoteListing(listing);
+        setRemotePath(listing.path);
+        setCurrentPath(activeConnectionId, listing.path);
+        setRemoteSelectedNames(new Set());
+      } catch (err) {
+        setRemoteError(err instanceof Error ? err.message : String(err));
+      } finally {
+        setRemoteLoading(false);
+      }
+    },
+    [activeConnectionId, setCurrentPath]
+  );
+
+  const selectLocal = useCallback((name: string, additive: boolean) => {
+    setLocalSelectedNames((current) => {
+      if (!additive) return new Set([name]);
+      const next = new Set(current);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+  }, []);
+
+  const selectRemote = useCallback((name: string, additive: boolean) => {
+    setRemoteSelectedNames((current) => {
+      if (!additive) return new Set([name]);
+      const next = new Set(current);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+  }, []);
+
+  const handleUpload = useCallback(
+    async (rows: FileRow[]) => {
+      if (!activeConnectionId || rows.length === 0) return;
+      const targetRemoteDir = remoteListing?.path || remotePath || initialRemotePath;
+      for (const row of rows) {
+        if (!row.path) continue;
+        try {
+          const targetPath = joinPath(targetRemoteDir, row.name);
+          const exists = await remotePathExists(activeConnectionId, targetPath);
+          if (exists && !window.confirm(`远程已存在「${row.name}」，是否覆盖？`)) continue;
+          const task = await uploadLocalToRemote(activeConnectionId, row.path, targetRemoteDir);
+          transferTargetsRef.current.set(task.taskId, {
+            type: 'upload',
+            path: targetRemoteDir,
+            connectionId: activeConnectionId,
+            sourcePath: row.path,
+          });
+        } catch (err) {
+          window.alert(`上传失败：${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+    },
+    [activeConnectionId, initialRemotePath, remoteListing?.path, remotePath]
+  );
+
+  const handleDownload = useCallback(
+    async (rows: FileRow[]) => {
+      if (!activeConnectionId || rows.length === 0) return;
+      const targetLocalDir = localListing?.path || localPath;
+      if (!targetLocalDir) return;
+      for (const row of rows) {
+        if (!row.path) continue;
+        try {
+          const targetPath = joinPath(targetLocalDir, row.name);
+          const exists = await localPathExists(targetPath);
+          if (exists && !window.confirm(`本地已存在「${row.name}」，是否覆盖？`)) continue;
+          const task = await downloadRemoteToLocal(
+            activeConnectionId,
+            row.path,
+            targetLocalDir,
+            row.sizeBytes,
+            row.isDir
+          );
+          transferTargetsRef.current.set(task.taskId, {
+            type: 'download',
+            path: targetLocalDir,
+            connectionId: activeConnectionId,
+            sourcePath: row.path,
+            total: row.sizeBytes,
+            isDir: row.isDir,
+          });
+        } catch (err) {
+          window.alert(`下载失败：${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+    },
+    [activeConnectionId, localListing?.path, localPath]
+  );
+
+  const handleDeleteLocal = useCallback(
+    async (rows: FileRow[]) => {
+      if (rows.length === 0) return;
+      const confirmed = window.confirm(
+        rows.length === 1
+          ? `确定删除本地${rows[0].isDir ? '目录' : '文件'}「${rows[0].name}」吗？`
+          : `确定删除选中的 ${rows.length} 个本地项目吗？`
+      );
+      if (!confirmed) return;
+      const currentPath = localListing?.path || localPath;
+      for (const row of rows) {
+        if (!row.path) continue;
+        try {
+          await deleteLocalPath(row.path);
+        } catch (err) {
+          window.alert(`删除失败：${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+      if (currentPath) {
+        localCacheRef.current.delete(currentPath);
+        await loadLocalDirectory(currentPath, true);
+      }
+    },
+    [loadLocalDirectory, localListing?.path, localPath]
+  );
+
+  const handleDeleteRemote = useCallback(
+    async (rows: FileRow[]) => {
+      if (!activeConnectionId || rows.length === 0) return;
+      const confirmed = window.confirm(
+        rows.length === 1
+          ? `确定删除远程${rows[0].isDir ? '目录' : '文件'}「${rows[0].name}」吗？`
+          : `确定删除选中的 ${rows.length} 个远程项目吗？`
+      );
+      if (!confirmed) return;
+      const currentPath = remoteListing?.path || remotePath || initialRemotePath;
+      for (const row of rows) {
+        if (!row.path) continue;
+        try {
+          await deleteRemotePath(activeConnectionId, row.path);
+        } catch (err) {
+          window.alert(`删除失败：${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+      remoteCacheRef.current.delete(`${activeConnectionId}:${currentPath}`);
+      await loadRemoteDirectory(currentPath, true);
+    },
+    [activeConnectionId, initialRemotePath, loadRemoteDirectory, remoteListing?.path, remotePath]
+  );
+
+  const handleCreateLocalDir = useCallback(async () => {
+    setCreateEdit({ scope: 'local', value: '' });
+  }, []);
+
+  const handleCreateRemoteDir = useCallback(async () => {
+    setCreateEdit({ scope: 'remote', value: '' });
+  }, []);
+
+  const handleRenameLocal = useCallback(async (row: FileRow) => {
+    if (!row.path) return;
+    setRenameEdit({ scope: 'local', row, value: row.name });
+  }, []);
+
+  const handleRenameRemote = useCallback(
+    async (row: FileRow) => {
+      if (!activeConnectionId || !row.path) return;
+      setRenameEdit({ scope: 'remote', row, value: row.name });
+    },
+    [activeConnectionId]
+  );
+
+  const handleCreateCommit = useCallback(async () => {
+    if (editCommitRef.current) return;
+    if (!createEdit) return;
+    const name = validateNameInput(createEdit.value);
+    if (!name) {
+      setCreateEdit(null);
+      return;
+    }
+
+    editCommitRef.current = true;
+    try {
+      if (createEdit.scope === 'local') {
+        const parent = localListing?.path || localPath;
+        if (!parent) return;
+        await createLocalDir(parent, name);
+        setCreateEdit(null);
+        localCacheRef.current.delete(parent);
+        await loadLocalDirectory(parent, true);
+        return;
+      }
+
+      if (!activeConnectionId) return;
+      const parent = remoteListing?.path || remotePath || initialRemotePath;
+      await createRemoteDir(activeConnectionId, parent, name);
+      setCreateEdit(null);
+      remoteCacheRef.current.delete(`${activeConnectionId}:${parent}`);
+      await loadRemoteDirectory(parent, true);
+    } catch (err) {
+      window.alert(`新建文件夹失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      editCommitRef.current = false;
+    }
+  }, [
+    activeConnectionId,
+    createEdit,
+    initialRemotePath,
+    loadLocalDirectory,
+    loadRemoteDirectory,
+    localListing?.path,
+    localPath,
+    remoteListing?.path,
+    remotePath,
+  ]);
+
+  const handleRenameCommit = useCallback(async () => {
+    if (editCommitRef.current) return;
+    if (!renameEdit) return;
+    const name = validateNameInput(renameEdit.value);
+    if (!name || name === renameEdit.row.name) {
+      setRenameEdit(null);
+      return;
+    }
+
+    editCommitRef.current = true;
+    try {
+      if (renameEdit.scope === 'local') {
+        if (!renameEdit.row.path) return;
+        const currentPath = localListing?.path || localPath;
+        await renameLocalPath(renameEdit.row.path, name);
+        setRenameEdit(null);
+        if (currentPath) {
+          localCacheRef.current.delete(currentPath);
+          await loadLocalDirectory(currentPath, true);
+        }
+        return;
+      }
+
+      if (!activeConnectionId || !renameEdit.row.path) return;
+      const currentPath = remoteListing?.path || remotePath || initialRemotePath;
+      await renameRemotePath(activeConnectionId, renameEdit.row.path, name);
+      setRenameEdit(null);
+      remoteCacheRef.current.delete(`${activeConnectionId}:${currentPath}`);
+      await loadRemoteDirectory(currentPath, true);
+    } catch (err) {
+      window.alert(`重命名失败：${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      editCommitRef.current = false;
+    }
+  }, [
+    activeConnectionId,
+    initialRemotePath,
+    loadLocalDirectory,
+    loadRemoteDirectory,
+    localListing?.path,
+    localPath,
+    remoteListing?.path,
+    remotePath,
+    renameEdit,
+  ]);
+
+  useEffect(() => {
+    void loadLocalDirectory(localPath);
+    // 首次加载和显式路径变更由 loadLocalDirectory 控制，避免刷新时重复请求。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!activeConnectionId) {
+      setRemoteListing(null);
+      setRemotePath(undefined);
+      setRemoteSelectedNames(new Set());
+      setRemoteError('');
+      remoteCacheRef.current.clear();
+      return;
+    }
+    void loadRemoteDirectory(initialRemotePath);
+  }, [activeConnectionId, initialRemotePath, loadRemoteDirectory]);
+
+  useEffect(() => {
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+
+    onFileTransferProgress((progress) => {
+      if (progress.status !== 'completed') return;
+      const target = transferTargetsRef.current.get(progress.taskId);
+      if (!target) return;
+      transferTargetsRef.current.delete(progress.taskId);
+      if (target.type === 'upload' && target.connectionId === activeConnectionId) {
+        remoteCacheRef.current.delete(`${target.connectionId}:${target.path}`);
+        void loadRemoteDirectory(target.path, true);
+        return;
+      }
+      if (target.type === 'download') {
+        localCacheRef.current.delete(target.path);
+        void loadLocalDirectory(target.path, true);
+      }
+    }).then((listener) => {
+      if (disposed) {
+        listener();
+        return;
+      }
+      unlisten = listener;
+    });
+
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [activeConnectionId, loadLocalDirectory, loadRemoteDirectory]);
+
+  useEffect(() => {
+    const handleRetry = (event: Event) => {
+      const taskId = (event as CustomEvent<{ taskId?: string }>).detail?.taskId;
+      if (!taskId) return;
+      const target = transferTargetsRef.current.get(taskId);
+      if (!target) return;
+
+      if (target.type === 'upload') {
+        const connectionId = target.connectionId || activeConnectionId;
+        if (!connectionId) return;
+        void uploadLocalToRemote(connectionId, target.sourcePath, target.path)
+          .then((task) => {
+            transferTargetsRef.current.set(task.taskId, { ...target, connectionId });
+          })
+          .catch((err) => {
+            window.alert(`重试上传失败：${err instanceof Error ? err.message : String(err)}`);
+          });
+        return;
+      }
+
+      const connectionId = target.connectionId || activeConnectionId;
+      if (!connectionId) return;
+      void downloadRemoteToLocal(
+        connectionId,
+        target.sourcePath,
+        target.path,
+        target.total,
+        target.isDir
+      )
+        .then((task) => {
+          transferTargetsRef.current.set(task.taskId, { ...target, connectionId });
+        })
+        .catch((err) => {
+          window.alert(`重试下载失败：${err instanceof Error ? err.message : String(err)}`);
+        });
+    };
+
+    window.addEventListener('nocterm-sftp-retry', handleRetry);
+    return () => window.removeEventListener('nocterm-sftp-retry', handleRetry);
+  }, [activeConnectionId]);
+
+  return (
+    <div className={styles.view}>
+      <div className={styles.topBar}>
+        <button
+          className={`${styles.panelToggle} ${!sidebarCollapsed ? styles.on : ''}`}
+          title={sidebarCollapsed ? '显示连接面板' : '隐藏连接面板'}
+          onClick={toggleSidebar}
+        >
+          <span
+            className={`${styles.toggleIcon} ${
+              sidebarCollapsed ? styles.toggleIconLeft : styles.toggleIconRight
+            }`}
+            aria-hidden="true"
+          />
+        </button>
+
+        {activeSession && (
+          <>
+            <div className={styles.sessionBlock}>
+              <span className={styles.statusDot} />
+              <span className={styles.sessionName}>{activeSession.connectionName}</span>
+              <span className={styles.sessionMeta}>
+                {activeSession.username}@{activeSession.host}:{activeSession.port}
+              </span>
+            </div>
+
+            <div className={styles.toolbarSpacer} />
+
+            <button
+              className={styles.closeButton}
+              title="关闭 SFTP"
+              onClick={() => closeSession(activeSession.connectionId)}
+            >
+              ×
+            </button>
+          </>
+        )}
+      </div>
+
+      {!activeSession ? (
+        <div className={styles.empty}>
+          <div className={styles.emptyState}>
+            <svg
+              className={styles.emptyIcon}
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z" />
+              <path d="M8 12h8" />
+            </svg>
+            <h2 className={styles.emptyTitle}>选择一个远程连接</h2>
+            <p className={styles.emptyHint}>
+              未连接时隐藏远程操作。连接后会显示本地目录和远程文件区域。
+            </p>
+          </div>
+        </div>
+      ) : (
+        <main className={styles.manager}>
+          <LocalFilePane
+            path={localListing?.path || localPath || '~'}
+            parent={localListing?.parent ?? null}
+            rows={localRows}
+            loading={localLoading}
+            error={localError}
+            selectedNames={localSelectedNames}
+            createEdit={createEdit}
+            renameEdit={renameEdit}
+            onSelect={selectLocal}
+            onOpenDir={(path) => void loadLocalDirectory(path)}
+            onRefresh={() => void loadLocalDirectory(localListing?.path || localPath, true)}
+            onUpload={(rows) => void handleUpload(rows)}
+            onCreateDir={() => void handleCreateLocalDir()}
+            onRename={(row) => void handleRenameLocal(row)}
+            onDelete={(rows) => void handleDeleteLocal(rows)}
+            onCreateValueChange={(value) =>
+              setCreateEdit((current) => (current ? { ...current, value } : current))
+            }
+            onCreateCommit={() => void handleCreateCommit()}
+            onCreateCancel={() => setCreateEdit(null)}
+            onRenameValueChange={(value) =>
+              setRenameEdit((current) => (current ? { ...current, value } : current))
+            }
+            onRenameCommit={() => void handleRenameCommit()}
+            onRenameCancel={() => setRenameEdit(null)}
+            onOpenParent={() => {
+              if (localListing?.parent) void loadLocalDirectory(localListing.parent);
+            }}
+          />
+          <RemoteFilePane
+            path={remoteListing?.path || remotePath || initialRemotePath}
+            parent={remoteListing?.parent ?? null}
+            rows={remoteRows}
+            loading={remoteLoading}
+            error={remoteError}
+            selectedNames={remoteSelectedNames}
+            createEdit={createEdit}
+            renameEdit={renameEdit}
+            onSelect={selectRemote}
+            onOpenDir={(path) => void loadRemoteDirectory(path)}
+            onRefresh={() =>
+              void loadRemoteDirectory(remoteListing?.path || remotePath || initialRemotePath, true)
+            }
+            onDownload={(rows) => void handleDownload(rows)}
+            onCreateDir={() => void handleCreateRemoteDir()}
+            onRename={(row) => void handleRenameRemote(row)}
+            onDelete={(rows) => void handleDeleteRemote(rows)}
+            onCreateValueChange={(value) =>
+              setCreateEdit((current) => (current ? { ...current, value } : current))
+            }
+            onCreateCommit={() => void handleCreateCommit()}
+            onCreateCancel={() => setCreateEdit(null)}
+            onRenameValueChange={(value) =>
+              setRenameEdit((current) => (current ? { ...current, value } : current))
+            }
+            onRenameCommit={() => void handleRenameCommit()}
+            onRenameCancel={() => setRenameEdit(null)}
+            onOpenParent={() => {
+              if (remoteListing?.parent) void loadRemoteDirectory(remoteListing.parent);
+            }}
+          />
+        </main>
+      )}
     </div>
   );
 }
