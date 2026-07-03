@@ -34,6 +34,7 @@ function AppShell() {
   const showSidebar = SIDEBAR_ROUTES.some((path) => location.pathname.startsWith(path));
   const showConnections = location.pathname.startsWith('/connections');
   const showSftp = location.pathname.startsWith('/sftp');
+  const showMonitor = location.pathname.startsWith('/monitor');
 
   useTheme();
   useAutoCollapse();
@@ -84,11 +85,11 @@ function AppShell() {
           <TerminalTabs isVisible={showConnections} />
         </div>
         {!showConnections && <Outlet />}
-        <StatusBar />
+        {!showMonitor && <StatusBar />}
       </section>
 
       {/* AI Agent 面板 */}
-      {!showSftp && !aiPanelCollapsed && (
+      {!showSftp && !showMonitor && !aiPanelCollapsed && (
         <AIPanel defaultWidth={aiPanelWidth} onWidthChange={setAIPanelWidth} />
       )}
     </div>

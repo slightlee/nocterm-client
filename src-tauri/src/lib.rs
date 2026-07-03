@@ -162,6 +162,14 @@ struct TauriSshTerminalExit {
     code: Option<i32>,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ServerMetricsSnapshot {
+    connection_id: String,
+    collected_at: u64,
+    raw: String,
+}
+
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 struct ConnectionProfile {
@@ -208,6 +216,13 @@ struct CredentialBinding {
 struct DeviceIdentity {
     device_id: String,
     sync_mode: String,
+}
+
+#[derive(Default, Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct MonitorScopeConfig {
+    selected_connection_ids: Vec<String>,
+    updated_at: u64,
 }
 
 struct LocalTerminal {
@@ -598,6 +613,15 @@ fn build_ssh_process_command(
     command_id: &str,
     connection_id: &str,
 ) -> Result<(Command, Option<PathBuf>), String> {
+    build_ssh_process_command_with_timeout(app, command_id, connection_id, 6)
+}
+
+fn build_ssh_process_command_with_timeout(
+    app: &AppHandle,
+    command_id: &str,
+    connection_id: &str,
+    connect_timeout_seconds: u8,
+) -> Result<(Command, Option<PathBuf>), String> {
     let profile = find_connection_profile(app, connection_id).map_err(normalize_sftp_error)?;
     let binding = find_credential_binding(app, connection_id).map_err(normalize_sftp_error)?;
     ensure_tauri_ssh_credential(&profile, binding.as_ref(), true).map_err(normalize_sftp_error)?;
@@ -607,9 +631,12 @@ fn build_ssh_process_command(
         "ControlPath={}",
         ssh_control_path(connection_id).to_string_lossy()
     );
+    let connect_timeout = format!("ConnectTimeout={connect_timeout_seconds}");
     cmd.args([
         "-p",
         &profile.port.to_string(),
+        "-o",
+        &connect_timeout,
         "-o",
         "ServerAliveInterval=30",
         "-o",
@@ -755,6 +782,78 @@ fn run_remote_command(
         output.status.code(),
         stderr,
     ))
+}
+
+const MONITOR_COLLECT_SCRIPT: &str = r#"set -e
+export LC_ALL=C
+printf '__NOCTERM_OS__\n'
+cat /etc/os-release 2>/dev/null || true
+printf '__NOCTERM_UNAME__\n'
+uname -srmo 2>/dev/null || uname -a 2>/dev/null || true
+printf '__NOCTERM_CPUINFO__\n'
+grep -m 1 '^model name' /proc/cpuinfo 2>/dev/null || true
+grep -c '^processor' /proc/cpuinfo 2>/dev/null || true
+printf '__NOCTERM_NET1__\n'
+cat /proc/net/dev
+printf '__NOCTERM_CPU1__\n'
+head -n 1 /proc/stat
+sleep 1
+printf '__NOCTERM_CPU2__\n'
+head -n 1 /proc/stat
+sleep 1
+printf '__NOCTERM_CPU3__\n'
+head -n 1 /proc/stat
+printf '__NOCTERM_MEM__\n'
+cat /proc/meminfo
+printf '__NOCTERM_LOAD__\n'
+cat /proc/loadavg
+printf '__NOCTERM_UPTIME__\n'
+cat /proc/uptime
+printf '__NOCTERM_DISK__\n'
+df -P -k /
+printf '__NOCTERM_DISKALL__\n'
+df -PT -k 2>/dev/null || df -P -k 2>/dev/null || true
+printf '__NOCTERM_INODE__\n'
+df -PT -i 2>/dev/null || df -P -i 2>/dev/null || true
+printf '__NOCTERM_PROC__\n'
+printf 'processes '
+ps -e --no-headers 2>/dev/null | wc -l
+printf 'threads '
+ps -eLf --no-headers 2>/dev/null | wc -l
+printf '__NOCTERM_NET2__\n'
+cat /proc/net/dev
+"#;
+
+#[tauri::command]
+fn collect_server_metrics(
+    app: AppHandle,
+    connection_id: String,
+) -> Result<ServerMetricsSnapshot, String> {
+    let command_id = format!("monitor-{}-{}", now_millis(), std::process::id());
+    let (mut cmd, secret_dir) =
+        build_ssh_process_command_with_timeout(&app, &command_id, &connection_id, 3)?;
+    cmd.arg(MONITOR_COLLECT_SCRIPT);
+
+    let output = cmd.output().map_err(|err| format!("采集服务器指标失败: {err}"));
+    if let Some(dir) = secret_dir {
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    let output = output?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(sftp_command_failure(
+            "采集服务器指标",
+            output.status.code(),
+            stderr,
+        ));
+    }
+
+    Ok(ServerMetricsSnapshot {
+        connection_id,
+        collected_at: now_millis(),
+        raw: String::from_utf8_lossy(&output.stdout).to_string(),
+    })
 }
 
 fn validate_file_name(name: &str) -> Result<(), String> {
@@ -2201,6 +2300,10 @@ fn device_identity_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(local_store_dir(app)?.join("device_identity.json"))
 }
 
+fn monitor_scope_path(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(local_store_dir(app)?.join("monitor_scope.json"))
+}
+
 fn credential_account(connection_id: &str, credential_kind: &str) -> String {
     format!("{connection_id}:{credential_kind}")
 }
@@ -2371,6 +2474,24 @@ fn delete_connection_group(app: AppHandle, group_id: String) -> Result<(), Strin
     let mut groups: Vec<ConnectionGroup> = read_json(&path)?;
     groups.retain(|group| group.group_id != group_id);
     write_json(&path, &groups)
+}
+
+#[tauri::command]
+fn get_monitor_scope_config(app: AppHandle) -> Result<MonitorScopeConfig, String> {
+    read_json(&monitor_scope_path(&app)?)
+}
+
+#[tauri::command]
+fn save_monitor_scope_config(
+    app: AppHandle,
+    selected_connection_ids: Vec<String>,
+) -> Result<MonitorScopeConfig, String> {
+    let config = MonitorScopeConfig {
+        selected_connection_ids,
+        updated_at: now_millis(),
+    };
+    write_json(&monitor_scope_path(&app)?, &config)?;
+    Ok(config)
 }
 
 #[tauri::command]
@@ -2752,10 +2873,13 @@ pub fn run() {
             list_connection_groups,
             upsert_connection_group,
             delete_connection_group,
+            get_monitor_scope_config,
+            save_monitor_scope_config,
             list_credential_bindings,
             upsert_credential_binding,
             upsert_credential_secret,
             delete_credential_binding,
+            collect_server_metrics,
             open_tauri_ssh_terminal,
             write_tauri_ssh_terminal,
             resize_tauri_ssh_terminal,
