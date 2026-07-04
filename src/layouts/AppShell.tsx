@@ -18,7 +18,7 @@ import styles from './AppShell.module.css';
 const SIDEBAR_ROUTES = ['/connections', '/sftp'];
 
 /** ⌘1~5 对应的路由 */
-const ACTIVITY_ROUTES = ['/connections', '/sftp', '/monitor', '/snippets'];
+const ACTIVITY_ROUTES = ['/connections', '/sftp', '/monitor', '/snippets', '/settings'];
 
 /** Sidebar 内容根据路由渲染 */
 function SidebarContent() {
@@ -35,6 +35,7 @@ function AppShell() {
   const showConnections = location.pathname.startsWith('/connections');
   const showSftp = location.pathname.startsWith('/sftp');
   const showMonitor = location.pathname.startsWith('/monitor');
+  const showSettings = location.pathname.startsWith('/settings');
 
   useTheme();
   useAutoCollapse();
@@ -85,11 +86,11 @@ function AppShell() {
           <TerminalTabs isVisible={showConnections} />
         </div>
         {!showConnections && <Outlet />}
-        {!showMonitor && <StatusBar />}
+        {!showMonitor && !showSettings && <StatusBar />}
       </section>
 
       {/* AI Agent 面板 */}
-      {!showSftp && !showMonitor && !aiPanelCollapsed && (
+      {!showSftp && !showMonitor && !showSettings && !aiPanelCollapsed && (
         <AIPanel defaultWidth={aiPanelWidth} onWidthChange={setAIPanelWidth} />
       )}
     </div>

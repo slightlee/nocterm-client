@@ -1,6 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import AppShell from '../layouts/AppShell';
-import { ConnectionsView, SFTPView, MonitorView, SnippetsView } from '../views';
+import { ConnectionsView, SFTPView, MonitorView, SnippetsView, SettingsView } from '../views';
 
 const router = createBrowserRouter([
   {
@@ -26,6 +26,10 @@ const router = createBrowserRouter([
       {
         path: 'snippets',
         element: <SnippetsView />,
+      },
+      {
+        path: 'settings',
+        element: <SettingsView />,
       },
     ],
   },

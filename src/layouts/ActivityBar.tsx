@@ -95,6 +95,7 @@ function ActivityBar() {
   const handleWindowDrag = useWindowDrag();
 
   const isActive = (path: string) => location.pathname.startsWith(path);
+  const settingsActive = isActive('/settings');
 
   return (
     <nav className={styles.activityBar} onMouseDown={handleWindowDrag}>
@@ -116,11 +117,9 @@ function ActivityBar() {
 
       <div className={styles.bottomSection}>
         <button
-          className={styles.navItem}
+          className={`${styles.navItem} ${settingsActive ? styles.active : ''}`}
           title="设置"
-          onClick={() => {
-            /* Settings modal — 后续实现 */
-          }}
+          onClick={() => navigate('/settings')}
         >
           <svg
             viewBox="0 0 24 24"

@@ -134,8 +134,8 @@
   --icon-bg-red: var(--ds-red-50);
   --icon-bg-orange: var(--ds-orange-50);
   --term: var(--ds-bg-1);
-  --term-panel: #1e293b;
-  --term-border: rgb(255 255 255 / 8%);
+  --term-panel: var(--rail-bg);
+  --term-border: var(--border-primary);
   --term-text: #e2e8f0;
   --term-muted: #64748b;
   --term-green: #4ade80;
