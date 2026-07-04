@@ -4,10 +4,11 @@
  * ======================================== */
 
 .banner {
-  display: flex;
+  display: grid;
+  grid-template-columns: 8px max-content minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
-  padding: 13px 14px;
+  column-gap: 10px;
+  padding: 12px 14px;
   margin: 12px 14px 0;
   background: var(--bg-secondary);
   border: 1px solid var(--border-secondary);
@@ -16,6 +17,7 @@
   color: var(--text-secondary);
   animation: fade-in 0.2s var(--ease-out);
   flex-shrink: 0;
+  min-width: 0;
 }
 
 .highlight {
@@ -54,24 +56,24 @@
   border-radius: 50%;
   background: var(--accent-green);
   flex-shrink: 0;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-green) 14%, transparent);
 }
 
 .label {
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
+  font-size: 12px;
   font-weight: 700;
-  font-size: 13px;
-}
-
-.name {
-  color: var(--text-primary);
-  font-weight: 700;
-  font-size: 13px;
+  line-height: 1;
 }
 
 .host {
   color: var(--text-tertiary);
   font-family: var(--font-mono);
   font-size: 12px;
-  margin-top: 3px;
-  line-height: 1.4;
+  font-weight: 500;
+  line-height: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }

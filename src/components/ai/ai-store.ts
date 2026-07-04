@@ -18,7 +18,7 @@ interface AiState {
   /** 加载会话列表 */
   setSessions: (sessions: AiSession[]) => void;
   /** 切换当前会话（清空消息，新建会话用） */
-  setActiveSession: (sessionId: string) => void;
+  setActiveSession: (sessionId: string | null) => void;
   /** 加载会话详情（含历史消息） */
   loadSessionDetail: (sessionId: string) => Promise<void>;
   /** 添加新会话 */
@@ -89,10 +89,9 @@ export const useAiStore = create<AiState>()((set, get) => ({
     const remaining = sessions.filter((s) => s.sessionId !== sessionId);
 
     if (activeSessionId === sessionId) {
-      const next = remaining[0] ?? null;
       set({
         sessions: remaining,
-        activeSessionId: next?.sessionId ?? null,
+        activeSessionId: null,
         messages: [],
         isStreaming: false,
       });

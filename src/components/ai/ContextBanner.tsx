@@ -33,10 +33,11 @@ function ContextBanner({ connection }: ContextBannerProps) {
 
   return (
     <div className={clsx(styles.banner, highlight && styles.highlight)}>
-      <span className={styles.dot} />
-      <span className={styles.label}>上下文:</span>
-      <span className={styles.name}>{connection.name}</span>
-      <span className={styles.host}>({connection.host})</span>
+      <span className={styles.dot} aria-hidden="true" />
+      <span className={styles.label}>当前上下文</span>
+      <span className={styles.host} title={`${connection.name} (${connection.host})`}>
+        {connection.host}
+      </span>
     </div>
   );
 }

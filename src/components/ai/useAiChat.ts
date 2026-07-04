@@ -10,6 +10,18 @@ import type { AiMessage, AiStreamChunk, ToolCall, ToolConfirmAction } from './ai
 const TERMINAL_INJECTED_RESULT = '命令已发送到当前终端执行，输出以终端为准。';
 const CLIENT_TERMINAL_TARGETS = new Set(['remote_terminal', 'local_terminal']);
 
+type AiStreamChunkWire = AiStreamChunk & {
+  session_id?: string;
+  conversationId?: string;
+  conversation_id?: string;
+  tool_name?: string;
+  tool_result?: string;
+  tool_call_id?: string;
+  risk_level?: AiStreamChunk['riskLevel'];
+  requires_approval?: boolean;
+  execution_target?: AiStreamChunk['executionTarget'];
+};
+
 function extractCommand(argumentsText: string): string | null {
   try {
     const args = JSON.parse(argumentsText) as { command?: unknown };
@@ -17,6 +29,20 @@ function extractCommand(argumentsText: string): string | null {
   } catch {
     return null;
   }
+}
+
+function normalizeStreamChunk(chunk: AiStreamChunk): AiStreamChunk {
+  const wire = chunk as AiStreamChunkWire;
+  return {
+    ...chunk,
+    sessionId: wire.sessionId ?? wire.session_id ?? wire.conversationId ?? wire.conversation_id,
+    toolName: wire.toolName ?? wire.tool_name,
+    toolResult: wire.toolResult ?? wire.tool_result,
+    toolCallId: wire.toolCallId ?? wire.tool_call_id,
+    riskLevel: wire.riskLevel ?? wire.risk_level,
+    requiresApproval: wire.requiresApproval ?? wire.requires_approval,
+    executionTarget: wire.executionTarget ?? wire.execution_target,
+  };
 }
 
 /**
@@ -135,12 +161,32 @@ export function useAiChat() {
   /** 处理工具审批（用户点击 Allow / Reject） */
   const handleToolAction = useCallback(
     (toolCallId: string, action: ToolConfirmAction) => {
-      const ctx = streamCtxRef.current;
-      if (!ctx) return;
+      const state = useAiStore.getState();
+      const streamCtx = streamCtxRef.current;
+      let aiMessageId = streamCtx?.aiMessageId;
+      let toolCalls = streamCtx?.toolCalls;
+      const sessionId = streamCtx?.sessionId ?? state.activeSessionId ?? undefined;
 
-      const tc = ctx.toolCalls.find((t) => t.toolCallId === toolCallId || t.id === toolCallId);
+      let tc = toolCalls?.find((t) => t.toolCallId === toolCallId || t.id === toolCallId);
+      if (!tc) {
+        const message = state.messages.find((item) =>
+          item.toolCalls?.some((t) => t.toolCallId === toolCallId || t.id === toolCallId)
+        );
+        aiMessageId = message?.id;
+        toolCalls = message?.toolCalls;
+        tc = toolCalls?.find((t) => t.toolCallId === toolCallId || t.id === toolCallId);
+      }
+
+      if (!aiMessageId || !toolCalls) return;
       if (!tc) return;
       const actionId = tc.toolCallId ?? tc.id;
+
+      if (!sessionId) {
+        tc.status = 'error';
+        tc.result = '工具请求失败: 缺少会话上下文，请重新发送消息后再试';
+        updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
+        return;
+      }
 
       // 更新本地状态
       if (action === 'approve') {
@@ -150,43 +196,40 @@ export function useAiChat() {
       } else {
         tc.status = 'rejected';
       }
-      updateMessage(ctx.aiMessageId, { toolCalls: [...ctx.toolCalls] });
+      updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
 
       // 提交工具动作
-      if (ctx.sessionId) {
-        const resultReporterClient = resolveToolResultReporterClient();
-        resultReporterClient
-          .postAction({
-            sessionId: ctx.sessionId,
-            toolCallId: actionId,
-            action,
-          })
-          .then(() => {})
-          .catch((err: Error) => {
-            if (tc.status === 'cancelled') {
-              return;
-            }
-            // API 调用失败，回退状态
-            tc.status = 'error';
-            tc.result = `工具请求失败: ${err.message}`;
-            updateMessage(ctx.aiMessageId, { toolCalls: [...ctx.toolCalls] });
-            if (
-              ctx.sessionId &&
-              action === 'approve' &&
-              tc.executionTarget &&
-              CLIENT_TERMINAL_TARGETS.has(tc.executionTarget)
-            ) {
-              resultReporterClient
-                .postResult({
-                  sessionId: ctx.sessionId,
-                  toolCallId: tc.toolCallId ?? tc.id,
-                  status: 'error',
-                  error: err.message,
-                })
-                .catch(() => {});
-            }
-          });
-      }
+      const resultReporterClient = resolveToolResultReporterClient();
+      resultReporterClient
+        .postAction({
+          sessionId,
+          toolCallId: actionId,
+          action,
+        })
+        .then(() => {})
+        .catch((err: Error) => {
+          if (tc.status === 'cancelled') {
+            return;
+          }
+          // API 调用失败，回退状态
+          tc.status = 'error';
+          tc.result = `工具请求失败: ${err.message}`;
+          updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
+          if (
+            action === 'approve' &&
+            tc.executionTarget &&
+            CLIENT_TERMINAL_TARGETS.has(tc.executionTarget)
+          ) {
+            resultReporterClient
+              .postResult({
+                sessionId,
+                toolCallId: tc.toolCallId ?? tc.id,
+                status: 'error',
+                error: err.message,
+              })
+              .catch(() => {});
+          }
+        });
     },
     [updateMessage]
   );
@@ -230,25 +273,25 @@ export function useAiChat() {
 
       /** 流完成时的收尾逻辑 */
       const onDone = (doneSessionId?: string) => {
-        clearStreamCtx();
+        const resolvedSessionId = doneSessionId ?? streamCtxRef.current?.sessionId;
         updateMessage(aiMessageId, { status: 'done' });
         setStreaming(false);
 
         // 首次对话创建会话
-        if (!sessionId && doneSessionId) {
+        if (!sessionId && resolvedSessionId) {
           addSession({
-            sessionId: doneSessionId,
+            sessionId: resolvedSessionId,
             title: text.slice(0, 50),
             model,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
           });
-          initSession(doneSessionId);
-          // 更新 streamCtx 中的 sessionId（供后续 tool-action 使用）
+          initSession(resolvedSessionId);
           if (streamCtxRef.current) {
-            streamCtxRef.current.sessionId = doneSessionId;
+            streamCtxRef.current.sessionId = resolvedSessionId;
           }
         }
+        clearStreamCtx();
       };
 
       // 自动注入连接上下文（有终端连接时）
@@ -262,7 +305,9 @@ export function useAiChat() {
 
       chatStream(
         { sessionId, message: text, model, context },
-        (chunk: AiStreamChunk) => {
+        (rawChunk: AiStreamChunk) => {
+          const chunk = normalizeStreamChunk(rawChunk);
+
           // 后端在每个 chunk 都带 sessionId，新会话时用它更新 ref
           if (chunk.sessionId && streamCtxRef.current && !streamCtxRef.current.sessionId) {
             streamCtxRef.current.sessionId = chunk.sessionId;

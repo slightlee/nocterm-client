@@ -34,7 +34,7 @@ function AIPanel({
   const { handleSend, handleStop, handleToolAction, isStreaming, activeConnection } = useAiChat();
 
   const handleNewChat = useCallback(() => {
-    useAiStore.getState().setActiveSession('');
+    useAiStore.getState().setActiveSession(null);
     setShowHistory(false);
   }, []);
 
