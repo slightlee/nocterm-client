@@ -24,5 +24,20 @@ export interface TerminalSession {
 /** 前端内部：向指定终端写入一段可见输出 */
 export interface TerminalAppendOutputEvent {
   connectionId: string;
+  terminalId?: string | null;
   data: string;
+}
+
+/** 前端内部：终端收到一段输出 */
+export interface TerminalOutputEvent {
+  connectionId: string;
+  terminalId?: string | null;
+  data: string;
+}
+
+/** 前端内部：终端退出或断开 */
+export interface TerminalExitEvent {
+  connectionId: string;
+  terminalId?: string | null;
+  code?: number | null;
 }

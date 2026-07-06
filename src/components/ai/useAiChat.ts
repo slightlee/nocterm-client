@@ -3,12 +3,11 @@ import { useAiStore } from './ai-store';
 import { useTerminalStore } from '../terminal/terminal-store';
 import { chatStream } from './ai-api';
 import { resolveToolResultReporterClient } from './tool-result-reporter-client';
-import { writeLocalTerminal } from '../terminal/local-terminal-api';
-import { writeTauriSshTerminal } from '../terminal/tauri-ssh-terminal-api';
+import { executeInTerminal } from '../terminal/terminal-execution-bridge';
 import type { AiMessage, AiStreamChunk, ToolCall, ToolConfirmAction } from './ai-types';
 
-const TERMINAL_INJECTED_RESULT = '命令已发送到当前终端执行，输出以终端为准。';
 const CLIENT_TERMINAL_TARGETS = new Set(['remote_terminal', 'local_terminal']);
+const EMPTY_TERMINAL_RESULT = '命令执行完成，未采集到可见输出。';
 
 type AiStreamChunkWire = AiStreamChunk & {
   session_id?: string;
@@ -20,6 +19,10 @@ type AiStreamChunkWire = AiStreamChunk & {
   risk_level?: AiStreamChunk['riskLevel'];
   requires_approval?: boolean;
   execution_target?: AiStreamChunk['executionTarget'];
+  exit_code?: number | null;
+  duration_ms?: number;
+  timed_out?: boolean;
+  protocol_version?: string;
 };
 
 function extractCommand(argumentsText: string): string | null {
@@ -42,6 +45,13 @@ function normalizeStreamChunk(chunk: AiStreamChunk): AiStreamChunk {
     riskLevel: wire.riskLevel ?? wire.risk_level,
     requiresApproval: wire.requiresApproval ?? wire.requires_approval,
     executionTarget: wire.executionTarget ?? wire.execution_target,
+    exitCode: wire.exitCode ?? wire.exit_code,
+    durationMs: wire.durationMs ?? wire.duration_ms,
+    truncated: wire.truncated,
+    redacted: wire.redacted,
+    timedOut: wire.timedOut ?? wire.timed_out,
+    degraded: wire.degraded,
+    protocolVersion: wire.protocolVersion ?? wire.protocol_version,
   };
 }
 
@@ -52,6 +62,7 @@ function normalizeStreamChunk(chunk: AiStreamChunk): AiStreamChunk {
 export function useAiChat() {
   const abortControllerRef = useRef<AbortController | null>(null);
   const injectedToolCallsRef = useRef<Set<string>>(new Set());
+  const activeToolExecutionsRef = useRef<Map<string, AbortController>>(new Map());
   // 保存当前流式上下文，供 handleToolAction 闭包访问
   const streamCtxRef = useRef<{
     aiMessageId: string;
@@ -87,9 +98,16 @@ export function useAiChat() {
   /** 用户主动停止后的收尾逻辑 */
   const handleStreamAbort = useCallback(() => {
     const ctx = streamCtxRef.current;
+    activeToolExecutionsRef.current.forEach((controller) => controller.abort());
+    activeToolExecutionsRef.current.clear();
     clearStreamCtx();
     if (ctx) {
-      updateMessage(ctx.aiMessageId, { status: 'done' });
+      const toolCalls = ctx.toolCalls.map((toolCall) =>
+        toolCall.status === 'pending' || toolCall.status === 'running'
+          ? { ...toolCall, status: 'cancelled' as const }
+          : toolCall
+      );
+      updateMessage(ctx.aiMessageId, { status: 'done', toolCalls });
     }
     setStreaming(false);
   }, [clearStreamCtx, updateMessage, setStreaming]);
@@ -123,22 +141,46 @@ export function useAiChat() {
 
       injectedToolCallsRef.current.add(actionId);
       const resultReporterClient = resolveToolResultReporterClient();
+      const executionAbortController = new AbortController();
+      activeToolExecutionsRef.current.set(actionId, executionAbortController);
       try {
-        if (tc.executionTarget === 'local_terminal') {
-          await writeLocalTerminal(tc.targetTerminalId, `${command}\r`);
-        } else {
-          await writeTauriSshTerminal(tc.targetTerminalId, `${command}\r`);
-        }
+        const result = await executeInTerminal({
+          toolCallId: actionId,
+          connectionId: tc.targetConnectionId,
+          terminalId: tc.targetTerminalId,
+          executionTarget: tc.executionTarget,
+          command,
+          signal: executionAbortController.signal,
+        });
         if (tc.status === 'cancelled') return;
-        tc.status = 'success';
+        tc.status = result.status === 'timeout' ? 'timeout' : result.status;
+        tc.result = result.output || result.error || EMPTY_TERMINAL_RESULT;
+        tc.exitCode = result.exitCode;
+        tc.durationMs = result.durationMs;
+        tc.truncated = result.truncated;
+        tc.redacted = result.redacted;
         updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
         await resultReporterClient.postResult({
           sessionId,
           toolCallId: actionId,
-          status: 'success',
-          result: TERMINAL_INJECTED_RESULT,
+          status: result.status,
+          connectionId: tc.targetConnectionId,
+          terminalId: tc.targetTerminalId,
+          executionTarget: tc.executionTarget,
+          result: result.output || EMPTY_TERMINAL_RESULT,
+          exitCode: result.exitCode,
+          durationMs: result.durationMs,
+          truncated: result.truncated,
+          redacted: result.redacted,
+          timedOut: result.timedOut,
+          degraded: result.degraded,
+          protocolVersion: result.protocolVersion,
+          error: result.error,
         });
       } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          return;
+        }
         injectedToolCallsRef.current.delete(actionId);
         if (tc.status === 'cancelled') return;
         const message = err instanceof Error ? err.message : String(err);
@@ -153,6 +195,8 @@ export function useAiChat() {
             error: message,
           })
           .catch(() => {});
+      } finally {
+        activeToolExecutionsRef.current.delete(actionId);
       }
     },
     [updateMessage]
@@ -193,6 +237,7 @@ export function useAiChat() {
         tc.status = 'running';
       } else if (action === 'cancel') {
         tc.status = 'cancelled';
+        activeToolExecutionsRef.current.get(actionId)?.abort();
       } else {
         tc.status = 'rejected';
       }
@@ -377,9 +422,14 @@ export function useAiChat() {
             );
             if (tc) {
               tc.status = chunk.status ?? 'success';
-              if (chunk.toolResult !== TERMINAL_INJECTED_RESULT) {
-                tc.result = chunk.toolResult;
-              }
+              tc.result = chunk.toolResult;
+              tc.exitCode = chunk.exitCode;
+              tc.durationMs = chunk.durationMs;
+              tc.truncated = chunk.truncated;
+              tc.redacted = chunk.redacted;
+              tc.timedOut = chunk.timedOut;
+              tc.degraded = chunk.degraded;
+              tc.protocolVersion = chunk.protocolVersion;
               updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
             }
           } else if (chunk.type === 'done') {

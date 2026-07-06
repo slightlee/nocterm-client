@@ -21,7 +21,7 @@ import type { TerminalHandle } from './Terminal';
 import type { TerminalAppendOutputEvent } from './terminal-types';
 import { appendOutputBuffer, clearOutputBuffer, readOutputBuffer } from './terminal-output-buffer';
 import { resolveTerminalSessionProvider } from './terminal-session-provider';
-import { TERMINAL_APPEND_OUTPUT_EVENT } from './terminal-ui-events';
+import { emitTerminalExit, TERMINAL_APPEND_OUTPUT_EVENT } from './terminal-ui-events';
 import styles from './TerminalTabs.module.css';
 
 const CWD_PARSE_DELAY_MS = 150;
@@ -499,7 +499,7 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
       if (session.wsStatus !== 'open') {
         setWsStatus(session.connectionId, 'open');
       }
-      appendOutputBuffer(session.connectionId, data);
+      appendOutputBuffer(session.connectionId, data, terminalId);
       terminalRefsMap.current.get(session.connectionId)?.write(data);
       scheduleCwdParse(session.connectionId, data);
     }).then((unlisten) => {
@@ -510,13 +510,14 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
       unlistenOutput = unlisten;
     });
 
-    const exitListener = onLocalTerminalExit(({ terminalId }) => {
+    const exitListener = onLocalTerminalExit(({ terminalId, code }) => {
       const session = useTerminalStore
         .getState()
         .sessions.find((s) => s.kind === 'local' && s.terminalId === terminalId);
       if (!session) return;
 
       setWsStatus(session.connectionId, 'closed');
+      emitTerminalExit({ connectionId: session.connectionId, terminalId, code });
       terminalRefsMap.current
         .get(session.connectionId)
         ?.write('\r\n\x1b[33m[本地终端已退出]\x1b[0m\r\n');
@@ -563,7 +564,7 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
         setWsStatus(session.connectionId, 'open');
       }
       clearConnectionLastError(session.connectionId);
-      appendOutputBuffer(session.connectionId, data);
+      appendOutputBuffer(session.connectionId, data, terminalId);
       terminalRefsMap.current.get(session.connectionId)?.write(data);
       scheduleCwdParse(session.connectionId, data);
     }).then((unlisten) => {
@@ -574,7 +575,7 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
       unlistenOutput = unlisten;
     });
 
-    const exitListener = onTauriSshTerminalExit(({ terminalId, connectionId }) => {
+    const exitListener = onTauriSshTerminalExit(({ terminalId, connectionId, code }) => {
       const session = useTerminalStore
         .getState()
         .sessions.find(
@@ -587,6 +588,7 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
         setTerminalId(session.connectionId, terminalId);
       }
       setWsStatus(session.connectionId, 'closed');
+      emitTerminalExit({ connectionId: session.connectionId, terminalId, code });
       markConnectionDisconnected(session.connectionId);
       const handle = terminalRefsMap.current.get(session.connectionId);
       const message = resolveSshDisconnectMessage(readOutputBuffer(session.connectionId), 'closed');

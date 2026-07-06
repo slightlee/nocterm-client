@@ -86,13 +86,10 @@ function ToolCallBlock({ toolCall, onAction }: ToolCallBlockProps) {
   const hasResult = !!result;
   const isLongResult = hasResult && result!.length > COLLAPSE_THRESHOLD;
   const command = getCommand(args);
-  const hasMeta =
-    (!command && (toolCall.exitCode !== undefined || toolCall.durationMs !== undefined)) ||
-    toolCall.truncated ||
-    toolCall.redacted;
+  const hasMeta = toolCall.truncated || toolCall.redacted || toolCall.degraded;
   const showRisk = riskLevel && riskLevel !== 'low';
   const showStatus = status !== 'success';
-  const showExitCode = toolCall.exitCode !== undefined && status !== 'success';
+  const showExitCode = toolCall.exitCode !== undefined;
 
   return (
     <div className={styles.block}>
@@ -149,12 +146,9 @@ function ToolCallBlock({ toolCall, onAction }: ToolCallBlockProps) {
 
       {hasMeta && (
         <div className={styles.meta}>
-          {toolCall.exitCode !== undefined && !command && (
-            <span>exit {toolCall.exitCode ?? 'unknown'}</span>
-          )}
-          {toolCall.durationMs !== undefined && !command && <span>{toolCall.durationMs} ms</span>}
           {toolCall.truncated && <span>已截断</span>}
           {toolCall.redacted && <span>已脱敏</span>}
+          {toolCall.degraded && <span>降级采集</span>}
         </div>
       )}
 

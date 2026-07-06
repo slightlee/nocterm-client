@@ -1,3 +1,5 @@
+import { emitTerminalOutput } from './terminal-ui-events';
+
 const TERMINAL_OUTPUT_BUFFER_LIMIT = 200_000;
 const TERMINAL_OUTPUT_STORAGE_PREFIX = 'nocterm:terminal-output:';
 
@@ -13,7 +15,11 @@ export function readOutputBuffer(connectionId: string): string {
   }
 }
 
-export function appendOutputBuffer(connectionId: string, data: string): void {
+export function appendOutputBuffer(
+  connectionId: string,
+  data: string,
+  terminalId?: string | null
+): void {
   try {
     const key = getOutputBufferKey(connectionId);
     const current = window.sessionStorage.getItem(key) ?? '';
@@ -21,6 +27,7 @@ export function appendOutputBuffer(connectionId: string, data: string): void {
   } catch {
     // sessionStorage 可能被禁用或超限，终端实时输出不受影响。
   }
+  emitTerminalOutput({ connectionId, terminalId, data });
 }
 
 export function clearOutputBuffer(connectionId: string): void {

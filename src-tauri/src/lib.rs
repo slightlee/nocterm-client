@@ -2591,6 +2591,14 @@ fn osc7_unix_hook() -> &'static str {
 __nocterm_osc7() {
   printf '\033]7;file://%s%s\007' "${HOST:-${HOSTNAME:-$(hostname 2>/dev/null)}}" "$PWD"
 }
+
+__nocterm_cmd_start() {
+  printf '\033]777;NOCTERM;START\007'
+}
+
+__nocterm_cmd_end() {
+  printf '\033]777;NOCTERM;END;%s\007' "$1"
+}
 "#
 }
 
@@ -2612,10 +2620,20 @@ fi
                 r#"{user_zshrc}
 {}
 autoload -Uz add-zsh-hook 2>/dev/null
+__nocterm_preexec() {{
+  __nocterm_cmd_start
+}}
+__nocterm_precmd() {{
+  local __nocterm_status=$?
+  __nocterm_cmd_end "$__nocterm_status"
+  __nocterm_osc7
+}}
 if typeset -f add-zsh-hook >/dev/null 2>&1; then
-  add-zsh-hook precmd __nocterm_osc7
+  add-zsh-hook preexec __nocterm_preexec
+  add-zsh-hook precmd __nocterm_precmd
 else
-  precmd_functions+=(__nocterm_osc7)
+  preexec_functions+=(__nocterm_preexec)
+  precmd_functions+=(__nocterm_precmd)
 fi
 __nocterm_osc7
 "#,
@@ -2636,12 +2654,39 @@ if [ -r "$HOME/.bashrc" ]; then
   source "$HOME/.bashrc"
 fi
 {}
+__NOCTERM_COMMAND_ACTIVE=0
+__NOCTERM_SUPPRESS_DEBUG=0
+__nocterm_debug_trap() {{
+  if [ "$__NOCTERM_SUPPRESS_DEBUG" -eq 1 ]; then
+    return
+  fi
+  case "$BASH_COMMAND" in
+    __nocterm_*|PROMPT_COMMAND=*|trap\ *) return ;;
+  esac
+  if [ "$__NOCTERM_COMMAND_ACTIVE" -eq 0 ]; then
+    __NOCTERM_COMMAND_ACTIVE=1
+    __nocterm_cmd_start
+  fi
+}}
+__nocterm_precmd() {{
+  local __nocterm_status=$?
+  if [ "$__NOCTERM_COMMAND_ACTIVE" -eq 1 ]; then
+    __nocterm_cmd_end "$__nocterm_status"
+    __NOCTERM_COMMAND_ACTIVE=0
+  fi
+  __nocterm_osc7
+  __NOCTERM_SUPPRESS_DEBUG=1
+}}
+__nocterm_prompt_done() {{
+  __NOCTERM_SUPPRESS_DEBUG=0
+}}
+trap '__nocterm_debug_trap' DEBUG
 if declare -p PROMPT_COMMAND 2>/dev/null | grep -q '^declare \-[^ ]*a'; then
-  PROMPT_COMMAND=(__nocterm_osc7 "${{PROMPT_COMMAND[@]}}")
+  PROMPT_COMMAND=(__nocterm_precmd "${{PROMPT_COMMAND[@]}}" __nocterm_prompt_done)
 elif [ -n "$PROMPT_COMMAND" ]; then
-  PROMPT_COMMAND="__nocterm_osc7; $PROMPT_COMMAND"
+  PROMPT_COMMAND="__nocterm_precmd; $PROMPT_COMMAND; __nocterm_prompt_done"
 else
-  PROMPT_COMMAND="__nocterm_osc7"
+  PROMPT_COMMAND="__nocterm_precmd; __nocterm_prompt_done"
 fi
 __nocterm_osc7
 "#,

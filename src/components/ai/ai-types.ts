@@ -50,6 +50,9 @@ export interface ToolCall {
   durationMs?: number;
   truncated?: boolean;
   redacted?: boolean;
+  timedOut?: boolean;
+  degraded?: boolean;
+  protocolVersion?: string;
   /** 执行状态 */
   status:
     | 'pending'
@@ -140,6 +143,13 @@ export interface AiStreamChunk {
     | 'rejected'
     | 'blocked'
     | 'expired';
+  exitCode?: number | null;
+  durationMs?: number;
+  truncated?: boolean;
+  redacted?: boolean;
+  timedOut?: boolean;
+  degraded?: boolean;
+  protocolVersion?: string;
 }
 
 // ====== 工具确认 ======
@@ -176,11 +186,17 @@ export interface ToolResultRequest {
   sessionId: string;
   toolCallId: string;
   status: 'success' | 'error' | 'timeout' | 'cancelled';
+  connectionId?: string;
+  terminalId?: string;
+  executionTarget?: 'remote_terminal' | 'local_terminal';
   result?: string;
   exitCode?: number | null;
   durationMs?: number;
   truncated?: boolean;
   redacted?: boolean;
+  timedOut?: boolean;
+  degraded?: boolean;
+  protocolVersion?: string;
   error?: string;
 }
 
