@@ -1,3 +1,26 @@
+export type TerminalExecutionTarget = 'remote_terminal' | 'local_terminal';
+export type TerminalPlatform = 'macos' | 'linux' | 'windows' | 'unknown';
+export type TerminalShell = 'zsh' | 'bash' | 'fish' | 'powershell' | 'cmd' | 'sh' | 'unknown';
+export type TerminalEnvironmentName = 'dev' | 'staging' | 'production' | 'unknown';
+export type TerminalIntegrationStatus = 'ready' | 'degraded' | 'unavailable';
+
+/** 供 AI 命令规划使用的统一终端环境 */
+export interface TerminalEnvironment {
+  target: TerminalExecutionTarget;
+  platform: TerminalPlatform;
+  shell: TerminalShell;
+  cwd?: string;
+  user?: string;
+  arch?: string;
+  osVersion?: string;
+  distro?: string;
+  environment: TerminalEnvironmentName;
+  isTty: boolean;
+  integrationStatus: TerminalIntegrationStatus;
+  degradationReason?: string;
+  capabilities: string[];
+}
+
 /** 终端会话 */
 export interface TerminalSession {
   connectionId: string;
@@ -6,7 +29,9 @@ export interface TerminalSession {
   /** 终端类型：远程 SSH 或本地 PTY */
   kind: 'remote' | 'local';
   /** 客户端终端执行目标 */
-  executionTarget?: 'remote_terminal' | 'local_terminal';
+  executionTarget?: TerminalExecutionTarget;
+  /** AI 命令规划环境 */
+  environment?: TerminalEnvironment;
   /** Tauri 返回的 terminalId */
   terminalId: string | null;
   /** 终端连接状态 */

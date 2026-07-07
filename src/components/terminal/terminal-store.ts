@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import type { TerminalSession } from './terminal-types';
+import { createTerminalEnvironment, mergeTerminalEnvironment } from './terminal-environment';
+import type { TerminalEnvironmentPatch } from './terminal-environment';
 
 interface TerminalState {
   /** 打开的终端 Tab 列表 */
@@ -28,6 +30,8 @@ interface TerminalState {
   updateSize: (connectionId: string, cols: number, rows: number) => void;
   /** 更新当前工作目录 */
   setCwd: (connectionId: string, cwd: string) => void;
+  /** 更新 AI 命令规划环境 */
+  setEnvironment: (connectionId: string, environment: TerminalEnvironmentPatch) => void;
 }
 
 export const useTerminalStore = create<TerminalState>()((set, get) => ({
@@ -59,6 +63,7 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
       active: true,
       cwd: '~',
     };
+    newSession.environment = createTerminalEnvironment(newSession);
 
     set({
       sessions: [...sessions.map((s) => ({ ...s, active: false })), newSession],
@@ -91,6 +96,7 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
       active: true,
       cwd: '~',
     };
+    newSession.environment = createTerminalEnvironment(newSession);
 
     set({
       sessions: [...sessions.map((s) => ({ ...s, active: false })), newSession],
@@ -166,7 +172,24 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
     if (current?.cwd === cwd) return;
 
     set({
-      sessions: get().sessions.map((s) => (s.connectionId === connectionId ? { ...s, cwd } : s)),
+      sessions: get().sessions.map((s) =>
+        s.connectionId === connectionId
+          ? { ...s, cwd, environment: mergeTerminalEnvironment({ ...s, cwd }, { cwd }) }
+          : s
+      ),
+    });
+  },
+
+  setEnvironment: (connectionId, environment) => {
+    const current = get().sessions.find((s) => s.connectionId === connectionId);
+    if (!current) return;
+
+    set({
+      sessions: get().sessions.map((s) =>
+        s.connectionId === connectionId
+          ? { ...s, environment: mergeTerminalEnvironment(s, environment) }
+          : s
+      ),
     });
   },
 }));

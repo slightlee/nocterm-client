@@ -1,8 +1,20 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
+import type { TerminalEnvironmentPatch } from './terminal-environment';
+
 interface OpenLocalTerminalResponse {
   terminalId: string;
+  platform: string;
+  shell: string;
+  arch: string;
+  osVersion?: string;
+  user?: string;
+}
+
+export interface OpenLocalTerminalResult {
+  terminalId: string;
+  environment: TerminalEnvironmentPatch;
 }
 
 interface LocalTerminalOutputEvent {
@@ -19,9 +31,22 @@ export function isLocalTerminalAvailable(): boolean {
   return Boolean('__TAURI_INTERNALS__' in window);
 }
 
-export async function openLocalTerminal(cols: number, rows: number): Promise<string> {
+export async function openLocalTerminal(
+  cols: number,
+  rows: number
+): Promise<OpenLocalTerminalResult> {
   const data = await invoke<OpenLocalTerminalResponse>('open_local_terminal', { cols, rows });
-  return data.terminalId;
+  return {
+    terminalId: data.terminalId,
+    environment: {
+      target: 'local_terminal',
+      platform: data.platform,
+      shell: data.shell,
+      arch: data.arch,
+      osVersion: data.osVersion,
+      user: data.user,
+    },
+  };
 }
 
 export function writeLocalTerminal(terminalId: string, data: string): Promise<void> {

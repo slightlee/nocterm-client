@@ -1,3 +1,5 @@
+import type { TerminalEnvironment } from '../terminal/terminal-types';
+
 // ====== 消息 ======
 
 /** 消息角色 */
@@ -206,10 +208,18 @@ export interface ToolResultRequest {
 export interface AiContext {
   /** 来源终端的连接 ID */
   connectionId?: string;
+  /** 来源终端连接名 */
+  connectionName?: string;
+  /** 来源终端主机 */
+  host?: string;
   /** 终端 ID（用于终端展示 AI 执行结果） */
   terminalId?: string;
   /** 当前终端执行目标 */
   executionTarget?: 'remote_terminal' | 'local_terminal';
+  /** 当前工作目录 */
+  cwd?: string;
+  /** AI 命令规划环境 */
+  terminalEnvironment?: TerminalEnvironment;
   /** 终端选中的文本 */
   terminalOutput?: string;
 }

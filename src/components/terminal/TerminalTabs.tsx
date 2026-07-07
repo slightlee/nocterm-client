@@ -18,14 +18,24 @@ import { useConnectionStore } from '../connection/connection-store';
 import ErrorBoundary from '../../shared/components/ErrorBoundary';
 import Terminal from './Terminal';
 import type { TerminalHandle } from './Terminal';
-import type { TerminalAppendOutputEvent } from './terminal-types';
+import type { TerminalAppendOutputEvent, TerminalSession } from './terminal-types';
 import { appendOutputBuffer, clearOutputBuffer, readOutputBuffer } from './terminal-output-buffer';
-import { resolveTerminalSessionProvider } from './terminal-session-provider';
-import { emitTerminalExit, TERMINAL_APPEND_OUTPUT_EVENT } from './terminal-ui-events';
+import { isTerminalOutputSilent } from './terminal-output-visibility';
+import {
+  resolveTerminalSessionProvider,
+  type OpenTerminalSessionResult,
+} from './terminal-session-provider';
+import { probeRemoteTerminalEnvironment } from './terminal-environment-probe';
+import {
+  emitTerminalExit,
+  emitTerminalOutput,
+  TERMINAL_APPEND_OUTPUT_EVENT,
+} from './terminal-ui-events';
 import styles from './TerminalTabs.module.css';
 
 const CWD_PARSE_DELAY_MS = 150;
 const CWD_PARSE_BUFFER_LIMIT = 8192;
+const REMOTE_ENV_PROBE_DELAY_MS = 800;
 const PRIMARY_LOCAL_CONNECTION_ID = 'local:default';
 const EXTRA_LOCAL_CONNECTION_ID_PREFIX = 'local:extra:';
 
@@ -168,6 +178,7 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
   const closeSession = useTerminalStore((s) => s.closeSession);
   const openLocalSession = useTerminalStore((s) => s.openLocalSession);
   const setTerminalId = useTerminalStore((s) => s.setTerminalId);
+  const setEnvironment = useTerminalStore((s) => s.setEnvironment);
   const setWsStatus = useTerminalStore((s) => s.setWsStatus);
   const setCwd = useTerminalStore((s) => s.setCwd);
   const disconnectFromServer = useConnectionStore((s) => s.disconnectFromServer);
@@ -179,6 +190,10 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
   const pendingOpenRef = useRef<Map<string, OpenToken>>(new Map());
   const cwdBuffersRef = useRef<Map<string, string>>(new Map());
   const cwdTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const remoteProbeTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const remoteProbeStartedRef = useRef<Set<string>>(new Set());
+  const remoteProbeRunningRef = useRef<Set<string>>(new Set());
+  const remoteProbeInputQueuesRef = useRef<Map<string, string[]>>(new Map());
   const replayedOutputRef = useRef<Set<string>>(new Set());
   const [localTerminalEventsReady, setLocalTerminalEventsReady] = useState(
     !isLocalTerminalAvailable()
@@ -210,6 +225,14 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
       replayedOutputRef.current.delete(connectionId);
       clearOutputBuffer(connectionId);
       cwdBuffersRef.current.delete(connectionId);
+      remoteProbeStartedRef.current.delete(connectionId);
+      remoteProbeRunningRef.current.delete(connectionId);
+      remoteProbeInputQueuesRef.current.delete(connectionId);
+      const remoteProbeTimer = remoteProbeTimersRef.current.get(connectionId);
+      if (remoteProbeTimer) {
+        clearTimeout(remoteProbeTimer);
+        remoteProbeTimersRef.current.delete(connectionId);
+      }
       const cwdTimer = cwdTimersRef.current.get(connectionId);
       if (cwdTimer) {
         clearTimeout(cwdTimer);
@@ -273,10 +296,106 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
     [setConnectionLastError, setWsStatus]
   );
 
+  const flushRemoteProbeQueuedInput = useCallback(
+    (connectionId: string, terminalId: string) => {
+      const queuedInput = remoteProbeInputQueuesRef.current.get(connectionId);
+      remoteProbeInputQueuesRef.current.delete(connectionId);
+      if (!queuedInput?.length) return;
+
+      for (const data of queuedInput) {
+        writeTauriSshTerminal(terminalId, data).catch(() => {
+          setWsStatus(connectionId, 'error');
+        });
+      }
+    },
+    [setWsStatus]
+  );
+
+  const startRemoteEnvironmentProbe = useCallback(
+    (session: TerminalSession, terminalId: string) => {
+      if (session.kind !== 'remote' || session.executionTarget !== 'remote_terminal') return;
+
+      remoteProbeRunningRef.current.add(session.connectionId);
+      probeRemoteTerminalEnvironment({
+        connectionId: session.connectionId,
+        terminalId,
+        executionTarget: session.executionTarget,
+      })
+        .then((environment) => {
+          if (!mountedRef.current) return;
+          const current = useTerminalStore
+            .getState()
+            .sessions.find((item) => item.connectionId === session.connectionId);
+          if (!current || current.terminalId !== terminalId) return;
+
+          setEnvironment(session.connectionId, environment);
+          if (environment.cwd && current.cwd !== environment.cwd) {
+            setCwd(session.connectionId, environment.cwd);
+          }
+        })
+        .finally(() => {
+          remoteProbeRunningRef.current.delete(session.connectionId);
+          const current = useTerminalStore
+            .getState()
+            .sessions.find((item) => item.connectionId === session.connectionId);
+          if (current?.terminalId === terminalId && current.wsStatus !== 'closed') {
+            flushRemoteProbeQueuedInput(session.connectionId, terminalId);
+          } else {
+            remoteProbeInputQueuesRef.current.delete(session.connectionId);
+          }
+        });
+    },
+    [flushRemoteProbeQueuedInput, setCwd, setEnvironment]
+  );
+
+  const scheduleRemoteEnvironmentProbe = useCallback(
+    (session: TerminalSession, terminalId: string) => {
+      if (session.kind !== 'remote' || session.executionTarget !== 'remote_terminal') return;
+      if (remoteProbeStartedRef.current.has(session.connectionId)) return;
+      if (remoteProbeTimersRef.current.has(session.connectionId)) return;
+
+      const timer = window.setTimeout(() => {
+        remoteProbeTimersRef.current.delete(session.connectionId);
+        const current = useTerminalStore
+          .getState()
+          .sessions.find((item) => item.connectionId === session.connectionId);
+        if (!current || current.terminalId !== terminalId || current.wsStatus !== 'open') {
+          return;
+        }
+        remoteProbeStartedRef.current.add(session.connectionId);
+        startRemoteEnvironmentProbe(current, terminalId);
+      }, REMOTE_ENV_PROBE_DELAY_MS);
+
+      remoteProbeTimersRef.current.set(session.connectionId, timer);
+    },
+    [startRemoteEnvironmentProbe]
+  );
+
+  const handleTerminalOpenResult = useCallback(
+    (session: TerminalSession, result: OpenTerminalSessionResult) => {
+      setTerminalId(session.connectionId, result.terminalId);
+      if (result.environment) {
+        setEnvironment(session.connectionId, result.environment);
+      }
+      if (session.kind === 'remote') {
+        setWsStatus(session.connectionId, 'open');
+      }
+    },
+    [setEnvironment, setTerminalId, setWsStatus]
+  );
+
   /** 重建终端连接（终端不存在时创建新终端） */
   const handleReconnect = useCallback(
     (connectionId: string) => {
       pendingOpenRef.current.delete(connectionId);
+      remoteProbeStartedRef.current.delete(connectionId);
+      remoteProbeRunningRef.current.delete(connectionId);
+      remoteProbeInputQueuesRef.current.delete(connectionId);
+      const remoteProbeTimer = remoteProbeTimersRef.current.get(connectionId);
+      if (remoteProbeTimer) {
+        clearTimeout(remoteProbeTimer);
+        remoteProbeTimersRef.current.delete(connectionId);
+      }
 
       const session = useTerminalStore
         .getState()
@@ -314,14 +433,14 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
             cols: session.cols,
             rows: session.rows,
           })
-          .then((terminalId) => {
+          .then((result) => {
             if (!mountedRef.current || !isOpenCurrent(connectionId, token)) {
-              provider.close(terminalId).catch(() => {});
+              provider.close(result.terminalId).catch(() => {});
               clearPendingOpen(connectionId, token);
               return;
             }
             clearPendingOpen(connectionId, token);
-            setTerminalId(connectionId, terminalId);
+            handleTerminalOpenResult(session, result);
           })
           .catch((err: unknown) => {
             clearPendingOpen(connectionId, token);
@@ -337,14 +456,14 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
           cols: session.cols,
           rows: session.rows,
         })
-        .then((terminalId) => {
+        .then((result) => {
           if (!mountedRef.current || !isOpenCurrent(connectionId, token)) {
+            provider.close(result.terminalId).catch(() => {});
             clearPendingOpen(connectionId, token);
             return;
           }
           clearPendingOpen(connectionId, token);
-          setTerminalId(connectionId, terminalId);
-          setWsStatus(connectionId, 'open');
+          handleTerminalOpenResult(session, result);
         })
         .catch((err: unknown) => {
           clearPendingOpen(connectionId, token);
@@ -356,7 +475,7 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
       clearConnectionLastError,
       isOpenCurrent,
       localTerminalEventsReady,
-      setTerminalId,
+      handleTerminalOpenResult,
       setWsStatus,
       tauriSshTerminalEventsReady,
       writeConnectionOpenError,
@@ -368,6 +487,10 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
     mountedRef.current = true;
     const cwdTimers = cwdTimersRef.current;
     const cwdBuffers = cwdBuffersRef.current;
+    const remoteProbeTimers = remoteProbeTimersRef.current;
+    const remoteProbeStarted = remoteProbeStartedRef.current;
+    const remoteProbeRunning = remoteProbeRunningRef.current;
+    const remoteProbeInputQueues = remoteProbeInputQueuesRef.current;
     return () => {
       mountedRef.current = false;
       for (const session of useTerminalStore.getState().sessions) {
@@ -383,6 +506,13 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
       }
       cwdTimers.clear();
       cwdBuffers.clear();
+      for (const [, timer] of remoteProbeTimers) {
+        clearTimeout(timer);
+      }
+      remoteProbeTimers.clear();
+      remoteProbeStarted.clear();
+      remoteProbeRunning.clear();
+      remoteProbeInputQueues.clear();
     };
   }, []);
 
@@ -412,14 +542,14 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
             cols: session.cols,
             rows: session.rows,
           })
-          .then((terminalId) => {
+          .then((result) => {
             if (!mountedRef.current || !isOpenCurrent(session.connectionId, token)) {
-              provider.close(terminalId).catch(() => {});
+              provider.close(result.terminalId).catch(() => {});
               clearPendingOpen(session.connectionId, token);
               return;
             }
             clearPendingOpen(session.connectionId, token);
-            setTerminalId(session.connectionId, terminalId);
+            handleTerminalOpenResult(session, result);
           })
           .catch((err: unknown) => {
             clearPendingOpen(session.connectionId, token);
@@ -445,14 +575,14 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
           cols: session.cols,
           rows: session.rows,
         })
-        .then((terminalId) => {
+        .then((result) => {
           if (!mountedRef.current || !isOpenCurrent(session.connectionId, token)) {
+            provider.close(result.terminalId).catch(() => {});
             clearPendingOpen(session.connectionId, token);
             return;
           }
           clearPendingOpen(session.connectionId, token);
-          setTerminalId(session.connectionId, terminalId);
-          setWsStatus(session.connectionId, 'open');
+          handleTerminalOpenResult(session, result);
         })
         .catch((err: unknown) => {
           clearPendingOpen(session.connectionId, token);
@@ -468,6 +598,14 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
         replayedOutputRef.current.delete(connId);
         clearOutputBuffer(connId);
         cwdBuffersRef.current.delete(connId);
+        remoteProbeStartedRef.current.delete(connId);
+        remoteProbeRunningRef.current.delete(connId);
+        remoteProbeInputQueuesRef.current.delete(connId);
+        const remoteProbeTimer = remoteProbeTimersRef.current.get(connId);
+        if (remoteProbeTimer) {
+          clearTimeout(remoteProbeTimer);
+          remoteProbeTimersRef.current.delete(connId);
+        }
         const cwdTimer = cwdTimersRef.current.get(connId);
         if (cwdTimer) {
           clearTimeout(cwdTimer);
@@ -478,6 +616,7 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     connectionIds,
+    handleTerminalOpenResult,
     localTerminalEventsReady,
     tauriSshTerminalEventsReady,
     writeConnectionOpenError,
@@ -564,9 +703,14 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
         setWsStatus(session.connectionId, 'open');
       }
       clearConnectionLastError(session.connectionId);
+      if (isTerminalOutputSilent(session.connectionId, terminalId)) {
+        emitTerminalOutput({ connectionId: session.connectionId, terminalId, data });
+        return;
+      }
       appendOutputBuffer(session.connectionId, data, terminalId);
       terminalRefsMap.current.get(session.connectionId)?.write(data);
       scheduleCwdParse(session.connectionId, data);
+      scheduleRemoteEnvironmentProbe(session, terminalId);
     }).then((unlisten) => {
       if (disposed) {
         unlisten();
@@ -624,9 +768,11 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
   }, [
     clearConnectionLastError,
     markConnectionDisconnected,
+    scheduleRemoteEnvironmentProbe,
     scheduleCwdParse,
     setConnectionLastError,
     setTerminalId,
+    setEnvironment,
     setWsStatus,
   ]);
 
@@ -686,6 +832,12 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
         }
 
         if (session.terminalId && session.wsStatus !== 'error') {
+          if (remoteProbeRunningRef.current.has(connectionId)) {
+            const queuedInput = remoteProbeInputQueuesRef.current.get(connectionId) ?? [];
+            queuedInput.push(data);
+            remoteProbeInputQueuesRef.current.set(connectionId, queuedInput);
+            return;
+          }
           writeTauriSshTerminal(session.terminalId, data).catch(() => {
             setWsStatus(connectionId, 'error');
           });

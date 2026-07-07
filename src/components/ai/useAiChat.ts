@@ -4,6 +4,7 @@ import { useTerminalStore } from '../terminal/terminal-store';
 import { chatStream } from './ai-api';
 import { resolveToolResultReporterClient } from './tool-result-reporter-client';
 import { executeInTerminal } from '../terminal/terminal-execution-bridge';
+import { resolveTerminalEnvironment } from '../terminal/terminal-environment';
 import type { AiMessage, AiStreamChunk, ToolCall, ToolConfirmAction } from './ai-types';
 
 const CLIENT_TERMINAL_TARGETS = new Set(['remote_terminal', 'local_terminal']);
@@ -343,8 +344,12 @@ export function useAiChat() {
       const context = activeTerminal
         ? {
             connectionId: activeTerminal.connectionId,
+            connectionName: activeTerminal.connectionName,
+            host: activeTerminal.host,
             terminalId: activeTerminal.terminalId ?? undefined,
             executionTarget: activeTerminal.executionTarget,
+            cwd: activeTerminal.cwd,
+            terminalEnvironment: resolveTerminalEnvironment(activeTerminal),
           }
         : undefined;
 

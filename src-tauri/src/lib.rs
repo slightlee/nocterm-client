@@ -124,6 +124,11 @@ impl SftpErrorCode {
 #[serde(rename_all = "camelCase")]
 struct LocalTerminalOpenResponse {
     terminal_id: String,
+    platform: String,
+    shell: String,
+    arch: String,
+    os_version: Option<String>,
+    user: Option<String>,
 }
 
 #[derive(Serialize, Clone)]
@@ -2565,6 +2570,79 @@ fn shell_name(shell: &str) -> String {
         .to_ascii_lowercase()
 }
 
+fn local_platform() -> &'static str {
+    #[cfg(target_os = "macos")]
+    {
+        "macos"
+    }
+    #[cfg(target_os = "linux")]
+    {
+        "linux"
+    }
+    #[cfg(target_os = "windows")]
+    {
+        "windows"
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+    {
+        "unknown"
+    }
+}
+
+fn current_username() -> Option<String> {
+    std::env::var("USER")
+        .or_else(|_| std::env::var("USERNAME"))
+        .ok()
+        .filter(|value| !value.is_empty())
+}
+
+fn command_stdout(program: &str, args: &[&str]) -> Option<String> {
+    let output = Command::new(program).args(args).output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let value = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    (!value.is_empty()).then_some(value)
+}
+
+#[cfg(target_os = "linux")]
+fn os_release_value(content: &str, key: &str) -> Option<String> {
+    content.lines().find_map(|line| {
+        let (name, value) = line.split_once('=')?;
+        if name != key {
+            return None;
+        }
+        let trimmed = value.trim().trim_matches('"').to_string();
+        (!trimmed.is_empty()).then_some(trimmed)
+    })
+}
+
+fn local_os_version() -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        command_stdout("sw_vers", &["-productVersion"])
+            .or_else(|| command_stdout("uname", &["-sr"]))
+    }
+    #[cfg(target_os = "linux")]
+    {
+        fs::read_to_string("/etc/os-release")
+            .ok()
+            .and_then(|content| {
+                os_release_value(&content, "PRETTY_NAME")
+                    .or_else(|| os_release_value(&content, "NAME"))
+            })
+            .or_else(|| command_stdout("uname", &["-sr"]))
+    }
+    #[cfg(target_os = "windows")]
+    {
+        command_stdout("cmd", &["/C", "ver"])
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+    {
+        command_stdout("uname", &["-sr"])
+    }
+}
+
 fn detect_shell(shell: &str) -> LocalShellKind {
     let name = shell_name(shell);
     if name == "zsh" {
@@ -2808,7 +2886,14 @@ fn open_local_terminal(
         );
     });
 
-    Ok(LocalTerminalOpenResponse { terminal_id })
+    Ok(LocalTerminalOpenResponse {
+        terminal_id,
+        platform: local_platform().to_string(),
+        shell: shell_name(&shell),
+        arch: std::env::consts::ARCH.to_string(),
+        os_version: local_os_version(),
+        user: current_username(),
+    })
 }
 
 #[tauri::command]
