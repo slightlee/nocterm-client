@@ -40,8 +40,22 @@ export interface ToolCall {
   riskLevel?: 'low' | 'medium' | 'high';
   /** 是否需要用户确认 */
   requiresApproval?: boolean;
+  /** 执行模式 */
+  expectedMode?: 'oneshot' | 'interactive' | 'long_running' | 'shell_state_mutation' | 'unknown';
+  /** 审批强度 */
+  approvalStrength?:
+    | 'auto'
+    | 'normal_confirm'
+    | 'strong_confirm'
+    | 'type_command_confirm'
+    | 'blocked';
+  /** 生效策略说明 */
+  policySummary?: string;
   /** 工具执行目标 */
   executionTarget?: 'remote_terminal' | 'local_terminal';
+  targetConnectionName?: string;
+  targetHost?: string;
+  targetCwd?: string;
   /** 工具调用生成时绑定的连接 ID，审批时必须使用该目标，避免 Tab 切换误发 */
   targetConnectionId?: string;
   /** 工具调用生成时绑定的终端 ID */
@@ -130,8 +144,14 @@ export interface AiStreamChunk {
   riskLevel?: 'low' | 'medium' | 'high';
   /** 是否需要用户确认（tool_call 类型） */
   requiresApproval?: boolean;
+  expectedMode?: ToolCall['expectedMode'];
+  approvalStrength?: ToolCall['approvalStrength'];
+  policySummary?: string;
   /** 工具执行目标（tool_call 类型） */
   executionTarget?: 'remote_terminal' | 'local_terminal';
+  targetConnectionName?: string;
+  targetHost?: string;
+  targetCwd?: string;
   /** 人类可读描述（tool_call 类型） */
   description?: string;
   /** 工具结果状态（tool_result 类型扩展） */
@@ -222,6 +242,14 @@ export interface AiContext {
   terminalEnvironment?: TerminalEnvironment;
   /** 终端选中的文本 */
   terminalOutput?: string;
+  /** 终端上下文来源 */
+  terminalOutputSource?: string;
+  /** 终端上下文是否被截断 */
+  contextTruncated?: boolean;
+  /** 终端上下文是否被脱敏 */
+  contextRedacted?: boolean;
+  /** 终端上下文最大长度 */
+  contextMaxChars?: number;
 }
 
 /** 发送消息请求（对应后端 AiChatReqDTO） */
@@ -234,6 +262,14 @@ export interface ChatRequest {
   context?: AiContext;
   /** 模型标识，格式 provider/model */
   model: string;
+}
+
+export interface AiContextDraft {
+  terminalOutput?: string;
+  terminalOutputSource?: string;
+  contextTruncated?: boolean;
+  contextRedacted?: boolean;
+  contextMaxChars?: number;
 }
 
 /** 模型信息 */

@@ -1,7 +1,11 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { on, off } from '../../shared/utils/event-bus';
 import { useTerminalStore } from '../terminal/terminal-store';
+import { buildTerminalContext } from './ai-context-safety';
+import type { AiContextDraft } from './ai-types';
 import styles from './ChatInput.module.css';
+
+const SELECTED_CONTEXT_MAX_CHARS = 20000;
 
 /** 终端引用 */
 interface TerminalReference {
@@ -14,7 +18,7 @@ interface TerminalReference {
 
 interface ChatInputProps {
   /** 发送回调 */
-  onSend: (message: string) => void;
+  onSend: (message: string, contextDraft?: AiContextDraft) => void;
   /** 停止当前流式输出 */
   onStop: () => void;
   /** 是否正在流式输出 */
@@ -61,18 +65,15 @@ function ChatInput({ onSend, onStop, isStreaming }: ChatInputProps) {
     const userInput = textareaRef.current?.value.trim();
     if (!userInput && references.length === 0) return;
 
-    // 拼接引用内容和用户输入
-    const refText = references
+    const selectedText = references
       .map((r) => `[${r.connectionName} - ${r.lineCount} 行]\n${r.text}`)
       .join('\n\n');
+    const contextDraft = buildTerminalContext({
+      selectedText,
+      maxChars: SELECTED_CONTEXT_MAX_CHARS,
+    });
 
-    const message = refText
-      ? userInput
-        ? `${refText}\n\n${userInput}`
-        : refText
-      : (userInput ?? '');
-
-    onSend(message);
+    onSend(userInput || '请根据我提供的终端上下文进行分析。', contextDraft);
 
     // 清空输入框和引用
     if (textareaRef.current) {

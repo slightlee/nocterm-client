@@ -5,7 +5,14 @@ import { chatStream } from './ai-api';
 import { resolveToolResultReporterClient } from './tool-result-reporter-client';
 import { executeInTerminal } from '../terminal/terminal-execution-bridge';
 import { resolveTerminalEnvironment } from '../terminal/terminal-environment';
-import type { AiMessage, AiStreamChunk, ToolCall, ToolConfirmAction } from './ai-types';
+import type { TerminalSession } from '../terminal/terminal-types';
+import type {
+  AiContextDraft,
+  AiMessage,
+  AiStreamChunk,
+  ToolCall,
+  ToolConfirmAction,
+} from './ai-types';
 
 const CLIENT_TERMINAL_TARGETS = new Set(['remote_terminal', 'local_terminal']);
 const EMPTY_TERMINAL_RESULT = '命令执行完成，未采集到可见输出。';
@@ -19,7 +26,13 @@ type AiStreamChunkWire = AiStreamChunk & {
   tool_call_id?: string;
   risk_level?: AiStreamChunk['riskLevel'];
   requires_approval?: boolean;
+  expected_mode?: AiStreamChunk['expectedMode'];
+  approval_strength?: AiStreamChunk['approvalStrength'];
+  policy_summary?: string;
   execution_target?: AiStreamChunk['executionTarget'];
+  target_connection_name?: string;
+  target_host?: string;
+  target_cwd?: string;
   exit_code?: number | null;
   duration_ms?: number;
   timed_out?: boolean;
@@ -45,7 +58,13 @@ function normalizeStreamChunk(chunk: AiStreamChunk): AiStreamChunk {
     toolCallId: wire.toolCallId ?? wire.tool_call_id,
     riskLevel: wire.riskLevel ?? wire.risk_level,
     requiresApproval: wire.requiresApproval ?? wire.requires_approval,
+    expectedMode: wire.expectedMode ?? wire.expected_mode,
+    approvalStrength: wire.approvalStrength ?? wire.approval_strength,
+    policySummary: wire.policySummary ?? wire.policy_summary,
     executionTarget: wire.executionTarget ?? wire.execution_target,
+    targetConnectionName: wire.targetConnectionName ?? wire.target_connection_name,
+    targetHost: wire.targetHost ?? wire.target_host,
+    targetCwd: wire.targetCwd ?? wire.target_cwd,
     exitCode: wire.exitCode ?? wire.exit_code,
     durationMs: wire.durationMs ?? wire.duration_ms,
     truncated: wire.truncated,
@@ -54,6 +73,11 @@ function normalizeStreamChunk(chunk: AiStreamChunk): AiStreamChunk {
     degraded: wire.degraded,
     protocolVersion: wire.protocolVersion ?? wire.protocol_version,
   };
+}
+
+function getActiveTerminalSnapshot(): TerminalSession | undefined {
+  const terminalState = useTerminalStore.getState();
+  return terminalState.sessions.find((session) => session.connectionId === terminalState.activeId);
 }
 
 /**
@@ -138,6 +162,12 @@ export function useAiChat() {
       }
       if (!tc.targetTerminalId) {
         throw new Error('当前终端尚未就绪');
+      }
+      const targetSession = useTerminalStore
+        .getState()
+        .sessions.find((session) => session.connectionId === tc.targetConnectionId);
+      if (!targetSession || targetSession.terminalId !== tc.targetTerminalId) {
+        throw new Error('工具目标终端已不存在或已切换');
       }
 
       injectedToolCallsRef.current.add(actionId);
@@ -282,7 +312,7 @@ export function useAiChat() {
 
   /** 发送消息并启动流式接收 */
   const handleSend = useCallback(
-    (text: string) => {
+    (text: string, contextDraft?: AiContextDraft) => {
       if (useAiStore.getState().isStreaming) return;
 
       const sessionId = activeSessionId || undefined;
@@ -340,21 +370,31 @@ export function useAiChat() {
         clearStreamCtx();
       };
 
+      const requestTerminal = getActiveTerminalSnapshot();
+
       // 自动注入连接上下文（有终端连接时）
-      const context = activeTerminal
+      const context = requestTerminal
         ? {
-            connectionId: activeTerminal.connectionId,
-            connectionName: activeTerminal.connectionName,
-            host: activeTerminal.host,
-            terminalId: activeTerminal.terminalId ?? undefined,
-            executionTarget: activeTerminal.executionTarget,
-            cwd: activeTerminal.cwd,
-            terminalEnvironment: resolveTerminalEnvironment(activeTerminal),
+            connectionId: requestTerminal.connectionId,
+            connectionName: requestTerminal.connectionName,
+            host: requestTerminal.host,
+            terminalId: requestTerminal.terminalId ?? undefined,
+            executionTarget: requestTerminal.executionTarget,
+            cwd: requestTerminal.cwd,
+            terminalEnvironment: resolveTerminalEnvironment(requestTerminal),
+            ...contextDraft,
           }
-        : undefined;
+        : contextDraft?.terminalOutput
+          ? contextDraft
+          : undefined;
 
       chatStream(
-        { sessionId, message: text, model, context },
+        {
+          sessionId,
+          message: text,
+          model,
+          context,
+        },
         (rawChunk: AiStreamChunk) => {
           const chunk = normalizeStreamChunk(rawChunk);
 
@@ -389,9 +429,15 @@ export function useAiChat() {
               description: chunk.description ?? '',
               riskLevel: chunk.riskLevel ?? 'medium',
               requiresApproval,
-              executionTarget: chunk.executionTarget ?? activeTerminal?.executionTarget,
-              targetConnectionId: activeTerminal?.connectionId,
-              targetTerminalId: activeTerminal?.terminalId ?? undefined,
+              expectedMode: chunk.expectedMode,
+              approvalStrength: chunk.approvalStrength,
+              policySummary: chunk.policySummary,
+              executionTarget: chunk.executionTarget ?? requestTerminal?.executionTarget,
+              targetConnectionId: requestTerminal?.connectionId,
+              targetTerminalId: requestTerminal?.terminalId ?? undefined,
+              targetConnectionName: chunk.targetConnectionName ?? requestTerminal?.connectionName,
+              targetHost: chunk.targetHost ?? requestTerminal?.host,
+              targetCwd: chunk.targetCwd ?? requestTerminal?.cwd,
               status: requiresApproval ? 'pending' : 'running',
               order: orderIdx++,
             };
@@ -462,7 +508,6 @@ export function useAiChat() {
     [
       activeSessionId,
       model,
-      activeTerminal,
       addMessage,
       updateMessage,
       setStreaming,

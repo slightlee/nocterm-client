@@ -4,7 +4,10 @@ import styles from './ContextBanner.module.css';
 
 interface ContextBannerProps {
   /** 当前连接信息，null 表示无终端连接 */
-  connection: { name: string; host: string } | null;
+  connection: {
+    name: string;
+    host: string;
+  } | null;
 }
 
 function ContextBanner({ connection }: ContextBannerProps) {

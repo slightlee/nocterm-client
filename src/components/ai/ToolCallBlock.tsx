@@ -41,6 +41,22 @@ const RISK_LABEL: Record<string, string> = {
   high: '高风险',
 };
 
+const EXPECTED_MODE_LABEL: Record<string, string> = {
+  oneshot: '一次性命令',
+  interactive: '交互命令',
+  long_running: '长运行命令',
+  shell_state_mutation: '改变 shell 状态',
+  unknown: '未知模式',
+};
+
+const APPROVAL_STRENGTH_LABEL: Record<string, string> = {
+  auto: '自动执行',
+  normal_confirm: '普通确认',
+  strong_confirm: '强确认',
+  type_command_confirm: '输入命令确认',
+  blocked: '系统拦截',
+};
+
 /** 结果折叠阈值 */
 const COLLAPSE_THRESHOLD = 200;
 
@@ -66,8 +82,16 @@ function getCommand(args: string): string | null {
   return typeof command === 'string' && command.trim() ? command : null;
 }
 
+function getExpectedMode(toolCall: ToolCall): string | undefined {
+  if (toolCall.expectedMode) return toolCall.expectedMode;
+  const parsed = parseToolArguments(toolCall.arguments);
+  const expectedMode = parsed?.expectedMode;
+  return typeof expectedMode === 'string' ? expectedMode : undefined;
+}
+
 function ToolCallBlock({ toolCall, onAction }: ToolCallBlockProps) {
   const [expanded, setExpanded] = useState(false);
+  const [typedCommand, setTypedCommand] = useState('');
   const {
     id,
     toolCallId,
@@ -90,6 +114,11 @@ function ToolCallBlock({ toolCall, onAction }: ToolCallBlockProps) {
   const showRisk = riskLevel && riskLevel !== 'low';
   const showStatus = status !== 'success';
   const showExitCode = toolCall.exitCode !== undefined;
+  const expectedMode = getExpectedMode(toolCall);
+  const approvalStrength = toolCall.approvalStrength;
+  const approveLabel = approvalStrength === 'strong_confirm' ? '确认执行高风险命令' : '确认执行';
+  const requiresTypedConfirm = approvalStrength === 'type_command_confirm';
+  const canApprove = !requiresTypedConfirm || (!!command && typedCommand.trim() === command.trim());
 
   return (
     <div className={styles.block}>
@@ -97,6 +126,11 @@ function ToolCallBlock({ toolCall, onAction }: ToolCallBlockProps) {
       <div className={styles.header}>
         <span className={styles.name}>{getToolTitle(name)}</span>
         {showRisk && <span className={styles.risk}>{RISK_LABEL[riskLevel]}</span>}
+        {approvalStrength && (
+          <span className={styles.approval}>
+            {APPROVAL_STRENGTH_LABEL[approvalStrength] ?? approvalStrength}
+          </span>
+        )}
         <span className={styles.summary}>
           {showExitCode && <span>exit {toolCall.exitCode ?? 'unknown'}</span>}
           {toolCall.durationMs !== undefined && <span>{toolCall.durationMs} ms</span>}
@@ -115,20 +149,48 @@ function ToolCallBlock({ toolCall, onAction }: ToolCallBlockProps) {
           <code>{command}</code>
         </div>
       ) : (
-        <>
-          {description && <div className={styles.desc}>{description}</div>}
-          {args && <pre className={styles.args}>{args}</pre>}
-        </>
+        args && <pre className={styles.args}>{args}</pre>
+      )}
+
+      <div className={styles.contextGrid}>
+        {toolCall.executionTarget && (
+          <span>
+            目标：{toolCall.executionTarget === 'local_terminal' ? '本地终端' : '远程终端'}
+          </span>
+        )}
+        {toolCall.targetConnectionName && <span>连接：{toolCall.targetConnectionName}</span>}
+        {toolCall.targetHost && <span>Host：{toolCall.targetHost}</span>}
+        {toolCall.targetCwd && <span>CWD：{toolCall.targetCwd}</span>}
+        {expectedMode && <span>模式：{EXPECTED_MODE_LABEL[expectedMode] ?? expectedMode}</span>}
+      </div>
+
+      {(description || toolCall.policySummary) && (
+        <div className={styles.policyBox}>
+          {description && <div>{description}</div>}
+          {toolCall.policySummary && <div>策略：{toolCall.policySummary}</div>}
+        </div>
       )}
 
       {/* 确认按钮（pending + requiresApproval） */}
       {isPending && (
         <div className={styles.actions}>
-          <button className={styles.allowBtn} onClick={() => onAction(actionId, 'approve')}>
-            Allow
+          {requiresTypedConfirm && command && (
+            <input
+              className={styles.confirmInput}
+              value={typedCommand}
+              placeholder="输入完整命令以确认"
+              onChange={(event) => setTypedCommand(event.target.value)}
+            />
+          )}
+          <button
+            className={styles.allowBtn}
+            disabled={!canApprove}
+            onClick={() => onAction(actionId, 'approve')}
+          >
+            {approveLabel}
           </button>
           <button className={styles.rejectBtn} onClick={() => onAction(actionId, 'reject')}>
-            Reject
+            拒绝
           </button>
         </div>
       )}
@@ -136,7 +198,7 @@ function ToolCallBlock({ toolCall, onAction }: ToolCallBlockProps) {
       {isRunning && (
         <div className={styles.actions}>
           <button className={styles.rejectBtn} onClick={() => onAction(actionId, 'cancel')}>
-            Cancel
+            取消执行
           </button>
         </div>
       )}

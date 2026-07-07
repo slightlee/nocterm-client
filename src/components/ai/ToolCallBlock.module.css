@@ -34,12 +34,12 @@
   font-weight: 700;
 }
 
-.executor {
+.approval {
   font-size: 11px;
   padding: 2px 7px;
   border-radius: var(--radius-sm);
-  background: var(--accent-blue-soft);
-  color: var(--accent-blue);
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
   font-weight: 700;
 }
 
@@ -86,14 +86,6 @@
   color: var(--text-tertiary);
 }
 
-/* ---- 描述 ---- */
-.desc {
-  padding: 0 12px 8px;
-  font-size: 12px;
-  color: var(--text-secondary);
-  line-height: 1.5;
-}
-
 .summary {
   margin-left: auto;
   display: inline-flex;
@@ -131,6 +123,59 @@
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.contextGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 12px 8px;
+}
+
+.contextGrid span {
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
+  color: var(--text-tertiary);
+  font-size: 11px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.policyBox {
+  margin: 0 12px 10px;
+  padding: 8px;
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-sm);
+  background: var(--bg-primary);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.policyBox + .actions {
+  border-top: 1px solid var(--border-primary);
+}
+
+.confirmInput {
+  min-width: 0;
+  flex: 1 1 180px;
+  height: 32px;
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-sm);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  padding: 0 9px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  outline: none;
+}
+
+.confirmInput:focus {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--accent-blue-soft);
 }
 
 .args {
@@ -178,6 +223,13 @@
 
 .allowBtn:hover {
   background: var(--accent-blue-hover);
+}
+
+.allowBtn:disabled {
+  background: var(--bg-tertiary);
+  border-color: var(--border-primary);
+  color: var(--text-tertiary);
+  cursor: not-allowed;
 }
 
 .rejectBtn {
