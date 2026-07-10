@@ -1051,6 +1051,11 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
             <div
               key={s.connectionId}
               className={`${styles.terminalWrapper} ${s.connectionId === activeId ? '' : styles.hidden}`}
+              onMouseDownCapture={() => {
+                if (activeId !== s.connectionId) {
+                  setActive(s.connectionId);
+                }
+              }}
             >
               <ErrorBoundary
                 fallback={

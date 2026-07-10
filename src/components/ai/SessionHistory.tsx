@@ -9,6 +9,56 @@ interface SessionHistoryProps {
   onClose: () => void;
 }
 
+function parseSessionTime(value?: string): Date | null {
+  if (!value) return null;
+  const normalized = value.includes('T') ? value : value.replace(' ', 'T');
+  const date = new Date(normalized);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function isSameDay(left: Date, right: Date): boolean {
+  return (
+    left.getFullYear() === right.getFullYear() &&
+    left.getMonth() === right.getMonth() &&
+    left.getDate() === right.getDate()
+  );
+}
+
+function formatTimeParts(date: Date): string {
+  return date.toLocaleTimeString('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+function formatSessionTime(session: AiSession): string {
+  const date = parseSessionTime(session.updatedAt) ?? parseSessionTime(session.createdAt);
+  if (!date) return '';
+
+  const now = new Date();
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+
+  if (isSameDay(date, now)) {
+    return formatTimeParts(date);
+  }
+  if (isSameDay(date, yesterday)) {
+    return `昨天 ${formatTimeParts(date)}`;
+  }
+  if (date.getFullYear() === now.getFullYear()) {
+    return date.toLocaleDateString('zh-CN', {
+      month: '2-digit',
+      day: '2-digit',
+    });
+  }
+  return date.toLocaleDateString('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+}
+
 function SessionHistory({ onClose }: SessionHistoryProps) {
   const sessions = useAiStore((s) => s.sessions);
   const activeSessionId = useAiStore((s) => s.activeSessionId);
@@ -91,7 +141,7 @@ function SessionHistory({ onClose }: SessionHistoryProps) {
           >
             <div className={styles.itemTitle}>{s.title || '未命名会话'}</div>
             <div className={styles.itemMeta}>
-              <span>{s.model}</span>
+              <span>{formatSessionTime(s)}</span>
             </div>
             <button
               className={styles.deleteBtn}

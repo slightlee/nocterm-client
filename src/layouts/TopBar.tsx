@@ -9,6 +9,7 @@ import {
   isConnectionReady,
 } from '../components/connection/connection-types';
 import NewConnectionModal from '../components/connection/NewConnectionModal';
+import { activateTerminalSessionForConnection } from '../components/terminal/terminal-session-activation';
 import styles from './TopBar.module.css';
 
 interface TopBarProps {
@@ -148,7 +149,7 @@ function TopBar({
     setIsOpen(false);
     setQuickConnectValue('');
     if (conn.status === 1) {
-      // 已连接，后续跳转终端页面（当前先提示）
+      activateTerminalSessionForConnection(conn);
       return;
     }
     if (!isConnectionReady(conn)) {
@@ -159,6 +160,7 @@ function TopBar({
       return;
     }
     await connectToServer(conn.connectionId);
+    activateTerminalSessionForConnection({ ...conn, status: 1 });
   };
 
   const handleOpenCreateModal = () => {

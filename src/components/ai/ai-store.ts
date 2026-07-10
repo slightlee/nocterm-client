@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { AiMessage, AiSession, SessionMessage } from './ai-types';
+import type { AiMessage, AiSession, SessionMessage, SessionToolCall, ToolCall } from './ai-types';
 import { getSessionDetail } from './ai-api';
 
 interface AiState {
@@ -45,6 +45,86 @@ interface AiState {
   setModel: (model: string) => void;
 }
 
+function isInternalToolMessage(message: SessionMessage): boolean {
+  return (
+    (message.role === 'assistant' && message.content.startsWith('tool_call:')) ||
+    message.role === 'tool'
+  );
+}
+
+function toTimestamp(value?: string): number {
+  if (!value) return Date.now();
+  const normalized = value.includes('T') ? value : value.replace(' ', 'T');
+  const timestamp = new Date(normalized).getTime();
+  return Number.isNaN(timestamp) ? Date.now() : timestamp;
+}
+
+function parseToolCallMessage(content: string): { toolName: string; arguments: string } | null {
+  const prefix = 'tool_call:';
+  if (!content.startsWith(prefix)) return null;
+
+  const payload = content.slice(prefix.length);
+  const separatorIndex = payload.indexOf(':');
+  if (separatorIndex <= 0) return null;
+
+  return {
+    toolName: payload.slice(0, separatorIndex),
+    arguments: payload.slice(separatorIndex + 1),
+  };
+}
+
+function findMatchingToolCall(
+  message: SessionMessage,
+  toolCalls: SessionToolCall[],
+  usedToolCallIds: Set<number>
+): SessionToolCall | null {
+  const parsed = parseToolCallMessage(message.content);
+  if (!parsed) return null;
+
+  return (
+    toolCalls.find(
+      (item) =>
+        !usedToolCallIds.has(item.id) &&
+        item.toolName === parsed.toolName &&
+        (item.arguments ?? '') === parsed.arguments
+    ) ?? null
+  );
+}
+
+function toHistoryToolCall(item: SessionToolCall, order: number): ToolCall {
+  return {
+    id: `history-tool-${item.id}`,
+    toolCallId: item.toolCallId,
+    name: item.toolName,
+    arguments: item.arguments ?? '{}',
+    riskLevel: item.riskLevel,
+    requiresApproval: item.requiresApproval,
+    expectedMode: item.expectedMode,
+    approvalStrength: item.approvalStrength,
+    policySummary: item.policySummary,
+    executionTarget: item.executionTarget,
+    targetConnectionId: item.connectionId,
+    targetTerminalId: item.terminalId,
+    targetConnectionName: item.connectionName,
+    targetHost: item.host,
+    targetCwd: item.targetCwd,
+    result: item.result ?? item.error,
+    exitCode: item.exitCode,
+    durationMs: item.durationMs,
+    truncated: item.truncated,
+    redacted: item.redacted,
+    timedOut: item.timedOut,
+    degraded: item.degraded,
+    protocolVersion: item.protocolVersion,
+    status: item.status ?? 'success',
+    order,
+  };
+}
+
+function getToolCallTimestamp(item: SessionToolCall): number {
+  return toTimestamp(item.createdAt ?? item.startedAt ?? item.finishedAt);
+}
+
 export const useAiStore = create<AiState>()((set, get) => ({
   sessions: [],
   activeSessionId: null,
@@ -62,15 +142,52 @@ export const useAiStore = create<AiState>()((set, get) => ({
     set({ activeSessionId: sessionId, messages: [], isStreaming: false });
     try {
       const detail = await getSessionDetail(sessionId);
-      // 后端消息 → 前端 AiMessage 格式
-      const messages: AiMessage[] = (detail.messages ?? []).map((m: SessionMessage) => ({
-        id: String(m.id),
-        role: m.role,
-        content: [{ type: 'text', text: m.content }],
-        status: 'done' as const,
-        createdAt: new Date(m.createdAt).getTime(),
-      }));
-      set({ messages, model: detail.model || get().model });
+      const historyToolCalls = detail.toolCalls ?? [];
+      const usedToolCallIds = new Set<number>();
+      const timeline: AiMessage[] = [];
+
+      // 后端 messages 是历史回放的权威顺序：只把内部 tool_call 文本替换成工具卡片。
+      for (const [order, m] of (detail.messages ?? []).entries()) {
+        if (m.role === 'tool') continue;
+
+        const matchedToolCall = findMatchingToolCall(m, historyToolCalls, usedToolCallIds);
+        if (matchedToolCall) {
+          usedToolCallIds.add(matchedToolCall.id);
+          timeline.push({
+            id: `history-tool-${matchedToolCall.id}`,
+            role: 'assistant',
+            content: [],
+            toolCalls: [toHistoryToolCall(matchedToolCall, order)],
+            status: 'done',
+            createdAt: toTimestamp(m.createdAt),
+          });
+          continue;
+        }
+
+        if (isInternalToolMessage(m)) continue;
+
+        timeline.push({
+          id: String(m.id),
+          role: m.role,
+          content: [{ type: 'text', text: m.content }],
+          status: 'done' as const,
+          createdAt: toTimestamp(m.createdAt),
+        });
+      }
+
+      for (const [index, item] of historyToolCalls.entries()) {
+        if (usedToolCallIds.has(item.id)) continue;
+        timeline.push({
+          id: `history-tool-${item.id}`,
+          role: 'assistant',
+          content: [],
+          toolCalls: [toHistoryToolCall(item, index)],
+          status: 'done',
+          createdAt: getToolCallTimestamp(item),
+        });
+      }
+
+      set({ messages: timeline, model: detail.model || get().model });
     } catch {
       // 加载失败保持空消息列表
     }

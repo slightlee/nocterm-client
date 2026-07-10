@@ -289,6 +289,45 @@ export interface SessionMessage {
   createdAt: string;
 }
 
+/** 历史工具调用（对应后端 AiToolCallDTO） */
+export interface SessionToolCall {
+  id: number;
+  toolCallId?: string;
+  toolName: string;
+  arguments?: string;
+  riskLevel?: ToolCall['riskLevel'];
+  requiresApproval?: boolean;
+  expectedMode?: ToolCall['expectedMode'];
+  approvalStrength?: ToolCall['approvalStrength'];
+  policySummary?: string;
+  connectionId?: string;
+  connectionName?: string;
+  host?: string;
+  terminalId?: string;
+  executionTarget?: ToolCall['executionTarget'];
+  targetCwd?: string;
+  platform?: string;
+  shell?: string;
+  environment?: string;
+  result?: string;
+  exitCode?: number | null;
+  durationMs?: number;
+  truncated?: boolean;
+  redacted?: boolean;
+  timedOut?: boolean;
+  degraded?: boolean;
+  protocolVersion?: string;
+  terminalIntegrationStatus?: string;
+  degradationReason?: string;
+  contextTruncated?: boolean;
+  contextRedacted?: boolean;
+  status?: ToolCall['status'];
+  error?: string;
+  startedAt?: string;
+  finishedAt?: string;
+  createdAt?: string;
+}
+
 /** 会话详情（对应后端 AiSessionDetailDTO） */
 export interface AiSessionDetail {
   sessionId: string;
@@ -297,4 +336,5 @@ export interface AiSessionDetail {
   createdAt: string;
   updatedAt: string;
   messages: SessionMessage[];
+  toolCalls?: SessionToolCall[];
 }

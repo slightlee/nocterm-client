@@ -18,6 +18,10 @@ import {
   importLocalConnectionsFromFile,
 } from './local-connection-api';
 import { useSftpStore } from '../sftp/sftp-store';
+import {
+  activateExistingTerminalSession,
+  activateTerminalSessionForConnection,
+} from '../terminal/terminal-session-activation';
 import styles from './ConnectionList.module.css';
 
 /** 按后端分组信息组织连接列表 */
@@ -210,9 +214,37 @@ function ConnectionList({ mode = 'terminal' }: ConnectionListProps) {
     [handleCredentialRequired, openSftpSession, selectConnection]
   );
 
+  const openTerminalConnection = useCallback(
+    (conn: ServerConnection) => {
+      selectConnection(conn.connectionId);
+      if (!isConnectionReady(conn)) {
+        handleCredentialRequired(conn);
+        return;
+      }
+
+      if (conn.status === 1) {
+        activateTerminalSessionForConnection(conn);
+        return;
+      }
+
+      connectToServer(conn.connectionId)
+        .then(() => activateTerminalSessionForConnection({ ...conn, status: 1 }))
+        .catch((err: unknown) => {
+          const message = getErrorMessage(err);
+          setActionMessage('');
+          setActionError(`连接失败：${message}`);
+          setConnectionLastError(conn.connectionId, message);
+        });
+    },
+    [connectToServer, handleCredentialRequired, selectConnection, setConnectionLastError]
+  );
+
   const handleClick = useCallback(
     (conn: ServerConnection) => {
       if (shouldSuppressClick()) return;
+      if (mode === 'terminal') {
+        activateExistingTerminalSession(conn.connectionId);
+      }
       if (
         mode === 'sftp' &&
         sftpSessions.some((session) => session.connectionId === conn.connectionId)
@@ -232,28 +264,9 @@ function ConnectionList({ mode = 'terminal' }: ConnectionListProps) {
         handleOpenSftp(conn);
         return;
       }
-      selectConnection(conn.connectionId);
-      if (!isConnectionReady(conn)) {
-        handleCredentialRequired(conn);
-        return;
-      }
-      if (conn.status !== 1) {
-        connectToServer(conn.connectionId).catch((err: unknown) => {
-          const message = getErrorMessage(err);
-          setActionMessage('');
-          setActionError(`连接失败：${message}`);
-          setConnectionLastError(conn.connectionId, message);
-        });
-      }
+      openTerminalConnection(conn);
     },
-    [
-      connectToServer,
-      handleCredentialRequired,
-      handleOpenSftp,
-      mode,
-      selectConnection,
-      setConnectionLastError,
-    ]
+    [handleOpenSftp, mode, openTerminalConnection]
   );
 
   const handleConnect = useCallback(
@@ -262,28 +275,9 @@ function ConnectionList({ mode = 'terminal' }: ConnectionListProps) {
         handleOpenSftp(conn);
         return;
       }
-      selectConnection(conn.connectionId);
-      if (!isConnectionReady(conn)) {
-        handleCredentialRequired(conn);
-        return;
-      }
-      if (conn.status !== 1) {
-        connectToServer(conn.connectionId).catch((err: unknown) => {
-          const message = getErrorMessage(err);
-          setActionMessage('');
-          setActionError(`连接失败：${message}`);
-          setConnectionLastError(conn.connectionId, message);
-        });
-      }
+      openTerminalConnection(conn);
     },
-    [
-      connectToServer,
-      handleCredentialRequired,
-      handleOpenSftp,
-      mode,
-      selectConnection,
-      setConnectionLastError,
-    ]
+    [handleOpenSftp, mode, openTerminalConnection]
   );
 
   const handleNew = useCallback((groupId?: string) => {

@@ -123,11 +123,24 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
         activeId: lastSession.connectionId,
       });
     } else {
-      set({ sessions: remaining });
+      const activeStillExists = remaining.some((s) => s.connectionId === activeId);
+      if (activeStillExists) {
+        set({ sessions: remaining });
+        return;
+      }
+      const lastSession = remaining[remaining.length - 1];
+      set({
+        sessions: remaining.map((s) => ({
+          ...s,
+          active: s.connectionId === lastSession.connectionId,
+        })),
+        activeId: lastSession.connectionId,
+      });
     }
   },
 
   setActive: (connectionId) => {
+    if (!get().sessions.some((s) => s.connectionId === connectionId)) return;
     set({
       activeId: connectionId,
       sessions: get().sessions.map((s) => ({ ...s, active: s.connectionId === connectionId })),

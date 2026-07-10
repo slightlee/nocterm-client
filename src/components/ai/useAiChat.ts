@@ -77,7 +77,16 @@ function normalizeStreamChunk(chunk: AiStreamChunk): AiStreamChunk {
 
 function getActiveTerminalSnapshot(): TerminalSession | undefined {
   const terminalState = useTerminalStore.getState();
-  return terminalState.sessions.find((session) => session.connectionId === terminalState.activeId);
+  const activeById = terminalState.sessions.find(
+    (session) => session.connectionId === terminalState.activeId
+  );
+  if (activeById) return activeById;
+
+  const activeSessions = terminalState.sessions.filter((session) => session.active);
+  if (activeSessions.length !== 1) return undefined;
+
+  terminalState.setActive(activeSessions[0].connectionId);
+  return activeSessions[0];
 }
 
 /**
@@ -102,7 +111,12 @@ export function useAiChat() {
   // 读取当前终端连接信息（用于自动注入上下文）
   const terminalActiveId = useTerminalStore((s) => s.activeId);
   const terminalSessions = useTerminalStore((s) => s.sessions);
-  const activeTerminal = terminalSessions.find((s) => s.connectionId === terminalActiveId);
+  const activeTerminal =
+    terminalSessions.find((s) => s.connectionId === terminalActiveId) ??
+    (() => {
+      const activeSessions = terminalSessions.filter((s) => s.active);
+      return activeSessions.length === 1 ? activeSessions[0] : undefined;
+    })();
   const addMessage = useAiStore((s) => s.addMessage);
   const updateMessage = useAiStore((s) => s.updateMessage);
   const setStreaming = useAiStore((s) => s.setStreaming);
