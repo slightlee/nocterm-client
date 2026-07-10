@@ -3,7 +3,6 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useConnectionStore } from '../components/connection/connection-store';
 import { getConnectionIconOption } from '../components/connection/connection-icons';
 import {
-  isConnectionReady,
   type ConnectionGroup,
   type ConnectionIcon,
   type ServerConnection,
@@ -21,6 +20,12 @@ import {
   readMonitorScopeConfig,
   saveMonitorScopeConfig,
 } from '../components/monitor/monitor-scope-api';
+import {
+  readMetricsCache,
+  scheduleMetricsCacheWrite,
+  type MetricCollectionState,
+} from '../components/monitor/monitor-metrics-cache';
+import { getSftpErrorMessage } from '../components/sftp/sftp-error';
 import { DEFAULT_MONITOR_SETTINGS } from '../shared/config/runtime-defaults';
 import styles from './MonitorView.module.css';
 
@@ -97,12 +102,6 @@ type MonitorIconType =
   | 'test'
   | 'local';
 
-interface MetricCollectionState {
-  data?: ServerMetrics;
-  error?: string;
-  collecting?: boolean;
-}
-
 const statusFilterOptions: Array<{ value: StatusFilter; label: string }> = [
   { value: 'all', label: '全部' },
   { value: 'online', label: '在线' },
@@ -124,9 +123,6 @@ const MONITOR_REFRESH_SECONDS = DEFAULT_MONITOR_SETTINGS.refreshSeconds;
 const MONITOR_FAILURE_RETRY_SECONDS = DEFAULT_MONITOR_SETTINGS.failureRetrySeconds;
 const MONITOR_COLLECT_CONCURRENCY = DEFAULT_MONITOR_SETTINGS.collectConcurrency;
 const MONITOR_INITIAL_COLLECT_DELAY = DEFAULT_MONITOR_SETTINGS.initialCollectDelayMs;
-const MONITOR_METRICS_CACHE_KEY = 'nocterm.monitor.metrics.v1';
-const MONITOR_METRICS_CACHE_MAX_AGE = DEFAULT_MONITOR_SETTINGS.metricsCacheMaxAgeMs;
-let metricsCacheWriteTimer: number | null = null;
 
 function getLatestCollectedAt(collections: Record<string, MetricCollectionState>) {
   return Object.values(collections).reduce((latest, state) => {
@@ -159,52 +155,6 @@ const emptySystemInfo: ServerSystemInfo = {
   cpuCores: null,
   collector: 'Nocterm SSH Collector',
 };
-
-function readMetricsCache(): Record<string, MetricCollectionState> {
-  if (typeof window === 'undefined') return {};
-
-  try {
-    const raw = window.localStorage.getItem(MONITOR_METRICS_CACHE_KEY);
-    if (!raw) return {};
-
-    const parsed = JSON.parse(raw) as Record<string, ServerMetrics>;
-    const now = Date.now();
-    return Object.fromEntries(
-      Object.entries(parsed)
-        .filter(([, data]) => now - data.collectedAt <= MONITOR_METRICS_CACHE_MAX_AGE)
-        .map(([connectionId, data]) => [connectionId, { data, collecting: false }])
-    );
-  } catch {
-    return {};
-  }
-}
-
-function writeMetricsCache(collections: Record<string, MetricCollectionState>) {
-  if (typeof window === 'undefined') return;
-
-  try {
-    const cache = Object.fromEntries(
-      Object.entries(collections)
-        .filter(([, state]) => state.data)
-        .map(([connectionId, state]) => [connectionId, state.data])
-    );
-    window.localStorage.setItem(MONITOR_METRICS_CACHE_KEY, JSON.stringify(cache));
-  } catch {
-    // 缓存失败不影响监控采集。
-  }
-}
-
-function scheduleMetricsCacheWrite(collections: Record<string, MetricCollectionState>) {
-  if (typeof window === 'undefined') return;
-  if (metricsCacheWriteTimer !== null) {
-    window.clearTimeout(metricsCacheWriteTimer);
-  }
-
-  metricsCacheWriteTimer = window.setTimeout(() => {
-    metricsCacheWriteTimer = null;
-    writeMetricsCache(collections);
-  }, 120);
-}
 
 const statusMeta: Record<ServerStatus, { label: string; className: string; dotClassName: string }> =
   {
@@ -244,6 +194,7 @@ function getServerStatus(collection?: MetricCollectionState): ServerStatus {
 }
 
 function getServerAlert(collection?: MetricCollectionState) {
+  if (collection?.error) return `采集失败：${collection.error}`;
   if (!collection?.data) return undefined;
   return getMetricAlert(collection.data);
 }
@@ -272,6 +223,10 @@ function getMetricAlert(metrics: ServerMetrics) {
   if (metrics.disk >= 90) alerts.push(`磁盘 ${metrics.disk}%`);
   if (alerts.length === 0) return undefined;
   return `指标超过阈值：${alerts.join('，')}`;
+}
+
+function getMetricCollectionErrorMessage(error: unknown) {
+  return getSftpErrorMessage(error);
 }
 
 function formatUptime(days?: number) {
@@ -350,7 +305,9 @@ function toMonitorServer(connection: ServerConnection, collection?: MetricCollec
     alert: getServerAlert(collection),
     lastSeen: collection?.data
       ? `采集于 ${new Date(collection.data.collectedAt).toLocaleTimeString()}`
-      : '未采集',
+      : collection?.error
+        ? '采集失败'
+        : '未采集',
     metrics: getMetrics(collection?.data),
     metricsReady: Boolean(collection?.data),
     system: collection?.data?.system ?? emptySystemInfo,
@@ -1274,11 +1231,7 @@ function MonitorView() {
     [connections, groups, scopeSelection]
   );
   const collectableConnections = useMemo(
-    () =>
-      connections.filter(
-        (connection) =>
-          scopeSelection.includes(connection.connectionId) && isConnectionReady(connection)
-      ),
+    () => connections.filter((connection) => scopeSelection.includes(connection.connectionId)),
     [connections, scopeSelection]
   );
 
@@ -1314,7 +1267,7 @@ function MonitorView() {
               const data = await collectServerMetrics(connectionId);
               return { connectionId, data };
             } catch (error) {
-              return { connectionId, error: (error as Error).message };
+              return { connectionId, error: getMetricCollectionErrorMessage(error) };
             }
           })
         );
