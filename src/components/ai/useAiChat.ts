@@ -204,6 +204,9 @@ export function useAiChat() {
         tc.durationMs = result.durationMs;
         tc.truncated = result.truncated;
         tc.redacted = result.redacted;
+        tc.timedOut = result.timedOut;
+        tc.degraded = result.degraded;
+        tc.protocolVersion = result.protocolVersion;
         updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
         await resultReporterClient.postResult({
           sessionId,
@@ -487,14 +490,14 @@ export function useAiChat() {
             );
             if (tc) {
               tc.status = chunk.status ?? 'success';
-              tc.result = chunk.toolResult;
-              tc.exitCode = chunk.exitCode;
-              tc.durationMs = chunk.durationMs;
-              tc.truncated = chunk.truncated;
-              tc.redacted = chunk.redacted;
-              tc.timedOut = chunk.timedOut;
-              tc.degraded = chunk.degraded;
-              tc.protocolVersion = chunk.protocolVersion;
+              if (chunk.toolResult !== undefined) tc.result = chunk.toolResult;
+              if (chunk.exitCode !== undefined) tc.exitCode = chunk.exitCode;
+              if (chunk.durationMs !== undefined) tc.durationMs = chunk.durationMs;
+              if (chunk.truncated !== undefined) tc.truncated = chunk.truncated;
+              if (chunk.redacted !== undefined) tc.redacted = chunk.redacted;
+              if (chunk.timedOut !== undefined) tc.timedOut = chunk.timedOut;
+              if (chunk.degraded !== undefined) tc.degraded = chunk.degraded;
+              if (chunk.protocolVersion !== undefined) tc.protocolVersion = chunk.protocolVersion;
               updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
             }
           } else if (chunk.type === 'done') {

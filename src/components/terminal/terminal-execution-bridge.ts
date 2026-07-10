@@ -10,6 +10,7 @@ import type { TerminalExitEvent, TerminalOutputEvent, TerminalSession } from './
 const DEFAULT_IDLE_TIMEOUT_MS = 1_200;
 const DEFAULT_EXECUTION_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_OUTPUT_LENGTH = 64_000;
+const TERMINAL_INTERRUPT_SIGNAL = '\x03';
 const TERMINAL_EXECUTION_PROTOCOL_VERSION = 'terminal-execution/v1';
 const terminalExecutionQueues = new Map<string, Promise<void>>();
 
@@ -74,14 +75,22 @@ async function runTerminalExecution(
   let executionTimer: ReturnType<typeof setTimeout> | null = null;
   let settled = false;
   let commandStarted = false;
+  let commandSubmitted = false;
 
   return new Promise<TerminalExecutionResult>((resolve, reject) => {
+    const writer = resolveWriter(request.executionTarget);
+
     const cleanup = () => {
       window.removeEventListener(TERMINAL_OUTPUT_EVENT, handleOutput);
       window.removeEventListener(TERMINAL_EXIT_EVENT, handleTerminalExit);
       request.signal?.removeEventListener('abort', handleAbort);
       if (idleTimer) clearTimeout(idleTimer);
       if (executionTimer) clearTimeout(executionTimer);
+    };
+
+    const interruptSubmittedCommand = () => {
+      if (!commandSubmitted && !commandStarted) return;
+      void writer(request.terminalId, TERMINAL_INTERRUPT_SIGNAL).catch(() => {});
     };
 
     const finish = (
@@ -117,6 +126,7 @@ async function runTerminalExecution(
       if (settled) return;
       settled = true;
       cleanup();
+      interruptSubmittedCommand();
       reject(createAbortError());
     }
 
@@ -166,9 +176,9 @@ async function runTerminalExecution(
       executionTimeoutMs
     );
 
-    const writer = resolveWriter(request.executionTarget);
     writer(request.terminalId, appendCommandTerminator(request.command))
       .then(() => {
+        commandSubmitted = true;
         if (!settled && !commandStarted) {
           scheduleIdleFinish();
         }
