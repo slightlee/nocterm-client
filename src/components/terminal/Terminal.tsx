@@ -3,6 +3,7 @@ import { Terminal as XTerm } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import '@xterm/xterm/css/xterm.css';
+import type { ITheme } from '@xterm/xterm';
 import type { TerminalSession } from './terminal-types';
 import { useTerminalStore } from './terminal-store';
 import { emit } from '../../shared/utils/event-bus';
@@ -31,6 +32,36 @@ interface FloatingState {
   x: number;
   y: number;
   text: string;
+}
+
+function readCssVariable(styles: CSSStyleDeclaration, name: string, fallback: string): string {
+  return styles.getPropertyValue(name).trim() || fallback;
+}
+
+function resolveXtermTheme(container: HTMLElement): ITheme {
+  const styles = getComputedStyle(container);
+  const foreground = readCssVariable(styles, '--term-text', '#24292f');
+  const background = readCssVariable(styles, '--term', '#ffffff');
+  const cursor = readCssVariable(styles, '--term-blue', '#0969da');
+  const selectionBackground =
+    document.documentElement.dataset.theme === 'dark' ? '#334155' : '#ddf4ff';
+
+  return {
+    background,
+    foreground,
+    cursor,
+    selectionBackground,
+    selectionForeground: foreground,
+    black: '#0f172a',
+    red: readCssVariable(styles, '--term-red', '#d1242f'),
+    green: readCssVariable(styles, '--term-green', '#14823b'),
+    yellow: readCssVariable(styles, '--term-yellow', '#9a6700'),
+    blue: cursor,
+    brightRed: readCssVariable(styles, '--term-red', '#d1242f'),
+    brightGreen: readCssVariable(styles, '--term-green', '#14823b'),
+    brightYellow: readCssVariable(styles, '--term-yellow', '#9a6700'),
+    brightBlue: cursor,
+  };
 }
 
 const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
@@ -100,12 +131,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
       cursorBlink: true,
       fontSize: 13,
       fontFamily: "'SF Mono', 'Fira Code', 'JetBrains Mono', monospace",
-      theme: {
-        background: '#ffffff',
-        foreground: '#24292f',
-        cursor: '#0969da',
-        selectionBackground: '#ddf4ff',
-      },
+      theme: resolveXtermTheme(containerRef.current),
     });
 
     const fitAddon = new FitAddon();
@@ -115,6 +141,15 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
     term.loadAddon(webLinksAddon);
     term.open(containerRef.current);
     fitAddon.fit();
+
+    const themeObserver = new MutationObserver(() => {
+      if (!containerRef.current) return;
+      term.options.theme = resolveXtermTheme(containerRef.current);
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
 
     xtermRef.current = term;
     fitAddonRef.current = fitAddon;
@@ -137,6 +172,7 @@ const Terminal = forwardRef<TerminalHandle, TerminalProps>(function Terminal(
         writeRafRef.current = null;
       }
       writeBufferRef.current = [];
+      themeObserver.disconnect();
       term.dispose();
       xtermRef.current = null;
       fitAddonRef.current = null;
