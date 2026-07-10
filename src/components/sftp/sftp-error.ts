@@ -82,9 +82,3 @@ export function getSftpErrorMessage(err: unknown): string {
 
   return normalizeLegacySftpError(message);
 }
-
-export function getSftpErrorDetail(err: unknown): string {
-  const message = getErrorText(err).trim();
-  const parsed = parseSftpError(message);
-  return parsed?.detail || message;
-}

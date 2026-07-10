@@ -174,25 +174,6 @@ export interface AiStreamChunk {
   protocolVersion?: string;
 }
 
-// ====== 工具确认 ======
-
-/** 工具确认请求 */
-export interface ToolConfirmRequest {
-  /** 后端 toolCallId */
-  toolCallId: string;
-  toolName: string;
-  /** 工具参数 */
-  arguments: string;
-  /** 目标服务器 */
-  connectionName?: string;
-  /** 风险等级 */
-  riskLevel: 'low' | 'medium' | 'high';
-  /** 是否需要用户确认 */
-  requiresApproval: boolean;
-  /** 人类可读描述 */
-  description: string;
-}
-
 /** 工具确认响应 */
 export type ToolConfirmAction = 'approve' | 'reject' | 'cancel';
 
@@ -270,13 +251,6 @@ export interface AiContextDraft {
   contextTruncated?: boolean;
   contextRedacted?: boolean;
   contextMaxChars?: number;
-}
-
-/** 模型信息 */
-export interface AiModel {
-  id: string;
-  name: string;
-  provider: string;
 }
 
 // ====== 会话详情 ======

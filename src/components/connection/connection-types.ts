@@ -77,17 +77,6 @@ export interface ConnectionGroup {
   updatedAt: string;
 }
 
-/** 创建连接分组请求体 */
-export interface ConnectionGroupCreateDTO {
-  groupName: string;
-}
-
-/** 更新连接分组请求体 */
-export interface ConnectionGroupUpdateDTO {
-  groupId: string;
-  groupName: string;
-}
-
 /** 本机连接配置，不保存密码、私钥或 passphrase */
 export interface LocalConnectionProfile {
   connectionId: string;
@@ -161,10 +150,4 @@ export interface ConnectionImportResult {
   groups: number;
   connections: number;
   credentials: number;
-}
-
-/** 本机设备身份信息。 */
-export interface DeviceIdentity {
-  deviceId: string;
-  syncMode: 'local_only';
 }
