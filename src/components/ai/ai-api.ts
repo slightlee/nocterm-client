@@ -1,4 +1,4 @@
-import { BASE_URL, del, get, post } from '../../shared/api/http-client';
+import { del, get, post, postEventStream } from '../../shared/api/http-client';
 import type {
   AiSession,
   AiSessionDetail,
@@ -8,95 +8,24 @@ import type {
   ToolResultRequest,
 } from './ai-types';
 
-/**
- * 尝试从响应体中提取错误信息。
- * 兼容后端返回的 { message } / { data: { message } } / 纯文本等格式。
- */
-async function extractErrorMessage(res: Response): Promise<string> {
-  try {
-    const body = await res.json();
-    if (typeof body === 'object' && body !== null) {
-      return (body.message as string) ?? `HTTP ${res.status}`;
-    }
-  } catch {
-    // 非 JSON 响应
-  }
-  return `HTTP ${res.status}`;
-}
-
 /** 发送消息，返回 SSE 流 */
 export async function chatStream(
   request: ChatRequest,
   onChunk: (chunk: AiStreamChunk) => void,
   signal?: AbortSignal
 ): Promise<void> {
-  const res = await fetch(`${BASE_URL}/api/v1/ai/chat`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(request),
-    signal,
-  });
-
-  // HTTP 错误：尝试从响应体提取错误信息
-  if (!res.ok) {
-    throw new Error(await extractErrorMessage(res));
-  }
-
-  // HTTP 200 但不是 SSE 流（如参数校验错误直接返回 JSON）
-  const contentType = res.headers.get('content-type') ?? '';
-  if (!contentType.includes('text/event-stream')) {
-    const msg = await extractErrorMessage(res);
-    throw new Error(msg);
-  }
-
-  const reader = res.body?.getReader();
-  if (!reader) throw new Error('No response body');
-
-  const decoder = new TextDecoder();
-  let buffer = '';
-
-  try {
-    while (true) {
-      // SSE 是长连接，不设单次读取超时
-      // 后端通过心跳 (:keepalive) 保持连接，浏览器原生管理超时
-      const result = await reader.read();
-      if (result.done) break;
-
-      buffer += decoder.decode(result.value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() ?? '';
-
-      for (const line of lines) {
-        if (!line.startsWith('data:')) continue;
-        const data = line.slice(5).trim();
-        if (data === '[DONE]') return;
-        if (!data) continue;
-
-        try {
-          onChunk(JSON.parse(data) as AiStreamChunk);
-        } catch {
-          // 忽略无法解析的行
-        }
+  return postEventStream(
+    '/api/v1/ai/chat',
+    request,
+    (data) => {
+      try {
+        onChunk(JSON.parse(data) as AiStreamChunk);
+      } catch {
+        // 忽略无法解析的 SSE 数据行。
       }
-    }
-
-    // 流结束，处理 buffer 中剩余数据
-    if (buffer.trim()) {
-      const line = buffer.trim();
-      if (line.startsWith('data:')) {
-        const data = line.slice(5).trim();
-        if (data && data !== '[DONE]') {
-          try {
-            onChunk(JSON.parse(data) as AiStreamChunk);
-          } catch {
-            // 忽略
-          }
-        }
-      }
-    }
-  } finally {
-    reader.releaseLock();
-  }
+    },
+    signal
+  );
 }
 
 /** 获取会话列表 */
