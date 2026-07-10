@@ -67,26 +67,6 @@ const NAV_ITEMS: NavItem[] = [
       </svg>
     ),
   },
-  {
-    id: 'snippets',
-    title: '命令片段',
-    path: '/snippets',
-    label: '片段',
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M8 9l-4 3 4 3" />
-        <path d="M16 9l4 3-4 3" />
-        <path d="M13 5l-2 14" />
-      </svg>
-    ),
-  },
 ];
 
 function ActivityBar() {

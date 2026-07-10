@@ -17,8 +17,8 @@ import styles from './AppShell.module.css';
 /** 需要显示 Sidebar 的路由 */
 const SIDEBAR_ROUTES = ['/connections', '/sftp'];
 
-/** ⌘1~5 对应的路由 */
-const ACTIVITY_ROUTES = ['/connections', '/sftp', '/monitor', '/snippets', '/settings'];
+/** ⌘1~4 对应的路由 */
+const ACTIVITY_ROUTES = ['/connections', '/sftp', '/monitor', '/settings'];
 
 /** Sidebar 内容根据路由渲染 */
 function SidebarContent() {
