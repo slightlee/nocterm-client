@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../shared/store/useAppStore';
 import { useKeyboard } from '../shared/hooks/useKeyboard';
@@ -7,7 +7,6 @@ import { useAutoCollapse } from '../shared/hooks/useAutoCollapse';
 import { useTopWindowDrag } from '../shared/hooks/useWindowDrag';
 import ActivityBar from './ActivityBar';
 import Sidebar from './Sidebar';
-import AIPanel from './AIPanel';
 import StatusBar from './StatusBar';
 import { ConnectionList } from '../components/connection';
 import TerminalTabs from '../components/terminal/TerminalTabs';
@@ -19,6 +18,8 @@ const SIDEBAR_ROUTES = ['/connections', '/sftp'];
 
 /** ⌘1~4 对应的路由 */
 const ACTIVITY_ROUTES = ['/connections', '/sftp', '/monitor', '/settings'];
+
+const AIPanel = lazy(() => import('./AIPanel'));
 
 /** Sidebar 内容根据路由渲染 */
 function SidebarContent() {
@@ -91,7 +92,15 @@ function AppShell() {
 
       {/* AI Agent 面板 */}
       {!showSftp && !showMonitor && !showSettings && !aiPanelCollapsed && (
-        <AIPanel defaultWidth={aiPanelWidth} onWidthChange={setAIPanelWidth} />
+        <Suspense
+          fallback={
+            <aside className={styles.aiPanelFallback} style={{ width: aiPanelWidth }}>
+              <span>正在加载 Agent...</span>
+            </aside>
+          }
+        >
+          <AIPanel defaultWidth={aiPanelWidth} onWidthChange={setAIPanelWidth} />
+        </Suspense>
       )}
     </div>
   );

@@ -1,6 +1,16 @@
+import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import AppShell from '../layouts/AppShell';
-import { ConnectionsView, SFTPView, MonitorView, SettingsView } from '../views';
+import AppLoadingFallback from '../shared/components/AppLoadingFallback';
+
+const ConnectionsView = lazy(() => import('../views/ConnectionsView'));
+const SFTPView = lazy(() => import('../views/SFTPView'));
+const MonitorView = lazy(() => import('../views/MonitorView'));
+const SettingsView = lazy(() => import('../views/SettingsView'));
+
+function withRouteFallback(element: ReactNode) {
+  return <Suspense fallback={<AppLoadingFallback />}>{element}</Suspense>;
+}
 
 const router = createBrowserRouter([
   {
@@ -13,15 +23,15 @@ const router = createBrowserRouter([
       },
       {
         path: 'connections',
-        element: <ConnectionsView />,
+        element: withRouteFallback(<ConnectionsView />),
       },
       {
         path: 'sftp',
-        element: <SFTPView />,
+        element: withRouteFallback(<SFTPView />),
       },
       {
         path: 'monitor',
-        element: <MonitorView />,
+        element: withRouteFallback(<MonitorView />),
       },
       {
         path: 'snippets',
@@ -29,7 +39,7 @@ const router = createBrowserRouter([
       },
       {
         path: 'settings',
-        element: <SettingsView />,
+        element: withRouteFallback(<SettingsView />),
       },
     ],
   },

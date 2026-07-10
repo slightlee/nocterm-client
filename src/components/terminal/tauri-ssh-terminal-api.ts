@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { isTauriRuntime, noopUnlisten } from '../../shared/utils/tauri-runtime';
 
 interface TauriSshTerminalOpenResponse {
   terminalId: string;
@@ -18,7 +19,7 @@ interface TauriSshTerminalExit {
 }
 
 export function isTauriSshTerminalAvailable(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+  return isTauriRuntime();
 }
 
 export async function openTauriSshTerminal(
@@ -53,6 +54,7 @@ export function closeTauriSshTerminal(terminalId: string): Promise<void> {
 export function onTauriSshTerminalOutput(
   handler: (event: TauriSshTerminalOutput) => void
 ): Promise<() => void> {
+  if (!isTauriSshTerminalAvailable()) return Promise.resolve(noopUnlisten());
   return listen<TauriSshTerminalOutput>('tauri-ssh-terminal-output', (event) => {
     handler(event.payload);
   });
@@ -61,6 +63,7 @@ export function onTauriSshTerminalOutput(
 export function onTauriSshTerminalExit(
   handler: (event: TauriSshTerminalExit) => void
 ): Promise<() => void> {
+  if (!isTauriSshTerminalAvailable()) return Promise.resolve(noopUnlisten());
   return listen<TauriSshTerminalExit>('tauri-ssh-terminal-exit', (event) => {
     handler(event.payload);
   });

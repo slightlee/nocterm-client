@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import { isTauriRuntime, noopUnlisten } from '../../shared/utils/tauri-runtime';
 
 export interface LocalFileEntry {
   name: string;
@@ -43,7 +44,7 @@ export interface FileTransferProgress {
 }
 
 export function isLocalFileApiAvailable(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+  return isTauriRuntime();
 }
 
 export function listLocalDir(path?: string): Promise<LocalDirectoryListing> {
@@ -128,6 +129,7 @@ export function deleteRemotePath(connectionId: string, remotePath: string): Prom
 export function onFileTransferProgress(
   handler: (progress: FileTransferProgress) => void
 ): Promise<UnlistenFn> {
+  if (!isLocalFileApiAvailable()) return Promise.resolve(noopUnlisten());
   return listen<FileTransferProgress>('sftp-transfer-progress', (event) => {
     handler(event.payload);
   });

@@ -1,12 +1,9 @@
 import { invoke } from '@tauri-apps/api/core';
+import { isTauriRuntime } from '../../shared/utils/tauri-runtime';
 
 export interface MonitorScopeConfig {
   selectedConnectionIds: string[];
   updatedAt: number;
-}
-
-function isTauriRuntime(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
 
 export async function readMonitorScopeConfig(): Promise<MonitorScopeConfig | null> {

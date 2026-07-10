@@ -11,14 +11,11 @@ import type {
   ServerConnection,
 } from './connection-types';
 import { DEFAULT_SSH_CONFIG_IMPORT } from '../../shared/config/runtime-defaults';
+import { isTauriRuntime } from '../../shared/utils/tauri-runtime';
 import { DEFAULT_CONNECTION_ICON, normalizeConnectionIcon } from './connection-icon-meta';
 
 const DEFAULT_GROUP_ID = 'default';
 const BACKUP_SCHEMA = 'nocterm.connection-backup';
-
-function isTauriRuntime(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-}
 
 function toLocalProfile(
   connection: ServerConnection | ConnectionSaveDTO | LocalConnectionProfile

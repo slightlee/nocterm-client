@@ -1,9 +1,5 @@
 import { useRef, useCallback } from 'react';
-
-/** Tauri 环境检测 */
-function isTauri(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-}
+import { isTauriRuntime } from '../utils/tauri-runtime';
 
 interface UseFilePickerOptions {
   /** 文件过滤器（仅 Tauri 用） */
@@ -32,7 +28,7 @@ export function useFilePicker(options?: UseFilePickerOptions): UseFilePickerResu
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const pickFile = useCallback(async (): Promise<PickFileResult | null> => {
-    if (isTauri()) {
+    if (isTauriRuntime()) {
       return pickFileTauri(options?.filters);
     }
     return pickFileBrowser(fileInputRef);

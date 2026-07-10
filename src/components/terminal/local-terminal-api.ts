@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
+import { isTauriRuntime, noopUnlisten } from '../../shared/utils/tauri-runtime';
 import type { TerminalEnvironmentPatch } from './terminal-environment';
 
 interface OpenLocalTerminalResponse {
@@ -28,7 +29,7 @@ interface LocalTerminalExitEvent {
 }
 
 export function isLocalTerminalAvailable(): boolean {
-  return Boolean('__TAURI_INTERNALS__' in window);
+  return isTauriRuntime();
 }
 
 export async function openLocalTerminal(
@@ -64,6 +65,7 @@ export function closeLocalTerminal(terminalId: string): Promise<void> {
 export function onLocalTerminalOutput(
   handler: (event: LocalTerminalOutputEvent) => void
 ): Promise<UnlistenFn> {
+  if (!isLocalTerminalAvailable()) return Promise.resolve(noopUnlisten());
   return listen<LocalTerminalOutputEvent>('local-terminal-output', (event) => {
     handler(event.payload);
   });
@@ -72,6 +74,7 @@ export function onLocalTerminalOutput(
 export function onLocalTerminalExit(
   handler: (event: LocalTerminalExitEvent) => void
 ): Promise<UnlistenFn> {
+  if (!isLocalTerminalAvailable()) return Promise.resolve(noopUnlisten());
   return listen<LocalTerminalExitEvent>('local-terminal-exit', (event) => {
     handler(event.payload);
   });

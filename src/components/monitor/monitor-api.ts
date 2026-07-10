@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { isTauriRuntime } from '../../shared/utils/tauri-runtime';
 
 interface ServerMetricsSnapshot {
   connectionId: string;
@@ -77,7 +78,7 @@ export interface ServerNetworkRate {
 }
 
 export function isMonitorMetricsAvailable(): boolean {
-  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+  return isTauriRuntime();
 }
 
 export async function collectServerMetrics(connectionId: string): Promise<ServerMetrics> {

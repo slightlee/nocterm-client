@@ -33,3 +33,16 @@
 .hiddenWorkspace {
   display: none;
 }
+
+.aiPanelFallback {
+  flex: 0 0 auto;
+  min-width: 340px;
+  max-width: 600px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-left: 1px solid var(--border-primary);
+  background: var(--bg-elevated);
+  color: var(--text-tertiary);
+  font-size: 12px;
+}
