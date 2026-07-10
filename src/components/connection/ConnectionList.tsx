@@ -364,7 +364,8 @@ function ConnectionList({ mode = 'terminal' }: ConnectionListProps) {
     async (groupId: string, groupName: string, count: number) => {
       if (groupId === UNGROUPED_ID) return;
       if (count > 0) {
-        window.alert('请先移走或删除该分组下的连接');
+        setActionMessage('');
+        setActionError('请先移走或删除该分组下的连接');
         return;
       }
       if (!window.confirm(`确定删除分组「${groupName}」吗？`)) return;

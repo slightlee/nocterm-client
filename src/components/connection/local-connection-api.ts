@@ -525,13 +525,11 @@ export async function renameLocalConnectionGroup(
 }
 
 export async function removeLocalConnectionGroup(groupId: string): Promise<void> {
-  await deleteLocalConnectionGroup(groupId);
   const profiles = await listLocalConnectionProfiles();
-  await Promise.all(
-    profiles
-      .filter((profile) => profile.groupId === groupId)
-      .map((profile) => upsertLocalConnectionProfile({ ...profile, groupId: null }))
-  );
+  if (profiles.some((profile) => profile.groupId === groupId)) {
+    throw new Error('请先移走或删除该分组下的连接');
+  }
+  await deleteLocalConnectionGroup(groupId);
 }
 
 export async function exportLocalConnectionsToFile(): Promise<string | null> {
