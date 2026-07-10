@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { DEFAULT_TERMINAL_SIZE } from '../../shared/config/runtime-defaults';
 import type { TerminalSession } from './terminal-types';
 import { createTerminalEnvironment, mergeTerminalEnvironment } from './terminal-environment';
 import type { TerminalEnvironmentPatch } from './terminal-environment';
@@ -58,8 +59,8 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
       executionTarget,
       terminalId: null,
       wsStatus: 'closed',
-      cols: 80,
-      rows: 24,
+      cols: DEFAULT_TERMINAL_SIZE.cols,
+      rows: DEFAULT_TERMINAL_SIZE.rows,
       active: true,
       cwd: '~',
     };
@@ -91,8 +92,8 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
       executionTarget: 'local_terminal',
       terminalId: null,
       wsStatus: 'closed',
-      cols: 80,
-      rows: 24,
+      cols: DEFAULT_TERMINAL_SIZE.cols,
+      rows: DEFAULT_TERMINAL_SIZE.rows,
       active: true,
       cwd: '~',
     };

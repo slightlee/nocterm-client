@@ -21,6 +21,7 @@ import {
   readMonitorScopeConfig,
   saveMonitorScopeConfig,
 } from '../components/monitor/monitor-scope-api';
+import { DEFAULT_MONITOR_SETTINGS } from '../shared/config/runtime-defaults';
 import styles from './MonitorView.module.css';
 
 type ServerStatus = 'online' | 'warning' | 'offline' | 'risk';
@@ -119,12 +120,12 @@ const sortOptions: Array<{ value: SortKey; label: string }> = [
 
 const UNGROUPED_ID = '__ungrouped__';
 const UNGROUPED_NAME = '独立服务器';
-const MONITOR_REFRESH_SECONDS = 60;
-const MONITOR_FAILURE_RETRY_SECONDS = 30;
-const MONITOR_COLLECT_CONCURRENCY = 2;
-const MONITOR_INITIAL_COLLECT_DELAY = 900;
+const MONITOR_REFRESH_SECONDS = DEFAULT_MONITOR_SETTINGS.refreshSeconds;
+const MONITOR_FAILURE_RETRY_SECONDS = DEFAULT_MONITOR_SETTINGS.failureRetrySeconds;
+const MONITOR_COLLECT_CONCURRENCY = DEFAULT_MONITOR_SETTINGS.collectConcurrency;
+const MONITOR_INITIAL_COLLECT_DELAY = DEFAULT_MONITOR_SETTINGS.initialCollectDelayMs;
 const MONITOR_METRICS_CACHE_KEY = 'nocterm.monitor.metrics.v1';
-const MONITOR_METRICS_CACHE_MAX_AGE = 10 * 60 * 1000;
+const MONITOR_METRICS_CACHE_MAX_AGE = DEFAULT_MONITOR_SETTINGS.metricsCacheMaxAgeMs;
 let metricsCacheWriteTimer: number | null = null;
 
 function getLatestCollectedAt(collections: Record<string, MetricCollectionState>) {

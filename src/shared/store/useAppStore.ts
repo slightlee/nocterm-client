@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { DEFAULT_PANEL_WIDTHS } from '../config/runtime-defaults';
 
 /** 应用主题模式。 */
 export type Theme = 'light' | 'dark' | 'system';
@@ -40,8 +41,8 @@ export const useAppStore = create<AppState>()(
       toggleAIPanel: () => set((s) => ({ aiPanelCollapsed: !s.aiPanelCollapsed })),
 
       // Panel width
-      sidebarWidth: 300,
-      aiPanelWidth: 360,
+      sidebarWidth: DEFAULT_PANEL_WIDTHS.sidebar,
+      aiPanelWidth: DEFAULT_PANEL_WIDTHS.aiPanel,
       setSidebarWidth: (width) => set({ sidebarWidth: width }),
       setAIPanelWidth: (width) => set({ aiPanelWidth: width }),
     }),

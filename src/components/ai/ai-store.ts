@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { AiMessage, AiSession, SessionMessage, SessionToolCall, ToolCall } from './ai-types';
 import { getSessionDetail } from './ai-api';
+import { DEFAULT_AI_MODEL } from '../../shared/config/runtime-defaults';
 
 interface AiState {
   /** 所有会话列表 */
@@ -130,7 +131,7 @@ export const useAiStore = create<AiState>()((set, get) => ({
   activeSessionId: null,
   messages: [],
   isStreaming: false,
-  model: 'anthropic/mimo-v2.5-pro',
+  model: DEFAULT_AI_MODEL,
 
   setSessions: (sessions) => set({ sessions }),
 

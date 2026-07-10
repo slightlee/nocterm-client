@@ -10,11 +10,11 @@ import type {
   LocalConnectionProfile,
   ServerConnection,
 } from './connection-types';
+import { DEFAULT_SSH_CONFIG_IMPORT } from '../../shared/config/runtime-defaults';
 import { DEFAULT_CONNECTION_ICON, normalizeConnectionIcon } from './connection-icon-meta';
 
 const DEFAULT_GROUP_ID = 'default';
 const BACKUP_SCHEMA = 'nocterm.connection-backup';
-const SSH_CONFIG_GROUP_NAME = 'SSH Config';
 
 function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -88,6 +88,18 @@ async function expandIdentityFilePath(path: string): Promise<string> {
   if (!normalized.startsWith('~/')) return normalized;
   const { homeDir } = await import('@tauri-apps/api/path');
   return `${await homeDir()}${normalized.slice(1)}`;
+}
+
+async function resolveLocalUsername(): Promise<string> {
+  if (!isTauriRuntime()) return '';
+  try {
+    // SSH config 缺少 User 时优先沿用本机用户，避免静默生成 root 登录配置。
+    const { homeDir } = await import('@tauri-apps/api/path');
+    const home = (await homeDir()).replace(/[\\/]+$/, '');
+    return home.split(/[\\/]/).pop() ?? '';
+  } catch {
+    return '';
+  }
 }
 
 function nextLocalId(prefix: string): string {
@@ -201,6 +213,7 @@ async function sshConfigBlockToConnections(
   sourcePath: string
 ): Promise<ConnectionSaveDTO[]> {
   const items: ConnectionSaveDTO[] = [];
+  const fallbackUsername = await resolveLocalUsername();
   for (const alias of hosts.filter(isConcreteHost)) {
     const host = options.host || alias;
     const rawPrivateKeyPath = options.privateKeyPath || '';
@@ -211,8 +224,8 @@ async function sshConfigBlockToConnections(
     items.push({
       connectionName: alias,
       host,
-      port: options.port || 22,
-      username: options.username || 'root',
+      port: options.port || DEFAULT_SSH_CONFIG_IMPORT.port,
+      username: options.username || fallbackUsername,
       authType: privateKeyPath ? 2 : 1,
       credentialKind: privateKeyPath ? 'private_key' : 'password',
       privateKeyPath,
@@ -614,9 +627,9 @@ export async function importConnectionsFromSshConfigFile(): Promise<ConnectionIm
 
   const content = await readTextFile(selected);
   const groups = await listLocalConnectionGroups();
-  let group = groups.find((item) => item.groupName === SSH_CONFIG_GROUP_NAME);
+  let group = groups.find((item) => item.groupName === DEFAULT_SSH_CONFIG_IMPORT.groupName);
   if (!group) {
-    group = await createLocalConnectionGroup(SSH_CONFIG_GROUP_NAME);
+    group = await createLocalConnectionGroup(DEFAULT_SSH_CONFIG_IMPORT.groupName);
   }
 
   const imported: ConnectionSaveDTO[] = [];

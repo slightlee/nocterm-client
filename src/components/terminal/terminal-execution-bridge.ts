@@ -1,3 +1,4 @@
+import { DEFAULT_TERMINAL_EXECUTION } from '../../shared/config/runtime-defaults';
 import { writeLocalTerminal } from './local-terminal-api';
 import { writeTauriSshTerminal } from './tauri-ssh-terminal-api';
 import {
@@ -7,9 +8,6 @@ import {
 import { TERMINAL_EXIT_EVENT, TERMINAL_OUTPUT_EVENT } from './terminal-ui-events';
 import type { TerminalExitEvent, TerminalOutputEvent, TerminalSession } from './terminal-types';
 
-const DEFAULT_IDLE_TIMEOUT_MS = 1_200;
-const DEFAULT_EXECUTION_TIMEOUT_MS = 30_000;
-const DEFAULT_MAX_OUTPUT_LENGTH = 64_000;
 const TERMINAL_INTERRUPT_SIGNAL = '\x03';
 const TERMINAL_EXECUTION_PROTOCOL_VERSION = 'terminal-execution/v1';
 const terminalExecutionQueues = new Map<string, Promise<void>>();
@@ -65,9 +63,10 @@ async function runTerminalExecution(
     throw createAbortError();
   }
 
-  const idleTimeoutMs = request.idleTimeoutMs ?? DEFAULT_IDLE_TIMEOUT_MS;
-  const executionTimeoutMs = request.executionTimeoutMs ?? DEFAULT_EXECUTION_TIMEOUT_MS;
-  const maxOutputLength = request.maxOutputLength ?? DEFAULT_MAX_OUTPUT_LENGTH;
+  const idleTimeoutMs = request.idleTimeoutMs ?? DEFAULT_TERMINAL_EXECUTION.idleTimeoutMs;
+  const executionTimeoutMs =
+    request.executionTimeoutMs ?? DEFAULT_TERMINAL_EXECUTION.executionTimeoutMs;
+  const maxOutputLength = request.maxOutputLength ?? DEFAULT_TERMINAL_EXECUTION.maxOutputLength;
   const startedAt = performance.now();
   const chunks: string[] = [];
 
