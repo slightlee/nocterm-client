@@ -22,8 +22,8 @@ interface ParsedSftpError {
 
 const SFTP_ERROR_MESSAGES: Record<SftpErrorCode, string> = {
   passwordUnsupported:
-    '认证失败：SFTP 暂不支持交互式密码登录，请为该连接绑定本机私钥或使用 SSH Agent。',
-  authFailed: '认证失败：服务器拒绝登录，请检查用户名、私钥或 SSH Agent 配置。',
+    '认证失败：缺少可用于非交互 SSH 的本机密码凭据，请编辑连接重新保存密码、绑定私钥或使用 SSH Agent。',
+  authFailed: '认证失败：服务器拒绝登录，请检查用户名、密码、私钥或 SSH Agent 配置。',
   hostKeyFailed: '主机校验失败：服务器指纹校验未通过，请确认该主机可信后重新连接。',
   timeout: '连接超时：请检查服务器地址、端口或网络连通性。',
   connectionRefused: '连接被拒绝：请检查 SSH 服务是否启动，以及端口是否正确。',
@@ -32,7 +32,7 @@ const SFTP_ERROR_MESSAGES: Record<SftpErrorCode, string> = {
   pathMissing: '路径不存在：请检查远程目录是否已被删除或路径是否正确。',
   permissionDenied: '权限不足：当前账号没有执行该远程文件操作的权限。',
   invalidPath: '远程路径无效：请检查路径内容后重试。',
-  localCredentialMissing: '本机凭据缺失：请编辑连接重新绑定私钥或切换为 SSH Agent。',
+  localCredentialMissing: '本机凭据缺失：请编辑连接重新保存密码、重新绑定私钥或切换为 SSH Agent。',
   unknown: '远程文件操作失败，请检查连接配置或稍后重试。',
 };
 

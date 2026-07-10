@@ -548,8 +548,11 @@ fn ensure_tauri_ssh_credential(
     let uses_ssh_agent = binding
         .map(|item| item.credential_kind == "ssh_agent" && item.credential_status == "bound")
         .unwrap_or(false);
+    let has_saved_password = binding
+        .map(|item| item.credential_kind == "password" && item.credential_status == "bound")
+        .unwrap_or(false);
 
-    if has_private_key || uses_ssh_agent {
+    if has_private_key || uses_ssh_agent || (profile.auth_type == 1 && has_saved_password) {
         return Ok(());
     }
 
@@ -559,7 +562,7 @@ fn ensure_tauri_ssh_credential(
 
     if non_interactive {
         return Err(
-            "AI 命令执行不能使用交互式密码认证；请为该连接绑定本机私钥或 SSH Agent".to_string(),
+            "非交互 SSH 命令缺少本机保存的密码凭据；请编辑连接重新保存密码、绑定私钥或使用 SSH Agent".to_string(),
         );
     }
 
@@ -659,12 +662,37 @@ fn build_ssh_process_command_with_timeout(
     let mut secret_dir = None;
     let binding = binding.as_ref();
     if profile.auth_type == 1 {
-        return Err(sftp_error(
-            SftpErrorCode::PasswordUnsupported,
-            "SFTP 文件浏览暂不支持交互式密码认证；请为该连接绑定私钥或使用 SSH Agent",
-        ));
-    }
-    if let Some(binding) = binding {
+        let password = binding
+            .filter(|item| item.credential_kind == "password" && item.credential_status == "bound")
+            .map(|_| read_system_secret(connection_id, "password"))
+            .transpose()
+            .map_err(normalize_sftp_error)?
+            .ok_or_else(|| {
+                sftp_error(
+                    SftpErrorCode::LocalCredentialMissing,
+                    "本机未保存该连接的密码凭据，请编辑连接重新保存密码、绑定私钥或使用 SSH Agent",
+                )
+            })?;
+        let (askpass_dir, askpass_path) =
+            write_askpass_files(command_id, &password).map_err(normalize_sftp_error)?;
+        cmd.args([
+            "-o",
+            "PreferredAuthentications=password,keyboard-interactive",
+            "-o",
+            "PubkeyAuthentication=no",
+            "-o",
+            "NumberOfPasswordPrompts=1",
+        ]);
+        cmd.env("SSH_ASKPASS", askpass_path)
+            .env("SSH_ASKPASS_REQUIRE", "force")
+            .env(
+                "NOCTERM_ASKPASS_PASSWORD_FILE",
+                askpass_dir.join("password"),
+            )
+            .env("DISPLAY", "nocterm")
+            .stdin(Stdio::null());
+        secret_dir = Some(askpass_dir);
+    } else if let Some(binding) = binding {
         if let Some(key_path) = private_key_path_from_binding(binding) {
             if !key_path.exists() {
                 return Err(sftp_error(
@@ -682,7 +710,9 @@ fn build_ssh_process_command_with_timeout(
             secret_dir = Some(ssh_secret_dir(command_id));
         }
     }
-    cmd.args(["-o", "BatchMode=yes"]);
+    if profile.auth_type != 1 {
+        cmd.args(["-o", "BatchMode=yes"]);
+    }
     cmd.arg(format!("{}@{}", profile.username, profile.host));
 
     Ok((cmd, secret_dir))
@@ -839,7 +869,9 @@ fn collect_server_metrics(
         build_ssh_process_command_with_timeout(&app, &command_id, &connection_id, 3)?;
     cmd.arg(MONITOR_COLLECT_SCRIPT);
 
-    let output = cmd.output().map_err(|err| format!("采集服务器指标失败: {err}"));
+    let output = cmd
+        .output()
+        .map_err(|err| format!("采集服务器指标失败: {err}"));
     if let Some(dir) = secret_dir {
         let _ = fs::remove_dir_all(dir);
     }
@@ -1876,6 +1908,31 @@ fn write_private_key_file(terminal_id: &str, private_key: &str) -> Result<PathBu
             .map_err(|err| format!("设置 SSH 私钥权限失败: {err}"))?;
     }
     Ok(path)
+}
+
+fn write_askpass_files(command_id: &str, password: &str) -> Result<(PathBuf, PathBuf), String> {
+    let dir = ssh_secret_dir(command_id);
+    fs::create_dir_all(&dir).map_err(|err| format!("创建 SSH 临时凭据目录失败: {err}"))?;
+    let password_path = dir.join("password");
+    let askpass_path = dir.join("askpass.sh");
+
+    fs::write(&password_path, password).map_err(|err| format!("写入 SSH 密码凭据失败: {err}"))?;
+    fs::write(
+        &askpass_path,
+        "#!/bin/sh\ncat \"$NOCTERM_ASKPASS_PASSWORD_FILE\"\n",
+    )
+    .map_err(|err| format!("写入 SSH askpass 脚本失败: {err}"))?;
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&password_path, fs::Permissions::from_mode(0o600))
+            .map_err(|err| format!("设置 SSH 密码凭据权限失败: {err}"))?;
+        fs::set_permissions(&askpass_path, fs::Permissions::from_mode(0o700))
+            .map_err(|err| format!("设置 SSH askpass 脚本权限失败: {err}"))?;
+    }
+
+    Ok((dir, askpass_path))
 }
 
 fn build_tauri_ssh_command(
