@@ -1,46 +1,42 @@
-import { lazy, Suspense } from 'react';
-import Markdown from 'react-markdown';
+import { lazy, Suspense, type HTMLAttributes, type ReactNode } from 'react';
+import Markdown, { type Components } from 'react-markdown';
 import styles from './ChatMessages.module.css';
-
-export type ApplyFixStatus = 'copied' | 'missing-terminal' | 'copy-failed';
 
 interface ChatMarkdownProps {
   text: string;
-  onApplyFix?: (code: string) => Promise<ApplyFixStatus>;
 }
 
 const ChatCodeBlock = lazy(() => import('./ChatCodeBlock'));
 
-function createMarkdownComponents(onApplyFix?: (code: string) => Promise<ApplyFixStatus>) {
-  return {
-    code({ className, children, ...props }: React.HTMLAttributes<HTMLElement>) {
-      const match = /language-(\w+)/.exec(className ?? '');
-      const codeStr = String(children).replace(/\n$/, '');
-      if (match) {
-        const lang = match[1];
-        return (
-          <Suspense
-            fallback={
-              <pre>
-                <code>{codeStr}</code>
-              </pre>
-            }
-          >
-            <ChatCodeBlock lang={lang} code={codeStr} onApplyFix={onApplyFix} />
-          </Suspense>
-        );
-      }
+const markdownComponents: Components = {
+  code({ className, children, ...props }: HTMLAttributes<HTMLElement> & { children?: ReactNode }) {
+    // 支持 c++、c#、objective-c 等 fence 语言名
+    const match = /language-([\w+#.-]+)/.exec(className ?? '');
+    const codeStr = String(children).replace(/\n$/, '');
+    if (match) {
+      const lang = match[1].toLowerCase();
       return (
-        <code className={styles.inlineCode} {...props}>
-          {children}
-        </code>
+        <Suspense
+          fallback={
+            <pre>
+              <code>{codeStr}</code>
+            </pre>
+          }
+        >
+          <ChatCodeBlock lang={lang} code={codeStr} />
+        </Suspense>
       );
-    },
-  };
-}
+    }
+    return (
+      <code className={styles.inlineCode} {...props}>
+        {children}
+      </code>
+    );
+  },
+};
 
-function ChatMarkdown({ text, onApplyFix }: ChatMarkdownProps) {
-  return <Markdown components={createMarkdownComponents(onApplyFix)}>{text}</Markdown>;
+function ChatMarkdown({ text }: ChatMarkdownProps) {
+  return <Markdown components={markdownComponents}>{text}</Markdown>;
 }
 
 export default ChatMarkdown;

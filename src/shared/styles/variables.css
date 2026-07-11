@@ -91,6 +91,14 @@
   --dur-normal: var(--ds-dur-normal);
   --dur-slow: var(--ds-dur-slow);
   --ease-out: var(--ds-ease-out);
+
+  /* ---- Code Block（AI/Markdown 代码块，跟随主题）---- */
+  --code-block-bg: var(--ds-bg-2);
+  --code-block-header: var(--ds-bg-3);
+  --code-block-border: var(--ds-border);
+  --code-block-text: var(--ds-text-2);
+  --code-block-muted: var(--ds-text-3);
+  --code-block-hover: var(--ds-gray-200);
 }
 
 /* ---- Dark Theme ---- */

@@ -1,96 +1,132 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import clsx from 'clsx';
 import SyntaxHighlighter from 'react-syntax-highlighter/dist/esm/prism-light';
-import bash from 'react-syntax-highlighter/dist/esm/languages/prism/bash';
-import css from 'react-syntax-highlighter/dist/esm/languages/prism/css';
-import javascript from 'react-syntax-highlighter/dist/esm/languages/prism/javascript';
-import json from 'react-syntax-highlighter/dist/esm/languages/prism/json';
-import markup from 'react-syntax-highlighter/dist/esm/languages/prism/markup';
-import typescript from 'react-syntax-highlighter/dist/esm/languages/prism/typescript';
-import yaml from 'react-syntax-highlighter/dist/esm/languages/prism/yaml';
-import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
-import type { ApplyFixStatus } from './ChatMarkdown';
+import { oneDark, oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { ensureChatPrismLanguagesRegistered } from './chat-prism-languages';
 import { copyToClipboard } from './chat-clipboard';
 import styles from './ChatMessages.module.css';
 
-SyntaxHighlighter.registerLanguage('bash', bash);
-SyntaxHighlighter.registerLanguage('css', css);
-SyntaxHighlighter.registerLanguage('html', markup);
-SyntaxHighlighter.registerLanguage('javascript', javascript);
-SyntaxHighlighter.registerLanguage('js', javascript);
-SyntaxHighlighter.registerLanguage('json', json);
-SyntaxHighlighter.registerLanguage('sh', bash);
-SyntaxHighlighter.registerLanguage('shell', bash);
-SyntaxHighlighter.registerLanguage('typescript', typescript);
-SyntaxHighlighter.registerLanguage('ts', typescript);
-SyntaxHighlighter.registerLanguage('tsx', typescript);
-SyntaxHighlighter.registerLanguage('xml', markup);
-SyntaxHighlighter.registerLanguage('yaml', yaml);
-SyntaxHighlighter.registerLanguage('yml', yaml);
+ensureChatPrismLanguagesRegistered();
+
+/** 覆盖 Prism 主题自带的 pre/code 背景，避免 inline code 按行碎成灰块。 */
+const HIGHLIGHTER_CUSTOM_STYLE: CSSProperties = {
+  background: 'transparent',
+  margin: 0,
+  padding: 0,
+  textShadow: 'none',
+};
+
+const HIGHLIGHTER_CODE_TAG_PROPS = {
+  style: {
+    background: 'transparent',
+    textShadow: 'none',
+    display: 'block',
+  } satisfies CSSProperties,
+};
+
+type CopyStatus = 'idle' | 'copied' | 'failed';
 
 interface ChatCodeBlockProps {
   lang: string;
   code: string;
-  onApplyFix?: (code: string) => Promise<ApplyFixStatus>;
 }
 
-function CodeHeader({ lang, code, onApplyFix }: ChatCodeBlockProps) {
-  const [copied, setCopied] = useState(false);
-  const [applyStatus, setApplyStatus] = useState<ApplyFixStatus | null>(null);
+function resolveCodeTheme(): 'light' | 'dark' {
+  if (typeof document === 'undefined') return 'light';
+  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+}
+
+/** 跟随 `data-theme`（含 system 映射后的结果）切换高亮主题。 */
+function useCodeTheme() {
+  const [theme, setTheme] = useState(resolveCodeTheme);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const updateTheme = () => setTheme(resolveCodeTheme());
+    const observer = new MutationObserver(updateTheme);
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    updateTheme();
+    return () => observer.disconnect();
+  }, []);
+
+  return theme;
+}
+
+function resolveCopyLabel(status: CopyStatus): string {
+  if (status === 'copied') return '已复制';
+  if (status === 'failed') return '复制失败';
+  return '复制';
+}
+
+function CodeHeader({ lang, code }: ChatCodeBlockProps) {
+  const [copyStatus, setCopyStatus] = useState<CopyStatus>('idle');
+  const resetTimerRef = useRef<number | null>(null);
+
+  const clearResetTimer = useCallback(() => {
+    if (resetTimerRef.current !== null) {
+      window.clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearResetTimer, [clearResetTimer]);
+
+  const flashCopyStatus = useCallback(
+    (status: Exclude<CopyStatus, 'idle'>) => {
+      setCopyStatus(status);
+      clearResetTimer();
+      resetTimerRef.current = window.setTimeout(() => {
+        setCopyStatus('idle');
+        resetTimerRef.current = null;
+      }, 1500);
+    },
+    [clearResetTimer]
+  );
 
   const handleCopy = useCallback(async () => {
     const ok = await copyToClipboard(code);
-    if (ok) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    }
-  }, [code]);
+    flashCopyStatus(ok ? 'copied' : 'failed');
+  }, [code, flashCopyStatus]);
 
-  const handleApplyFix = useCallback(async () => {
-    if (!onApplyFix) return;
-    const status = await onApplyFix(code);
-    setApplyStatus(status);
-    setTimeout(() => setApplyStatus(null), 1500);
-  }, [code, onApplyFix]);
-
-  const applyLabel =
-    applyStatus === 'copied'
-      ? '✓ 已复制'
-      : applyStatus === 'missing-terminal'
-        ? '先打开终端'
-        : applyStatus === 'copy-failed'
-          ? '复制失败'
-          : '▶ 应用';
+  const label = resolveCopyLabel(copyStatus);
 
   return (
     <div className={styles.codeHeader}>
       <span className={styles.codeLang}>{lang}</span>
       <div className={styles.codeActions}>
         <button
-          className={clsx(styles.codeActionBtn, copied && styles.copied)}
+          type="button"
+          className={clsx(
+            styles.codeActionBtn,
+            copyStatus === 'copied' && styles.copied,
+            copyStatus === 'failed' && styles.copyFailed
+          )}
+          title={label === '复制' ? '复制代码' : label}
+          aria-label={label === '复制' ? '复制代码' : label}
           onClick={handleCopy}
         >
-          {copied ? '✓ 已复制' : '📋 复制'}
+          <span className={styles.copyIcon} aria-hidden="true" />
+          <span>{label}</span>
         </button>
-        {onApplyFix && (
-          <button
-            className={clsx(styles.codeActionBtn, styles.applyBtn, applyStatus && styles.copied)}
-            onClick={handleApplyFix}
-          >
-            {applyLabel}
-          </button>
-        )}
       </div>
     </div>
   );
 }
 
-function ChatCodeBlock({ lang, code, onApplyFix }: ChatCodeBlockProps) {
+function ChatCodeBlock({ lang, code }: ChatCodeBlockProps) {
+  const theme = useCodeTheme();
+
   return (
     <div className={styles.codeBlockWrapper}>
-      <CodeHeader lang={lang} code={code} onApplyFix={onApplyFix} />
+      <CodeHeader lang={lang} code={code} />
       <div className={styles.codeBody}>
-        <SyntaxHighlighter style={oneDark} language={lang} PreTag="div">
+        <SyntaxHighlighter
+          style={theme === 'dark' ? oneDark : oneLight}
+          language={lang}
+          PreTag="div"
+          customStyle={HIGHLIGHTER_CUSTOM_STYLE}
+          codeTagProps={HIGHLIGHTER_CODE_TAG_PROPS}
+        >
           {code}
         </SyntaxHighlighter>
       </div>

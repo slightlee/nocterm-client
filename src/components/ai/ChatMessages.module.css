@@ -218,7 +218,7 @@
 /* ---- Markdown 内容 ---- */
 .content pre {
   background: var(--code-block-bg);
-  border: 1px solid var(--border-primary);
+  border: 1px solid var(--code-block-border);
   border-radius: var(--radius-md);
   padding: 10px 12px;
   margin: 8px 0;
@@ -229,10 +229,20 @@
   color: var(--code-block-text);
 }
 
+/* 围住自定义 CodeBlock 时去掉外层 pre 的双层边框 */
+.content pre:has(.codeBlockWrapper) {
+  margin: 10px 0;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+}
+
 .content pre code {
   background: none;
   padding: 0;
-  color: var(--code-block-text);
+  color: inherit;
 }
 
 .content ul,
@@ -250,78 +260,127 @@
   text-decoration: underline;
 }
 
-/* ---- 代码块（Cursor 风格）---- */
+/* ---- 代码块 ---- */
 .codeBlockWrapper {
   position: relative;
   margin: 8px 0;
   border-radius: var(--radius-md);
   overflow: hidden;
-  border: 1px solid var(--border-primary);
+  background: var(--code-block-bg);
+  border: 1px solid var(--code-block-border);
 }
 
 .codeHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 12px;
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border-primary);
+  min-height: 34px;
+  padding: 6px 10px 6px 12px;
+  background: var(--code-block-header);
+  border-bottom: 1px solid var(--code-block-border);
 }
 
 .codeLang {
   font-size: 12px;
-  color: var(--text-tertiary);
+  color: var(--code-block-muted);
   font-family: var(--font-mono);
   text-transform: lowercase;
 }
 
 .codeActions {
   display: flex;
-  gap: 6px;
+  gap: 4px;
   opacity: 0;
   transition: opacity var(--dur-fast);
 }
 
-.codeBlockWrapper:hover .codeActions {
+/* 悬停与键盘聚焦时都显示操作，保证触控/键盘可达 */
+.codeBlockWrapper:hover .codeActions,
+.codeBlockWrapper:focus-within .codeActions {
   opacity: 1;
+}
+
+/* 无 hover 能力的设备（触控）始终展示，避免复制按钮不可见 */
+@media (hover: none) {
+  .codeActions {
+    opacity: 1;
+  }
 }
 
 .codeActionBtn {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
-  border: none;
-  background: var(--bg-tertiary);
-  color: var(--text-secondary);
-  font-size: 12px;
+  justify-content: center;
+  gap: 6px;
+  min-width: 56px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--code-block-muted);
+  font-size: 11px;
   border-radius: var(--radius-sm);
   cursor: pointer;
   transition:
+    border-color var(--dur-fast),
     background var(--dur-fast),
     color var(--dur-fast);
 }
 
-.codeActionBtn:hover {
-  background: var(--border-primary);
-  color: var(--text-primary);
+.codeActionBtn:hover,
+.codeActionBtn:focus-visible {
+  border-color: var(--code-block-border);
+  background: var(--code-block-hover);
+  color: var(--code-block-text);
+  outline: none;
+}
+
+.codeActionBtn:focus-visible {
+  box-shadow: 0 0 0 2px var(--border-focus);
 }
 
 .codeActionBtn.copied {
   color: var(--accent-green);
 }
 
-.codeActionBtn.applyBtn {
-  background: var(--accent-blue);
-  color: #fff;
+.codeActionBtn.copyFailed {
+  color: var(--accent-red);
 }
 
-.codeActionBtn.applyBtn:hover {
-  background: var(--accent-blue-hover);
+.copyIcon {
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  box-shadow:
+    -3px -3px 0 -1px var(--code-block-header),
+    -3px -3px 0 0 currentColor;
 }
 
+.codeBody {
+  overflow-x: auto;
+  background: var(--code-block-bg);
+}
+
+/* 背景只铺在容器上；清掉 Prism 行内/碎片背景，避免“一行一块灰方格” */
 .codeBody > div {
+  background: transparent !important;
   margin: 0 !important;
   border: none !important;
   border-radius: 0 !important;
+  padding: 12px 14px !important;
+  text-shadow: none !important;
+}
+
+.codeBody code {
+  display: block !important;
+  background: transparent !important;
+  text-shadow: none !important;
+  padding: 0 !important;
+  color: inherit;
+}
+
+.codeBody span {
+  background: transparent !important;
+  text-shadow: none !important;
 }

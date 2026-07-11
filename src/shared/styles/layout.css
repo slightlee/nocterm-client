@@ -32,8 +32,4 @@
   --z-modal-backdrop: 300;
   --z-modal: 400;
   --z-tooltip: 600;
-
-  /* ---- Code Block ---- */
-  --code-block-bg: #f6f8fa;
-  --code-block-text: #24292f;
 }

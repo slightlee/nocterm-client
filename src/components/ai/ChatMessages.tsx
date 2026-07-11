@@ -1,11 +1,8 @@
-import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { useAiStore } from './ai-store';
-import { useTerminalStore } from '../terminal/terminal-store';
 import ToolCallBlock from './ToolCallBlock';
 import type { AiMessage, ToolConfirmAction } from './ai-types';
-import type { ApplyFixStatus } from './ChatMarkdown';
-import { copyToClipboard } from './chat-clipboard';
 import styles from './ChatMessages.module.css';
 
 interface ChatMessagesProps {
@@ -24,16 +21,10 @@ function getTextContent(message: AiMessage): string {
   return message.content.map((p) => ('text' in p ? p.text : '[图片]')).join('');
 }
 
-function MarkdownContent({
-  text,
-  onApplyFix,
-}: {
-  text: string;
-  onApplyFix?: (code: string) => Promise<ApplyFixStatus>;
-}) {
+function MarkdownContent({ text }: { text: string }) {
   return (
     <Suspense fallback={<span className={styles.markdownFallback}>{text}</span>}>
-      <ChatMarkdown text={text} onApplyFix={onApplyFix} />
+      <ChatMarkdown text={text} />
     </Suspense>
   );
 }
@@ -42,11 +33,9 @@ function MarkdownContent({
 const MessageItem = memo(function MessageItem({
   message,
   onToolAction,
-  onApplyFix,
 }: {
   message: AiMessage;
   onToolAction?: (toolCallId: string, action: ToolConfirmAction) => void;
-  onApplyFix?: (code: string) => Promise<ApplyFixStatus>;
 }) {
   const isUser = message.role === 'user';
   const isTool = message.role === 'tool';
@@ -137,7 +126,7 @@ const MessageItem = memo(function MessageItem({
               />
             ) : (
               <div key={`text-${idx}`} className={styles.content}>
-                <MarkdownContent text={item.text} onApplyFix={onApplyFix} />
+                <MarkdownContent text={item.text} />
               </div>
             )
           )
@@ -156,10 +145,7 @@ const MessageItem = memo(function MessageItem({
               ) : isUser ? (
                 <p>{text}</p>
               ) : (
-                <MarkdownContent
-                  text={isStreaming && text ? text + '▌' : text}
-                  onApplyFix={onApplyFix}
-                />
+                <MarkdownContent text={isStreaming && text ? text + '▌' : text} />
               )}
             </div>
           </>
@@ -172,21 +158,8 @@ const MessageItem = memo(function MessageItem({
 /** 消息列表 */
 function ChatMessages({ onToolAction }: ChatMessagesProps) {
   const messages = useAiStore((s) => s.messages);
-  const activeId = useTerminalStore((s) => s.activeId);
   const containerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
-
-  // Apply Fix：当前版本先复制代码，由用户确认后粘贴执行。
-  const handleApplyFix = useCallback(
-    async (code: string): Promise<ApplyFixStatus> => {
-      if (!activeId) {
-        return 'missing-terminal';
-      }
-      const ok = await copyToClipboard(code);
-      return ok ? 'copied' : 'copy-failed';
-    },
-    [activeId]
-  );
 
   // 自动滚到底部：监听 DOM 变化，内容更新时自动滚动
   useEffect(() => {
@@ -226,12 +199,7 @@ function ChatMessages({ onToolAction }: ChatMessagesProps) {
         </div>
       )}
       {messages.map((msg) => (
-        <MessageItem
-          key={msg.id}
-          message={msg}
-          onToolAction={onToolAction}
-          onApplyFix={handleApplyFix}
-        />
+        <MessageItem key={msg.id} message={msg} onToolAction={onToolAction} />
       ))}
       <div ref={bottomRef} />
     </div>
