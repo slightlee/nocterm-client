@@ -2,10 +2,11 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import AppShell from '../layouts/AppShell';
 import AppLoadingFallback from '../shared/components/AppLoadingFallback';
+import { loadMonitorView } from './route-preload';
 
 const ConnectionsView = lazy(() => import('../views/ConnectionsView'));
 const SFTPView = lazy(() => import('../views/SFTPView'));
-const MonitorView = lazy(() => import('../views/MonitorView'));
+const MonitorView = lazy(loadMonitorView);
 const SettingsView = lazy(() => import('../views/SettingsView'));
 
 function withRouteFallback(element: ReactNode) {

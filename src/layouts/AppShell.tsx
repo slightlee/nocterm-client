@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo } from 'react';
+import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../shared/store/useAppStore';
 import { useKeyboard } from '../shared/hooks/useKeyboard';
@@ -11,6 +11,7 @@ import StatusBar from './StatusBar';
 import { ConnectionList } from '../components/connection';
 import TerminalTabs from '../components/terminal/TerminalTabs';
 import { useTerminalBridge } from '../components/terminal/useTerminalBridge';
+import { preloadMonitorView } from '../router/route-preload';
 import styles from './AppShell.module.css';
 
 /** 需要显示 Sidebar 的路由 */
@@ -42,6 +43,21 @@ function AppShell() {
   useAutoCollapse();
   useTerminalBridge();
   const handleTopWindowDrag = useTopWindowDrag();
+
+  useEffect(() => {
+    const idleCallback =
+      'requestIdleCallback' in window
+        ? window.requestIdleCallback(() => preloadMonitorView())
+        : globalThis.setTimeout(() => preloadMonitorView(), 1200);
+
+    return () => {
+      if ('cancelIdleCallback' in window && typeof idleCallback === 'number') {
+        window.cancelIdleCallback(idleCallback);
+        return;
+      }
+      window.clearTimeout(idleCallback);
+    };
+  }, []);
 
   const {
     sidebarCollapsed,

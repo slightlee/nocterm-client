@@ -15,6 +15,10 @@ use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, State};
 
+mod monitor_metrics;
+
+use monitor_metrics::{parse_server_metrics_snapshot, ServerMetrics};
+
 const CREDENTIAL_SERVICE: &str = "nocterm.ssh";
 
 #[derive(Serialize)]
@@ -165,14 +169,6 @@ struct TauriSshTerminalExit {
     terminal_id: String,
     connection_id: String,
     code: Option<i32>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct ServerMetricsSnapshot {
-    connection_id: String,
-    collected_at: u64,
-    raw: String,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -829,23 +825,23 @@ printf '__NOCTERM_CPUINFO__\n'
 grep -m 1 '^model name' /proc/cpuinfo 2>/dev/null || true
 grep -c '^processor' /proc/cpuinfo 2>/dev/null || true
 printf '__NOCTERM_NET1__\n'
-cat /proc/net/dev
+cat /proc/net/dev 2>/dev/null || true
 printf '__NOCTERM_CPU1__\n'
-head -n 1 /proc/stat
+head -n 1 /proc/stat 2>/dev/null || true
 sleep 1
 printf '__NOCTERM_CPU2__\n'
-head -n 1 /proc/stat
+head -n 1 /proc/stat 2>/dev/null || true
 sleep 1
 printf '__NOCTERM_CPU3__\n'
-head -n 1 /proc/stat
+head -n 1 /proc/stat 2>/dev/null || true
 printf '__NOCTERM_MEM__\n'
-cat /proc/meminfo
+cat /proc/meminfo 2>/dev/null || true
 printf '__NOCTERM_LOAD__\n'
-cat /proc/loadavg
+cat /proc/loadavg 2>/dev/null || true
 printf '__NOCTERM_UPTIME__\n'
-cat /proc/uptime
+cat /proc/uptime 2>/dev/null || true
 printf '__NOCTERM_DISK__\n'
-df -P -k /
+df -P -k / 2>/dev/null || true
 printf '__NOCTERM_DISKALL__\n'
 df -PT -k 2>/dev/null || df -P -k 2>/dev/null || true
 printf '__NOCTERM_INODE__\n'
@@ -856,14 +852,11 @@ ps -e --no-headers 2>/dev/null | wc -l
 printf 'threads '
 ps -eLf --no-headers 2>/dev/null | wc -l
 printf '__NOCTERM_NET2__\n'
-cat /proc/net/dev
+cat /proc/net/dev 2>/dev/null || true
 "#;
 
 #[tauri::command]
-fn collect_server_metrics(
-    app: AppHandle,
-    connection_id: String,
-) -> Result<ServerMetricsSnapshot, String> {
+fn collect_server_metrics(app: AppHandle, connection_id: String) -> Result<ServerMetrics, String> {
     let command_id = format!("monitor-{}-{}", now_millis(), std::process::id());
     let (mut cmd, secret_dir) =
         build_ssh_process_command_with_timeout(&app, &command_id, &connection_id, 3)?;
@@ -886,11 +879,9 @@ fn collect_server_metrics(
         ));
     }
 
-    Ok(ServerMetricsSnapshot {
-        connection_id,
-        collected_at: now_millis(),
-        raw: String::from_utf8_lossy(&output.stdout).to_string(),
-    })
+    let collected_at = now_millis();
+    let raw = String::from_utf8_lossy(&output.stdout).to_string();
+    parse_server_metrics_snapshot(connection_id, collected_at, &raw)
 }
 
 fn validate_file_name(name: &str) -> Result<(), String> {

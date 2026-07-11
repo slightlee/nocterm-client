@@ -1,5 +1,6 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useWindowDrag } from '../shared/hooks/useWindowDrag';
+import { preloadMonitorView } from '../router/route-preload';
 import styles from './ActivityBar.module.css';
 
 interface NavItem {
@@ -85,6 +86,8 @@ function ActivityBar() {
             key={item.id}
             className={`${styles.navItem} ${isActive(item.path) ? styles.active : ''}`}
             title={item.title}
+            onFocus={item.id === 'monitor' ? preloadMonitorView : undefined}
+            onMouseEnter={item.id === 'monitor' ? preloadMonitorView : undefined}
             onClick={() => navigate(item.path)}
           >
             {item.icon}
