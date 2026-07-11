@@ -23,8 +23,13 @@ interface TerminalState {
   closeSession: (connectionId: string) => void;
   /** 切换活跃 Tab */
   setActive: (connectionId: string) => void;
-  /** 设置 terminalId（后端返回后调用） */
-  setTerminalId: (connectionId: string, terminalId: string) => void;
+  /** 设置 terminalId（provider 返回后调用；传 null 表示清空传输层绑定） */
+  setTerminalId: (connectionId: string, terminalId: string | null) => void;
+  /**
+   * 重置传输层：清空 terminalId 并设置状态。
+   * 用于重连前、组件卸载后避免「有 terminalId 但 PTY 已死」的假连接态。
+   */
+  resetTransport: (connectionId: string, status?: TerminalSession['wsStatus']) => void;
   /** 更新终端连接状态 */
   setWsStatus: (connectionId: string, status: TerminalSession['wsStatus']) => void;
   /** 更新终端尺寸 */
@@ -155,6 +160,18 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
     set({
       sessions: get().sessions.map((s) =>
         s.connectionId === connectionId ? { ...s, terminalId } : s
+      ),
+    });
+  },
+
+  resetTransport: (connectionId, status = 'closed') => {
+    const current = get().sessions.find((s) => s.connectionId === connectionId);
+    if (!current) return;
+    if (current.terminalId === null && current.wsStatus === status) return;
+
+    set({
+      sessions: get().sessions.map((s) =>
+        s.connectionId === connectionId ? { ...s, terminalId: null, wsStatus: status } : s
       ),
     });
   },
