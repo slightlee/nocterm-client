@@ -1,19 +1,18 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import Markdown from 'react-markdown';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { useAiStore } from './ai-store';
 import { useTerminalStore } from '../terminal/terminal-store';
 import ToolCallBlock from './ToolCallBlock';
 import type { AiMessage, ToolConfirmAction } from './ai-types';
+import type { ApplyFixStatus } from './ChatMarkdown';
+import { copyToClipboard } from './chat-clipboard';
 import styles from './ChatMessages.module.css';
 
 interface ChatMessagesProps {
   onToolAction?: (toolCallId: string, action: ToolConfirmAction) => void;
 }
 
-type ApplyFixStatus = 'copied' | 'missing-terminal' | 'copy-failed';
+const ChatMarkdown = lazy(() => import('./ChatMarkdown'));
 
 /** 格式化时间 */
 function formatTime(ts: number): string {
@@ -25,102 +24,18 @@ function getTextContent(message: AiMessage): string {
   return message.content.map((p) => ('text' in p ? p.text : '[图片]')).join('');
 }
 
-/** 复制文本到剪贴板 */
-async function copyToClipboard(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** 代码块头部（Cursor 风格） */
-function CodeHeader({
-  lang,
-  code,
+function MarkdownContent({
+  text,
   onApplyFix,
 }: {
-  lang: string;
-  code: string;
+  text: string;
   onApplyFix?: (code: string) => Promise<ApplyFixStatus>;
 }) {
-  const [copied, setCopied] = useState(false);
-  const [applyStatus, setApplyStatus] = useState<ApplyFixStatus | null>(null);
-
-  const handleCopy = useCallback(async () => {
-    const ok = await copyToClipboard(code);
-    if (ok) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    }
-  }, [code]);
-
-  const handleApplyFix = useCallback(async () => {
-    if (!onApplyFix) return;
-    const status = await onApplyFix(code);
-    setApplyStatus(status);
-    setTimeout(() => setApplyStatus(null), 1500);
-  }, [code, onApplyFix]);
-
-  const applyLabel =
-    applyStatus === 'copied'
-      ? '✓ 已复制'
-      : applyStatus === 'missing-terminal'
-        ? '先打开终端'
-        : applyStatus === 'copy-failed'
-          ? '复制失败'
-          : '▶ 应用';
-
   return (
-    <div className={styles.codeHeader}>
-      <span className={styles.codeLang}>{lang}</span>
-      <div className={styles.codeActions}>
-        <button
-          className={clsx(styles.codeActionBtn, copied && styles.copied)}
-          onClick={handleCopy}
-        >
-          {copied ? '✓ 已复制' : '📋 复制'}
-        </button>
-        {onApplyFix && (
-          <button
-            className={clsx(styles.codeActionBtn, styles.applyBtn, applyStatus && styles.copied)}
-            onClick={handleApplyFix}
-          >
-            {applyLabel}
-          </button>
-        )}
-      </div>
-    </div>
+    <Suspense fallback={<span className={styles.markdownFallback}>{text}</span>}>
+      <ChatMarkdown text={text} onApplyFix={onApplyFix} />
+    </Suspense>
   );
-}
-
-/** Markdown 代码块渲染器（Cursor 风格） */
-function createMarkdownComponents(onApplyFix?: (code: string) => Promise<ApplyFixStatus>) {
-  return {
-    code({ className, children, ...props }: React.HTMLAttributes<HTMLElement>) {
-      const match = /language-(\w+)/.exec(className ?? '');
-      const codeStr = String(children).replace(/\n$/, '');
-      if (match) {
-        const lang = match[1];
-        return (
-          <div className={styles.codeBlockWrapper}>
-            <CodeHeader lang={lang} code={codeStr} onApplyFix={onApplyFix} />
-            <div className={styles.codeBody}>
-              <SyntaxHighlighter style={oneDark} language={lang} PreTag="div">
-                {codeStr}
-              </SyntaxHighlighter>
-            </div>
-          </div>
-        );
-      }
-      return (
-        <code className={styles.inlineCode} {...props}>
-          {children}
-        </code>
-      );
-    },
-  };
 }
 
 /** 单条消息 */
@@ -142,9 +57,6 @@ const MessageItem = memo(function MessageItem({
   const showTyping = isStreaming && !text && !message.thinking;
   const hasThinking = !!message.thinking;
   const [thinkingOpen, setThinkingOpen] = useState(false);
-
-  // 只在 onApplyFix 变化时重建 components
-  const markdownComponents = createMarkdownComponents(onApplyFix);
 
   // 交错渲染：toolCalls 和 textChunks 按统一 order 排列
   const toolCalls = message.toolCalls ?? [];
@@ -225,7 +137,7 @@ const MessageItem = memo(function MessageItem({
               />
             ) : (
               <div key={`text-${idx}`} className={styles.content}>
-                <Markdown components={markdownComponents}>{item.text}</Markdown>
+                <MarkdownContent text={item.text} onApplyFix={onApplyFix} />
               </div>
             )
           )
@@ -244,9 +156,10 @@ const MessageItem = memo(function MessageItem({
               ) : isUser ? (
                 <p>{text}</p>
               ) : (
-                <Markdown components={markdownComponents}>
-                  {isStreaming && text ? text + '▌' : text}
-                </Markdown>
+                <MarkdownContent
+                  text={isStreaming && text ? text + '▌' : text}
+                  onApplyFix={onApplyFix}
+                />
               )}
             </div>
           </>

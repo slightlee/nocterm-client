@@ -90,6 +90,10 @@
   color: var(--text-primary);
 }
 
+.markdownFallback {
+  white-space: pre-wrap;
+}
+
 .content p {
   margin-bottom: 8px;
 }
