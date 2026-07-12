@@ -127,7 +127,7 @@ function normalizeImportedBackup(value: unknown): ConnectionBackupFile {
   const rawProfiles = Array.isArray(value.profiles) ? value.profiles : [];
   const rawCredentials = Array.isArray(value.credentials) ? value.credentials : [];
 
-  const groups: ConnectionGroup[] = rawGroups.flatMap((item) => {
+  const groups: ConnectionGroup[] = rawGroups.flatMap((item, index) => {
     if (!isRecord(item)) return [];
     const { groupId, groupName, createdAt, updatedAt } = item;
     if (
@@ -138,7 +138,15 @@ function normalizeImportedBackup(value: unknown): ConnectionBackupFile {
     ) {
       return [];
     }
-    return [{ groupId, groupName, createdAt, updatedAt }];
+    return [
+      {
+        groupId,
+        groupName,
+        createdAt,
+        updatedAt,
+        sortOrder: typeof item.sortOrder === 'number' ? item.sortOrder : index,
+      },
+    ];
   });
 
   const profiles: LocalConnectionProfile[] = rawProfiles.flatMap((item) => {
@@ -312,14 +320,25 @@ export async function listLocalConnectionGroups(): Promise<ConnectionGroup[]> {
   if (groups.some((group) => group.groupId === DEFAULT_GROUP_ID)) return groups;
 
   const now = new Date().toISOString();
+  const minSort = groups.reduce<number | null>((min, group) => {
+    if (typeof group.sortOrder !== 'number') return min;
+    return min === null ? group.sortOrder : Math.min(min, group.sortOrder);
+  }, null);
   const defaultGroup: ConnectionGroup = {
     groupId: DEFAULT_GROUP_ID,
     groupName: '默认',
     createdAt: now,
     updatedAt: now,
+    // 默认分组排在最前
+    sortOrder: minSort === null ? 0 : minSort - 1,
   };
   await upsertLocalConnectionGroup(defaultGroup);
-  return [defaultGroup, ...groups];
+  return [defaultGroup, ...groups].sort((a, b) => {
+    const av = typeof a.sortOrder === 'number' ? a.sortOrder : Number.MAX_SAFE_INTEGER;
+    const bv = typeof b.sortOrder === 'number' ? b.sortOrder : Number.MAX_SAFE_INTEGER;
+    if (av !== bv) return av - bv;
+    return a.groupName.localeCompare(b.groupName, 'zh-Hans-CN');
+  });
 }
 
 export async function upsertLocalConnectionGroup(group: ConnectionGroup): Promise<void> {
@@ -496,11 +515,17 @@ export async function moveLocalConnection(
 
 export async function createLocalConnectionGroup(groupName: string): Promise<ConnectionGroup> {
   const now = new Date().toISOString();
+  const groups = await listLocalConnectionGroups();
+  const maxSort = groups.reduce((max, group) => {
+    if (typeof group.sortOrder !== 'number') return max;
+    return Math.max(max, group.sortOrder);
+  }, -1);
   const group: ConnectionGroup = {
     groupId: nextLocalId('group'),
     groupName,
     createdAt: now,
     updatedAt: now,
+    sortOrder: maxSort + 1,
   };
   await upsertLocalConnectionGroup(group);
   return group;
@@ -518,6 +543,8 @@ export async function renameLocalConnectionGroup(
     groupName,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
+    // 重命名保留原排序
+    sortOrder: existing?.sortOrder ?? null,
   });
 }
 

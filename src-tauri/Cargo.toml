@@ -23,3 +23,4 @@ dirs = "6.0"
 tauri-plugin-dialog = "2.7.1"
 tauri-plugin-fs = "2"
 portable-pty = "0.8"
+rusqlite = { version = "0.32", features = ["bundled"] }

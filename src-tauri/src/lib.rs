@@ -1,6 +1,5 @@
 use portable_pty::{native_pty_system, Child as PtyChild, CommandBuilder, MasterPty, PtySize};
-use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::collections::hash_map::DefaultHasher;
 use std::collections::HashMap;
 use std::ffi::OsStr;
@@ -15,8 +14,13 @@ use std::thread;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, State};
 
+mod local_db;
 mod monitor_metrics;
 
+use local_db::{
+    ConnectionGroup, ConnectionProfile, CredentialBinding, DeviceIdentity, LocalDbState,
+    MonitorScopeConfig,
+};
 use monitor_metrics::{parse_server_metrics_snapshot, ServerMetrics};
 
 const CREDENTIAL_SERVICE: &str = "nocterm.ssh";
@@ -169,61 +173,6 @@ struct TauriSshTerminalExit {
     terminal_id: String,
     connection_id: String,
     code: Option<i32>,
-}
-
-#[derive(Serialize, Deserialize, Clone)]
-#[serde(rename_all = "camelCase")]
-struct ConnectionProfile {
-    connection_id: String,
-    connection_name: String,
-    host: String,
-    port: u16,
-    username: String,
-    auth_type: u8,
-    group_id: Option<String>,
-    remark: Option<String>,
-    sync_mode: String,
-    execution_target: String,
-    #[serde(default)]
-    remote_initial_path: Option<String>,
-    #[serde(default)]
-    icon: Option<String>,
-    #[serde(default)]
-    sort_order: Option<f64>,
-    updated_at: u64,
-}
-
-#[derive(Serialize, Deserialize, Clone)]
-#[serde(rename_all = "camelCase")]
-struct ConnectionGroup {
-    group_id: String,
-    group_name: String,
-    created_at: String,
-    updated_at: String,
-}
-
-#[derive(Serialize, Deserialize, Clone)]
-#[serde(rename_all = "camelCase")]
-struct CredentialBinding {
-    connection_id: String,
-    credential_kind: String,
-    credential_status: String,
-    secret_ref: Option<String>,
-    updated_at: u64,
-}
-
-#[derive(Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct DeviceIdentity {
-    device_id: String,
-    sync_mode: String,
-}
-
-#[derive(Default, Serialize, Deserialize, Clone)]
-#[serde(rename_all = "camelCase")]
-struct MonitorScopeConfig {
-    selected_connection_ids: Vec<String>,
-    updated_at: u64,
 }
 
 struct LocalTerminal {
@@ -509,10 +458,8 @@ fn find_connection_profile(
     app: &AppHandle,
     connection_id: &str,
 ) -> Result<ConnectionProfile, String> {
-    let profiles: Vec<ConnectionProfile> = read_json(&profiles_path(app)?)?;
-    profiles
-        .into_iter()
-        .find(|profile| profile.connection_id == connection_id)
+    app.state::<LocalDbState>()
+        .get_profile(connection_id)?
         .ok_or_else(|| "本地连接配置不存在".to_string())
 }
 
@@ -520,10 +467,7 @@ fn find_credential_binding(
     app: &AppHandle,
     connection_id: &str,
 ) -> Result<Option<CredentialBinding>, String> {
-    let bindings: Vec<CredentialBinding> = read_json(&credential_bindings_path(app)?)?;
-    Ok(bindings
-        .into_iter()
-        .find(|binding| binding.connection_id == connection_id))
+    app.state::<LocalDbState>().get_binding(connection_id)
 }
 
 fn ensure_tauri_ssh_credential(
@@ -2307,56 +2251,6 @@ fn sftp_command_failure(action: &str, code: Option<i32>, stderr: String) -> Stri
     }
 }
 
-fn local_store_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|err| format!("获取本地数据目录失败: {err}"))?
-        .join("local-store");
-    fs::create_dir_all(&dir).map_err(|err| format!("创建本地数据目录失败: {err}"))?;
-    Ok(dir)
-}
-
-fn read_json<T>(path: &Path) -> Result<T, String>
-where
-    T: DeserializeOwned + Default,
-{
-    if !path.exists() {
-        return Ok(T::default());
-    }
-    let content = fs::read_to_string(path).map_err(|err| format!("读取本地数据失败: {err}"))?;
-    serde_json::from_str(&content).map_err(|err| format!("解析本地数据失败: {err}"))
-}
-
-fn write_json<T>(path: &Path, value: &T) -> Result<(), String>
-where
-    T: Serialize,
-{
-    let content =
-        serde_json::to_string_pretty(value).map_err(|err| format!("序列化本地数据失败: {err}"))?;
-    fs::write(path, content).map_err(|err| format!("写入本地数据失败: {err}"))
-}
-
-fn profiles_path(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(local_store_dir(app)?.join("connection_profiles.json"))
-}
-
-fn groups_path(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(local_store_dir(app)?.join("connection_groups.json"))
-}
-
-fn credential_bindings_path(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(local_store_dir(app)?.join("credential_bindings.json"))
-}
-
-fn device_identity_path(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(local_store_dir(app)?.join("device_identity.json"))
-}
-
-fn monitor_scope_path(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(local_store_dir(app)?.join("monitor_scope.json"))
-}
-
 fn credential_account(connection_id: &str, credential_kind: &str) -> String {
     format!("{connection_id}:{credential_kind}")
 }
@@ -2373,22 +2267,6 @@ fn ensure_supported_credential_kind(credential_kind: &str) -> Result<(), String>
         "password" | "private_key" | "ssh_agent" => Ok(()),
         _ => Err("不支持的凭据类型".to_string()),
     }
-}
-
-fn upsert_binding(app: &AppHandle, binding: CredentialBinding) -> Result<(), String> {
-    let path = credential_bindings_path(app)?;
-    let mut bindings: Vec<CredentialBinding> = read_json(&path)?;
-    let mut next_binding = binding;
-    next_binding.updated_at = now_millis();
-    if let Some(existing) = bindings
-        .iter_mut()
-        .find(|item| item.connection_id == next_binding.connection_id)
-    {
-        *existing = next_binding;
-    } else {
-        bindings.push(next_binding);
-    }
-    write_json(&path, &bindings)
 }
 
 #[cfg(target_os = "macos")]
@@ -2458,108 +2336,72 @@ fn delete_system_secret(_connection_id: &str, _credential_kind: &str) -> Result<
 }
 
 #[tauri::command]
-fn get_device_identity(app: AppHandle) -> Result<DeviceIdentity, String> {
-    let path = device_identity_path(&app)?;
-    let mut identity: DeviceIdentity = read_json(&path)?;
-    if identity.device_id.is_empty() {
-        identity = DeviceIdentity {
-            device_id: format!("local-{}-{}", now_millis(), std::process::id()),
-            sync_mode: "local_only".to_string(),
-        };
-        write_json(&path, &identity)?;
-    }
-    Ok(identity)
+fn get_device_identity(db: State<LocalDbState>) -> Result<DeviceIdentity, String> {
+    db.get_or_create_device_identity()
 }
 
 #[tauri::command]
-fn list_connection_profiles(app: AppHandle) -> Result<Vec<ConnectionProfile>, String> {
-    read_json(&profiles_path(&app)?)
+fn list_connection_profiles(db: State<LocalDbState>) -> Result<Vec<ConnectionProfile>, String> {
+    db.list_profiles()
 }
 
 #[tauri::command]
-fn upsert_connection_profile(app: AppHandle, profile: ConnectionProfile) -> Result<(), String> {
-    let path = profiles_path(&app)?;
-    let mut profiles: Vec<ConnectionProfile> = read_json(&path)?;
-    let mut next_profile = profile;
-    next_profile.updated_at = now_millis();
-    if let Some(existing) = profiles
-        .iter_mut()
-        .find(|item| item.connection_id == next_profile.connection_id)
-    {
-        *existing = next_profile;
-    } else {
-        profiles.push(next_profile);
-    }
-    write_json(&path, &profiles)
+fn upsert_connection_profile(
+    db: State<LocalDbState>,
+    profile: ConnectionProfile,
+) -> Result<(), String> {
+    db.upsert_profile(profile)
 }
 
 #[tauri::command]
-fn delete_connection_profile(app: AppHandle, connection_id: String) -> Result<(), String> {
-    let path = profiles_path(&app)?;
-    let mut profiles: Vec<ConnectionProfile> = read_json(&path)?;
-    profiles.retain(|profile| profile.connection_id != connection_id);
-    write_json(&path, &profiles)
+fn delete_connection_profile(db: State<LocalDbState>, connection_id: String) -> Result<(), String> {
+    db.delete_profile(&connection_id)
 }
 
 #[tauri::command]
-fn list_connection_groups(app: AppHandle) -> Result<Vec<ConnectionGroup>, String> {
-    read_json(&groups_path(&app)?)
+fn list_connection_groups(db: State<LocalDbState>) -> Result<Vec<ConnectionGroup>, String> {
+    db.list_groups()
 }
 
 #[tauri::command]
-fn upsert_connection_group(app: AppHandle, group: ConnectionGroup) -> Result<(), String> {
-    let path = groups_path(&app)?;
-    let mut groups: Vec<ConnectionGroup> = read_json(&path)?;
-    if let Some(existing) = groups
-        .iter_mut()
-        .find(|item| item.group_id == group.group_id)
-    {
-        *existing = group;
-    } else {
-        groups.push(group);
-    }
-    write_json(&path, &groups)
+fn upsert_connection_group(db: State<LocalDbState>, group: ConnectionGroup) -> Result<(), String> {
+    db.upsert_group(group)
 }
 
 #[tauri::command]
-fn delete_connection_group(app: AppHandle, group_id: String) -> Result<(), String> {
-    let path = groups_path(&app)?;
-    let mut groups: Vec<ConnectionGroup> = read_json(&path)?;
-    groups.retain(|group| group.group_id != group_id);
-    write_json(&path, &groups)
+fn delete_connection_group(db: State<LocalDbState>, group_id: String) -> Result<(), String> {
+    db.delete_group(&group_id)
 }
 
 #[tauri::command]
-fn get_monitor_scope_config(app: AppHandle) -> Result<MonitorScopeConfig, String> {
-    read_json(&monitor_scope_path(&app)?)
+fn get_monitor_scope_config(db: State<LocalDbState>) -> Result<MonitorScopeConfig, String> {
+    db.get_monitor_scope()
 }
 
 #[tauri::command]
 fn save_monitor_scope_config(
-    app: AppHandle,
+    db: State<LocalDbState>,
     selected_connection_ids: Vec<String>,
 ) -> Result<MonitorScopeConfig, String> {
-    let config = MonitorScopeConfig {
-        selected_connection_ids,
-        updated_at: now_millis(),
-    };
-    write_json(&monitor_scope_path(&app)?, &config)?;
-    Ok(config)
+    db.save_monitor_scope(selected_connection_ids)
 }
 
 #[tauri::command]
-fn list_credential_bindings(app: AppHandle) -> Result<Vec<CredentialBinding>, String> {
-    read_json(&credential_bindings_path(&app)?)
+fn list_credential_bindings(db: State<LocalDbState>) -> Result<Vec<CredentialBinding>, String> {
+    db.list_bindings()
 }
 
 #[tauri::command]
-fn upsert_credential_binding(app: AppHandle, binding: CredentialBinding) -> Result<(), String> {
-    upsert_binding(&app, binding)
+fn upsert_credential_binding(
+    db: State<LocalDbState>,
+    binding: CredentialBinding,
+) -> Result<(), String> {
+    db.upsert_binding(binding)
 }
 
 #[tauri::command]
 fn upsert_credential_secret(
-    app: AppHandle,
+    db: State<LocalDbState>,
     connection_id: String,
     credential_kind: String,
     secret: String,
@@ -2583,19 +2425,16 @@ fn upsert_credential_secret(
         secret_ref: Some(credential_secret_ref(&connection_id, &credential_kind)),
         updated_at: now_millis(),
     };
-    upsert_binding(&app, binding.clone())?;
+    db.upsert_binding(binding.clone())?;
     Ok(binding)
 }
 
 #[tauri::command]
-fn delete_credential_binding(app: AppHandle, connection_id: String) -> Result<(), String> {
+fn delete_credential_binding(db: State<LocalDbState>, connection_id: String) -> Result<(), String> {
     for credential_kind in ["password", "private_key", "ssh_agent"] {
         let _ = delete_system_secret(&connection_id, credential_kind);
     }
-    let path = credential_bindings_path(&app)?;
-    let mut bindings: Vec<CredentialBinding> = read_json(&path)?;
-    bindings.retain(|binding| binding.connection_id != connection_id);
-    write_json(&path, &bindings)
+    db.delete_binding(&connection_id)
 }
 
 fn default_shell() -> String {
@@ -3027,6 +2866,11 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .setup(|app| {
+            let db = LocalDbState::open(app.handle())?;
+            app.manage(db);
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             greet,
             get_app_info,

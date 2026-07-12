@@ -75,6 +75,8 @@ export interface ConnectionGroup {
   groupName: string;
   createdAt: string;
   updatedAt: string;
+  /** 分组列表排序权重，越小越靠前 */
+  sortOrder?: number | null;
 }
 
 /** 本机连接配置，不保存密码、私钥或 passphrase */

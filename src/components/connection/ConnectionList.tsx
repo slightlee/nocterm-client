@@ -26,19 +26,21 @@ import { on, off } from '../../shared/utils/event-bus';
 import { OPEN_NEW_CONNECTION_EVENT } from '../../shared/utils/app-events';
 import styles from './ConnectionList.module.css';
 
-/** 按后端分组信息组织连接列表 */
+/** 按分组信息组织连接列表（分组顺序使用 sortOrder） */
 function groupConnections(
   connections: ServerConnection[],
-  groups: { groupId: string; groupName: string }[]
+  groups: { groupId: string; groupName: string; sortOrder?: number | null }[]
 ): ConnectionGroupView[] {
   const groupMap = new Map<string, ConnectionGroupView>();
+  const groupSortMap = new Map<string, number>();
 
-  for (const group of groups) {
+  for (const [index, group] of groups.entries()) {
     groupMap.set(group.groupId, {
       groupId: group.groupId,
       groupName: group.groupName,
       connections: [],
     });
+    groupSortMap.set(group.groupId, typeof group.sortOrder === 'number' ? group.sortOrder : index);
   }
 
   for (const connection of connections) {
@@ -46,6 +48,8 @@ function groupConnections(
     const groupName = connection.groupName || UNGROUPED_NAME;
     if (!groupMap.has(groupId)) {
       groupMap.set(groupId, { groupId, groupName, connections: [] });
+      // 未登记分组（含未分组）排在已配置分组之后
+      groupSortMap.set(groupId, Number.MAX_SAFE_INTEGER - (groupId === UNGROUPED_ID ? 0 : 1));
     }
     groupMap.get(groupId)!.connections.push(connection);
   }
@@ -62,7 +66,13 @@ function groupConnections(
         )
         .map(({ connection }) => connection),
     }))
-    .filter((group) => group.connections.length > 0 || group.groupId !== UNGROUPED_ID);
+    .filter((group) => group.connections.length > 0 || group.groupId !== UNGROUPED_ID)
+    .sort((a, b) => {
+      const av = groupSortMap.get(a.groupId) ?? Number.MAX_SAFE_INTEGER;
+      const bv = groupSortMap.get(b.groupId) ?? Number.MAX_SAFE_INTEGER;
+      if (av !== bv) return av - bv;
+      return a.groupName.localeCompare(b.groupName, 'zh-Hans-CN');
+    });
 }
 
 function getNextGroupName(groups: { groupName: string }[]) {
