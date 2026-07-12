@@ -87,6 +87,6 @@ svg {
 
 /* Selection */
 ::selection {
-  background: rgb(88 166 255 / 30%);
+  background: var(--accent-blue-soft);
   color: inherit;
 }

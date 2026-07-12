@@ -16,7 +16,7 @@
   place-items: center;
   border-radius: 8px;
   background: var(--accent-blue);
-  color: #fff;
+  color: var(--text-on-accent);
   font-size: 15px;
   font-weight: 700;
 }

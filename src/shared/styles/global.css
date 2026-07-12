@@ -1,6 +1,12 @@
 /* ========================================
  * Nocterm Global Styles
  * Import this in main.tsx to bootstrap all styles
+ *
+ * 颜色相关入口顺序（勿调换）：
+ *   tokens.css    → 原始色板
+ *   variables.css → 语义变量（组件只依赖这一层）
+ *   layout / reset → 尺寸与基础元素
+ * 详见 tokens.css / variables.css 文件头约定。
  * ======================================== */
 
 @import url('./tokens.css');

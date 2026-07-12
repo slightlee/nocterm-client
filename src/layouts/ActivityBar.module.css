@@ -79,11 +79,11 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #dadada, #8b8179);
+  background: linear-gradient(135deg, var(--bg-tertiary), var(--text-tertiary));
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #fff;
+  color: var(--text-on-accent);
   font-weight: 700;
   font-size: 14px;
   position: relative;

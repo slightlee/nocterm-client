@@ -1,6 +1,9 @@
 import { useRef, useCallback, type WheelEvent } from 'react';
 import { useTerminalStore } from './terminal-store';
+import { useConnectionStore } from '../connection/connection-store';
 import { useAppStore } from '../../shared/store/useAppStore';
+import { emit } from '../../shared/utils/event-bus';
+import { OPEN_NEW_CONNECTION_EVENT } from '../../shared/utils/app-events';
 import { TerminalTabBar, TerminalWorkspace } from './TerminalTabsComponents';
 import {
   EXTRA_LOCAL_CONNECTION_ID_PREFIX,
@@ -26,6 +29,7 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
   const setActive = useTerminalStore((s) => s.setActive);
   const openLocalSession = useTerminalStore((s) => s.openLocalSession);
   const setWsStatus = useTerminalStore((s) => s.setWsStatus);
+  const hasConnections = useConnectionStore((s) => s.connections.length > 0);
 
   const runtimeRef = useRef(createTerminalSessionRuntime());
   const runtime = runtimeRef.current;
@@ -83,6 +87,14 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
     openLocalSession(PRIMARY_LOCAL_CONNECTION_ID, '本地终端');
   }, [openLocalSession, setActive]);
 
+  const handleNewConnection = useCallback(() => {
+    const { sidebarCollapsed, toggleSidebar } = useAppStore.getState();
+    if (sidebarCollapsed) {
+      toggleSidebar();
+    }
+    emit(OPEN_NEW_CONNECTION_EVENT);
+  }, []);
+
   const handleTabWheel = useCallback((event: WheelEvent<HTMLDivElement>) => {
     if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
     event.currentTarget.scrollLeft += event.deltaY;
@@ -113,6 +125,9 @@ function TerminalTabs({ isVisible = true }: TerminalTabsProps) {
         sessions={sessions}
         activeId={activeId}
         isVisible={isVisible}
+        hasConnections={hasConnections}
+        onOpenLocalTerminal={handleOpenLocalTerminal}
+        onNewConnection={handleNewConnection}
         onActivate={setActive}
         onReconnect={handleReconnect}
         onTerminalRef={handleTerminalRef}

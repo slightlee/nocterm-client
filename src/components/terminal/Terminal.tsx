@@ -40,11 +40,13 @@ function readCssVariable(styles: CSSStyleDeclaration, name: string, fallback: st
 
 function resolveXtermTheme(container: HTMLElement): ITheme {
   const styles = getComputedStyle(container);
-  const foreground = readCssVariable(styles, '--term-text', '#24292f');
-  const background = readCssVariable(styles, '--term', '#ffffff');
-  const cursor = readCssVariable(styles, '--term-blue', '#0969da');
-  const selectionBackground =
-    document.documentElement.dataset.theme === 'dark' ? '#334155' : '#ddf4ff';
+  const foreground = readCssVariable(styles, '--term-text', '');
+  const background = readCssVariable(styles, '--term', '');
+  const cursor = readCssVariable(styles, '--term-blue', '');
+  const selectionBackground = readCssVariable(styles, '--term-selection', '');
+  const red = readCssVariable(styles, '--term-red', '');
+  const green = readCssVariable(styles, '--term-green', '');
+  const yellow = readCssVariable(styles, '--term-yellow', '');
 
   return {
     background,
@@ -52,14 +54,14 @@ function resolveXtermTheme(container: HTMLElement): ITheme {
     cursor,
     selectionBackground,
     selectionForeground: foreground,
-    black: '#0f172a',
-    red: readCssVariable(styles, '--term-red', '#d1242f'),
-    green: readCssVariable(styles, '--term-green', '#14823b'),
-    yellow: readCssVariable(styles, '--term-yellow', '#9a6700'),
+    black: readCssVariable(styles, '--text-primary', foreground),
+    red,
+    green,
+    yellow,
     blue: cursor,
-    brightRed: readCssVariable(styles, '--term-red', '#d1242f'),
-    brightGreen: readCssVariable(styles, '--term-green', '#14823b'),
-    brightYellow: readCssVariable(styles, '--term-yellow', '#9a6700'),
+    brightRed: red,
+    brightGreen: green,
+    brightYellow: yellow,
     brightBlue: cursor,
   };
 }

@@ -14,14 +14,12 @@
   font-size: 11px;
   font-weight: 600;
   line-height: 1;
-  color: var(--ds-text-1);
+  color: var(--text-primary);
   white-space: nowrap;
-  background: rgb(248 250 252 / 88%);
-  border: 1px solid rgb(15 23 42 / 10%);
+  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
+  border: 1px solid var(--border-primary);
   border-radius: 5px;
-  box-shadow:
-    0 2px 8px rgb(15 23 42 / 10%),
-    inset 0 1px 0 rgb(255 255 255 / 75%);
+  box-shadow: var(--shadow-md);
   backdrop-filter: blur(8px);
   cursor: pointer;
   transition:
@@ -30,12 +28,13 @@
 }
 
 .floatingBtn:hover {
-  background: rgb(241 245 249 / 94%);
-  border-color: rgb(15 23 42 / 16%);
+  background: var(--bg-hover);
+  border-color: var(--border-primary);
+  color: var(--text-primary);
 }
 
 .floatingBtn:active {
-  background: rgb(226 232 240 / 94%);
+  background: var(--bg-active);
 }
 
 .mark {
@@ -43,28 +42,6 @@
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
-  color: var(--ds-text-3);
+  color: var(--text-tertiary);
   letter-spacing: 0;
-}
-
-[data-theme='dark'] .floatingBtn {
-  color: #f3f4f6;
-  background: rgb(31 35 40 / 90%);
-  border-color: rgb(255 255 255 / 10%);
-  box-shadow:
-    0 2px 8px rgb(0 0 0 / 24%),
-    inset 0 1px 0 rgb(255 255 255 / 8%);
-}
-
-[data-theme='dark'] .floatingBtn:hover {
-  background: rgb(43 49 58 / 94%);
-  border-color: rgb(255 255 255 / 16%);
-}
-
-[data-theme='dark'] .floatingBtn:active {
-  background: rgb(25 29 35 / 94%);
-}
-
-[data-theme='dark'] .mark {
-  color: #9ca3af;
 }

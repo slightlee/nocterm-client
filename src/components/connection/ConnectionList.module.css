@@ -253,6 +253,7 @@
   box-shadow: var(--shadow-lg);
   padding: 4px;
   z-index: 100;
+  color: var(--text-primary);
 }
 
 .backupMenuHeader {
@@ -281,7 +282,7 @@
 }
 
 .backupMenuItem:hover {
-  background: var(--bg-tertiary);
+  background: var(--bg-hover);
 }
 
 .backupMenuItem:disabled {
@@ -313,6 +314,7 @@
   box-shadow: var(--shadow-lg);
   padding: 4px;
   z-index: 200;
+  color: var(--text-primary);
 }
 
 .contextMenuItem {
@@ -334,7 +336,7 @@
 }
 
 .contextMenuItem:hover {
-  background: var(--bg-tertiary);
+  background: var(--bg-hover);
 }
 
 .contextMenuItem svg {

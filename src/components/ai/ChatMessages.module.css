@@ -23,7 +23,7 @@
 
 .msg.error .content {
   background: var(--accent-red-soft);
-  border: 1px solid rgb(248 81 73 / 30%);
+  border: 1px solid color-mix(in srgb, var(--accent-red) 32%, var(--border-primary));
   border-radius: var(--radius-md);
   padding: 10px 14px;
   color: var(--accent-red);
@@ -55,7 +55,7 @@
 
 .avatarAi {
   background: linear-gradient(135deg, var(--ai-start), var(--ai-end));
-  color: #fff;
+  color: var(--text-on-accent);
 }
 
 .avatarUser {

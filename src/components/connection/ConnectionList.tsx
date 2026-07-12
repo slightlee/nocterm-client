@@ -22,6 +22,8 @@ import {
   activateExistingTerminalSession,
   activateTerminalSessionForConnection,
 } from '../terminal/terminal-session-activation';
+import { on, off } from '../../shared/utils/event-bus';
+import { OPEN_NEW_CONNECTION_EVENT } from '../../shared/utils/app-events';
 import styles from './ConnectionList.module.css';
 
 /** 按后端分组信息组织连接列表 */
@@ -289,6 +291,13 @@ function ConnectionList({ mode = 'terminal' }: ConnectionListProps) {
     setModalOpen(true);
   }, []);
 
+  // 终端空态等入口可通过 event-bus 打开新建连接弹窗
+  useEffect(() => {
+    const openNewConnection = () => handleNew();
+    on(OPEN_NEW_CONNECTION_EVENT, openNewConnection);
+    return () => off(OPEN_NEW_CONNECTION_EVENT, openNewConnection);
+  }, [handleNew]);
+
   const handleDelete = useCallback(
     async (conn: ServerConnection) => {
       try {
@@ -494,7 +503,7 @@ function ConnectionList({ mode = 'terminal' }: ConnectionListProps) {
               <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
             </svg>
             <span className={styles.emptyText}>暂无连接</span>
-            <span className={styles.emptyHint}>点击 + 按钮添加第一个连接</span>
+            <span className={styles.emptyHint}>点击右上角 +，或从中间空态添加远程服务器</span>
           </div>
         ) : (
           visibleGroups.map((group) => (

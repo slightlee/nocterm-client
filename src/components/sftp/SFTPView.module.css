@@ -22,6 +22,7 @@
   border-bottom: 1px solid var(--term-border);
 }
 
+/* 与连接页 TerminalTabs 折叠按钮保持同一套颜色（避免 .on 态偏深） */
 .panelToggle,
 .paneAction {
   width: 34px;
@@ -36,13 +37,19 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  overflow: visible;
   box-shadow: none;
+  opacity: 1;
   flex: none;
 }
 
 .panelToggle:hover,
 .panelToggle.on,
-.panelToggle.on:hover,
+.panelToggle.on:hover {
+  background: transparent;
+  color: var(--text-tertiary);
+}
+
 .paneAction:hover {
   background: var(--bg-tertiary);
   color: var(--text-primary);
@@ -279,7 +286,7 @@
 
 .headerButton span {
   width: 10px;
-  color: #8a98ad;
+  color: var(--text-tertiary);
   font-weight: 800;
   opacity: 0.58;
 }
@@ -326,13 +333,13 @@
 }
 
 .paneNotice-error {
-  border-color: rgb(239 68 68 / 18%);
-  background: rgb(239 68 68 / 4%);
+  border-color: color-mix(in srgb, var(--accent-red) 28%, var(--border-primary));
+  background: var(--accent-red-soft);
 }
 
 .paneNotice-info {
-  border-color: rgb(59 130 246 / 18%);
-  background: rgb(59 130 246 / 4%);
+  border-color: color-mix(in srgb, var(--accent-blue) 28%, var(--border-primary));
+  background: var(--accent-blue-soft);
 }
 
 .noticeIcon {
@@ -350,12 +357,12 @@
 
 .paneNotice-error .noticeIcon {
   color: var(--accent-red);
-  background: rgb(239 68 68 / 10%);
+  background: var(--accent-red-soft);
 }
 
 .paneNotice-info .noticeIcon {
   color: var(--accent-blue);
-  background: rgb(59 130 246 / 10%);
+  background: var(--accent-blue-soft);
 }
 
 .noticeContent {
@@ -383,7 +390,7 @@
   padding: 0 12px;
   width: 100%;
   border: 0;
-  border-bottom: 1px solid #f0f3f7;
+  border-bottom: 1px solid var(--border-secondary);
   background: transparent;
   color: var(--text-secondary);
   font-size: 14px;
@@ -392,11 +399,11 @@
 }
 
 .fileRow:hover {
-  background: #f6f9fd;
+  background: var(--bg-hover);
 }
 
 .fileRow.selected {
-  background: #edf4ff;
+  background: var(--accent-blue-soft);
 }
 
 .fileRow:focus-visible,
@@ -433,9 +440,9 @@
 }
 
 .fileIcon-folder {
-  color: #93a6c8;
+  color: var(--accent-blue);
   stroke: currentColor;
-  fill: #f3f7fd;
+  fill: var(--accent-blue-soft);
   opacity: 1;
 }
 
@@ -488,8 +495,8 @@
 }
 
 .fileRow:hover .fileIcon-folder {
-  color: #8298bd;
-  fill: #edf4ff;
+  color: var(--accent-blue-hover);
+  fill: var(--accent-blue-soft);
 }
 
 .fileRow.selected .directoryName,
@@ -579,7 +586,7 @@
   position: absolute;
   inset: 0;
   z-index: var(--z-modal);
-  background: rgb(15 23 42 / 16%);
+  background: var(--overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -592,9 +599,7 @@
   border: 1px solid var(--border-primary);
   border-radius: 8px;
   background: var(--bg-elevated);
-  box-shadow:
-    0 18px 42px rgb(15 23 42 / 14%),
-    0 3px 10px rgb(15 23 42 / 10%);
+  box-shadow: var(--shadow-lg);
 }
 
 .confirmDialog h3 {
@@ -638,12 +643,12 @@
 
 .primaryButton {
   background: var(--accent-blue) !important;
-  color: white !important;
+  color: var(--text-on-accent) !important;
 }
 
 .dangerButton {
   background: var(--accent-red) !important;
-  color: white !important;
+  color: var(--text-on-accent) !important;
 }
 
 .toastStack {
@@ -664,9 +669,7 @@
   border-radius: 8px;
   background: var(--bg-elevated);
   color: var(--text-secondary);
-  box-shadow:
-    0 12px 28px rgb(15 23 42 / 10%),
-    0 2px 8px rgb(15 23 42 / 8%);
+  box-shadow: var(--shadow-lg);
   font-size: 12px;
   line-height: 1.5;
 }

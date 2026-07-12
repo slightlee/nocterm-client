@@ -111,7 +111,7 @@
   border: 1px solid var(--border-primary);
   border-radius: var(--radius-md);
   background: var(--bg-primary);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
+  box-shadow: var(--shadow-sm);
   overflow: visible;
 }
 
@@ -297,7 +297,7 @@
   border: 1px solid var(--border-primary);
   border-radius: var(--radius-md);
   background: var(--bg-primary);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
+  box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
 
@@ -315,7 +315,7 @@
   border-radius: 16px;
   flex: 0 0 auto;
   object-fit: contain;
-  box-shadow: 0 8px 18px rgb(15 23 42 / 10%);
+  box-shadow: var(--shadow-primary);
 }
 
 .aboutCopy {

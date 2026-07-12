@@ -7,7 +7,7 @@
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgb(248 250 252 / 52%);
+  background: var(--overlay);
   z-index: var(--z-modal-backdrop);
   animation: fade-in var(--dur-normal) var(--ease-out);
 }
@@ -166,7 +166,7 @@
 }
 
 .fieldNotice {
-  color: var(--accent-amber, #d97706);
+  color: var(--accent-orange);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -584,7 +584,7 @@
   border-radius: var(--radius-md);
   border: none;
   background: var(--accent-blue);
-  color: #fff;
+  color: var(--text-on-accent);
   font-size: 13px;
   font-weight: 700;
   padding: 0 20px;

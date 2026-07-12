@@ -103,7 +103,7 @@
   font-weight: 600;
 }
 
-/* More options button */
+/* More options button — 默认可见，非 hover 才显示的隐式设计 */
 .moreBtn {
   width: 24px;
   height: 24px;
@@ -111,22 +111,38 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background var(--dur-fast);
+  opacity: 0.72;
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast),
+    opacity var(--dur-fast);
 }
 
-.moreBtn:hover {
-  background: var(--bg-tertiary);
+.groupHeader:hover .moreBtn,
+.moreBtn:hover,
+.moreBtn:focus-visible {
+  opacity: 1;
   color: var(--text-primary);
+}
+
+.moreBtn:hover,
+.moreBtn:focus-visible {
+  background: var(--bg-tertiary);
 }
 
 .moreBtn svg {
   width: 16px;
   height: 16px;
+  fill: currentColor;
+  stroke: none;
+}
+
+.moreBtn svg circle {
   fill: currentColor;
 }
 
@@ -146,6 +162,7 @@
   box-shadow: var(--shadow-lg);
   padding: 4px;
   z-index: 100;
+  color: var(--text-primary);
 }
 
 .menuItem {
@@ -167,7 +184,7 @@
 }
 
 .menuItem:hover {
-  background: var(--bg-tertiary);
+  background: var(--bg-hover);
 }
 
 .menuItem svg {

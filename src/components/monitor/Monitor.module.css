@@ -855,8 +855,8 @@
 }
 
 .tonePurple {
-  background: #f3e8ff;
-  color: #8b5cf6;
+  background: var(--icon-bg-purple);
+  color: var(--accent-purple);
 }
 
 .toneNeutral {
@@ -917,7 +917,7 @@
   position: fixed;
   inset: 0;
   z-index: var(--z-modal-backdrop);
-  background: rgb(248 250 252 / 52%);
+  background: var(--overlay);
 }
 
 .scopeModal {
@@ -1179,7 +1179,7 @@
   justify-content: center;
   border: 1.5px solid var(--text-tertiary);
   border-radius: 5px;
-  color: #fff;
+  color: var(--text-on-accent);
   background: var(--bg-primary);
   flex: none;
   cursor: pointer;
@@ -1290,7 +1290,7 @@
 .scopePrimary {
   border: 0;
   background: var(--accent-blue);
-  color: #fff;
+  color: var(--text-on-accent);
   box-shadow: var(--shadow-primary);
 }
 

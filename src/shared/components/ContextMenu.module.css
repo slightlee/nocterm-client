@@ -8,11 +8,10 @@
   background: var(--bg-elevated);
   border: 1px solid var(--border-primary);
   border-radius: 8px;
-  box-shadow:
-    0 10px 28px rgb(15 23 42 / 10%),
-    0 2px 8px rgb(15 23 42 / 8%);
+  box-shadow: var(--shadow-lg);
   padding: 5px;
   z-index: var(--z-dropdown);
+  color: var(--text-primary);
   animation: fade-in 0.12s var(--ease-out);
 }
 

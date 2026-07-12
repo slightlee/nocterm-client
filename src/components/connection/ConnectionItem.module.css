@@ -94,8 +94,8 @@
 }
 
 .iconContainer.purple {
-  background: #f3e8ff;
-  color: #8b5cf6;
+  background: var(--icon-bg-purple);
+  color: var(--accent-purple);
 }
 
 /* Loading state */

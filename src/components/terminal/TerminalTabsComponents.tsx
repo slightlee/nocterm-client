@@ -101,21 +101,23 @@ export function TerminalTabBar({
 
       <div className={styles.remoteTabViewport} data-no-window-drag="true" onWheel={onTabWheel}>
         <div className={styles.remoteTabTrack}>
-          <button
-            className={`${styles.localTerminalButton} ${
-              activeId === primaryLocalSession?.connectionId ? styles.localTerminalActive : ''
-            }`}
-            title={primaryLocalSession ? '切换本地终端' : '打开本地终端'}
-            data-no-window-drag="true"
-            onClick={onOpenLocalTerminal}
-          >
-            {primaryLocalSession && <TerminalStatusDot status={primaryLocalSession.wsStatus} />}
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <polyline points="4 17 10 11 4 5" />
-              <line x1="12" y1="19" x2="20" y2="19" />
-            </svg>
-            <span>{primaryLocalSession ? '本地终端' : '打开本地终端'}</span>
-            {primaryLocalSession && (
+          {/* 仅在主本地会话存在时显示为 tab；关闭后不再退回「打开本地终端」占位。
+              冷启动走空态；再开本地走右侧 +。 */}
+          {primaryLocalSession && (
+            <button
+              className={`${styles.localTerminalButton} ${
+                activeId === primaryLocalSession.connectionId ? styles.localTerminalActive : ''
+              }`}
+              title="切换本地终端"
+              data-no-window-drag="true"
+              onClick={onOpenLocalTerminal}
+            >
+              <TerminalStatusDot status={primaryLocalSession.wsStatus} />
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <polyline points="4 17 10 11 4 5" />
+                <line x1="12" y1="19" x2="20" y2="19" />
+              </svg>
+              <span>本地终端</span>
               <span
                 className={styles.tabClose}
                 title="关闭本地终端"
@@ -126,8 +128,8 @@ export function TerminalTabBar({
               >
                 ×
               </span>
-            )}
-          </button>
+            </button>
+          )}
 
           {tabSessions.map((session) => {
             const isProd = session.kind !== 'local' && /prod|生产/i.test(session.connectionName);
@@ -187,6 +189,9 @@ interface TerminalWorkspaceProps {
   sessions: TerminalSession[];
   activeId: string | null;
   isVisible: boolean;
+  hasConnections: boolean;
+  onOpenLocalTerminal: () => void;
+  onNewConnection: () => void;
   onActivate: (connectionId: string) => void;
   onReconnect: (connectionId: string) => void;
   onTerminalRef: (connectionId: string, handle: TerminalHandle | null) => void;
@@ -277,12 +282,20 @@ export function TerminalWorkspace({
   sessions,
   activeId,
   isVisible,
+  hasConnections,
+  onOpenLocalTerminal,
+  onNewConnection,
   onActivate,
   onReconnect,
   onTerminalRef,
   onSend,
   onResize,
 }: TerminalWorkspaceProps) {
+  const emptyTitle = hasConnections ? '还没有打开的终端' : '开始第一个会话';
+  const emptyDesc = hasConnections
+    ? '从左侧双击连接打开远程终端，或先在本机打开一个 Shell。'
+    : '打开本地终端即可使用，也可以先添加一台远程服务器。';
+
   return (
     <div className={styles.terminalArea}>
       {sessions.length === 0 ? (
@@ -298,8 +311,23 @@ export function TerminalWorkspace({
             <polyline points="6 9 10 13 6 17" />
             <line x1="14" y1="17" x2="18" y2="17" />
           </svg>
-          <div className={styles.emptyTitle}>暂无终端</div>
-          <div className={styles.emptyDesc}>从左侧连接远程服务器，或打开本地终端开始会话。</div>
+          <div className={styles.emptyTitle}>{emptyTitle}</div>
+          <div className={styles.emptyDesc}>{emptyDesc}</div>
+          <div className={styles.emptyActions}>
+            <button type="button" className={styles.emptyPrimaryBtn} onClick={onOpenLocalTerminal}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <polyline points="4 17 10 11 4 5" />
+                <line x1="12" y1="19" x2="20" y2="19" />
+              </svg>
+              打开本地终端
+            </button>
+            <button type="button" className={styles.emptySecondaryBtn} onClick={onNewConnection}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              新建远程连接
+            </button>
+          </div>
         </div>
       ) : (
         sessions.map((session) => (

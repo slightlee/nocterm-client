@@ -204,10 +204,11 @@
   color: var(--term-text);
 }
 
+/* 与 .tab.active 保持一致：背景 + 阴影，不用强调色描边 */
 .localTerminalActive {
-  background: var(--bg-primary);
+  background: var(--term);
   color: var(--term-text);
-  border-color: var(--accent-green);
+  box-shadow: var(--shadow-sm);
 }
 
 .localTerminalButton svg {
@@ -346,17 +347,84 @@
 }
 
 .emptyTitle {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
-  color: var(--text-secondary);
-  margin-bottom: 6px;
+  color: var(--text-primary);
+  margin-bottom: 8px;
 }
 
 .emptyDesc {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-tertiary);
-  max-width: 280px;
-  line-height: 1.5;
+  max-width: 320px;
+  line-height: 1.55;
+  margin-bottom: 20px;
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* 与主界面 chrome 一致：不用实心蓝（蓝留给弹窗「保存」等提交动作） */
+.emptyPrimaryBtn,
+.emptySecondaryBtn {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.emptyPrimaryBtn {
+  border: 1px solid var(--term-border);
+  background: var(--term-panel);
+  color: var(--term-text);
+  box-shadow: var(--shadow-sm);
+}
+
+.emptyPrimaryBtn:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.emptyPrimaryBtn:active {
+  background: var(--bg-active);
+}
+
+.emptySecondaryBtn {
+  border: 1px solid var(--border-primary);
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.emptySecondaryBtn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  border-color: var(--border-primary);
+}
+
+.emptyPrimaryBtn svg,
+.emptySecondaryBtn svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  flex-shrink: 0;
 }
 
 @keyframes terminal-spin {
@@ -368,10 +436,10 @@
 .reconnectBtn {
   flex: none;
   padding: 4px 14px;
-  border: 1px solid rgb(255 255 255 / 40%);
+  border: 1px solid var(--border-primary);
   border-radius: var(--radius-sm);
-  background: rgb(255 255 255 / 15%);
-  color: #fff;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -379,7 +447,7 @@
 }
 
 .reconnectBtn:hover {
-  background: rgb(255 255 255 / 25%);
+  background: var(--bg-hover);
 }
 
 /* ---- Error Fallback ---- */

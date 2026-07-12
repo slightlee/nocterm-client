@@ -27,7 +27,7 @@
   justify-content: center;
   font-weight: 800;
   font-size: 12px;
-  color: #fff;
+  color: var(--text-on-accent);
   background: linear-gradient(135deg, var(--ai-start), var(--ai-end));
   flex-shrink: 0;
   -webkit-app-region: no-drag;
