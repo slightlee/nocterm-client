@@ -1,7 +1,8 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useAiStore } from './ai-store';
 import { useTerminalStore } from '../terminal/terminal-store';
 import { chatStream } from './ai-api';
+import { aiStreamRuntime } from './ai-stream-runtime';
 import { resolveToolResultReporterClient } from './tool-result-reporter-client';
 import { executeInTerminal } from '../terminal/terminal-execution-bridge';
 import { resolveTerminalEnvironment } from '../terminal/terminal-environment';
@@ -75,6 +76,7 @@ function normalizeStreamChunk(chunk: AiStreamChunk): AiStreamChunk {
   };
 }
 
+/** 只读解析当前终端上下文，不修改 active tab。 */
 function getActiveTerminalSnapshot(): TerminalSession | undefined {
   const terminalState = useTerminalStore.getState();
   const activeById = terminalState.sessions.find(
@@ -83,32 +85,26 @@ function getActiveTerminalSnapshot(): TerminalSession | undefined {
   if (activeById) return activeById;
 
   const activeSessions = terminalState.sessions.filter((session) => session.active);
-  if (activeSessions.length !== 1) return undefined;
+  return activeSessions.length === 1 ? activeSessions[0] : undefined;
+}
 
-  terminalState.setActive(activeSessions[0].connectionId);
-  return activeSessions[0];
+function isClientTerminalTool(tc: ToolCall): boolean {
+  return (
+    tc.name === 'execute_command' &&
+    !!tc.executionTarget &&
+    CLIENT_TERMINAL_TARGETS.has(tc.executionTarget)
+  );
 }
 
 /**
  * AI 对话核心 hook — 封装流式消息收发、工具调用确认等逻辑。
- * 从 AIPanel 中抽取，保持组件只关注布局。
+ * 流与工具执行状态放在 aiStreamRuntime，避免面板卸载后无法 abort。
  */
 export function useAiChat() {
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const injectedToolCallsRef = useRef<Set<string>>(new Set());
-  const activeToolExecutionsRef = useRef<Map<string, AbortController>>(new Map());
-  // 保存当前流式上下文，供 handleToolAction 闭包访问
-  const streamCtxRef = useRef<{
-    aiMessageId: string;
-    toolCalls: ToolCall[];
-    sessionId?: string;
-  } | null>(null);
-
   const isStreaming = useAiStore((s) => s.isStreaming);
   const activeSessionId = useAiStore((s) => s.activeSessionId);
   const model = useAiStore((s) => s.model);
 
-  // 读取当前终端连接信息（用于自动注入上下文）
   const terminalActiveId = useTerminalStore((s) => s.activeId);
   const terminalSessions = useTerminalStore((s) => s.sessions);
   const activeTerminal =
@@ -122,54 +118,37 @@ export function useAiChat() {
   const setStreaming = useAiStore((s) => s.setStreaming);
   const addSession = useAiStore((s) => s.addSession);
   const initSession = useAiStore((s) => s.initSession);
+  const ensureSessionBound = useAiStore((s) => s.ensureSessionBound);
 
-  /** 统一清理流式上下文 */
-  const clearStreamCtx = useCallback(() => {
-    streamCtxRef.current = null;
-    abortControllerRef.current = null;
+  // 面板卸载时中止流与工具，避免孤儿 SSE。
+  useEffect(() => {
+    return () => {
+      aiStreamRuntime.abortActive({ finalize: true, reason: 'unmount' });
+    };
   }, []);
 
-  /** 停止当前流式输出 */
   const handleStop = useCallback(() => {
-    abortControllerRef.current?.abort();
+    aiStreamRuntime.abortActive({ finalize: true, reason: 'stop' });
   }, []);
 
-  /** 用户主动停止后的收尾逻辑 */
-  const handleStreamAbort = useCallback(() => {
-    const ctx = streamCtxRef.current;
-    activeToolExecutionsRef.current.forEach((controller) => controller.abort());
-    activeToolExecutionsRef.current.clear();
-    clearStreamCtx();
-    if (ctx) {
-      const toolCalls = ctx.toolCalls.map((toolCall) =>
-        toolCall.status === 'pending' || toolCall.status === 'running'
-          ? { ...toolCall, status: 'cancelled' as const }
-          : toolCall
-      );
-      updateMessage(ctx.aiMessageId, { status: 'done', toolCalls });
-    }
-    setStreaming(false);
-  }, [clearStreamCtx, updateMessage, setStreaming]);
-
-  /** 将流式错误写入消息并停止 */
   const handleStreamError = useCallback(
     (aiMessageId: string, errorMsg: string) => {
-      clearStreamCtx();
+      aiStreamRuntime.setContext(null);
       updateMessage(aiMessageId, {
         status: 'error',
         content: [{ type: 'text', text: errorMsg }],
       });
       setStreaming(false);
     },
-    [clearStreamCtx, updateMessage, setStreaming]
+    [updateMessage, setStreaming]
   );
 
   const executeClientTerminalTool = useCallback(
     async (tc: ToolCall, sessionId: string, aiMessageId: string, toolCalls: ToolCall[]) => {
       const actionId = tc.toolCallId ?? tc.id;
-      if (injectedToolCallsRef.current.has(actionId)) return;
-      if (!tc.executionTarget || !CLIENT_TERMINAL_TARGETS.has(tc.executionTarget)) return;
-      if (tc.name !== 'execute_command') return;
+      if (aiStreamRuntime.isToolInjected(actionId)) return;
+      if (!isClientTerminalTool(tc)) return;
+
       const command = extractCommand(tc.arguments);
       if (!command || !tc.targetConnectionId) {
         throw new Error('客户端执行缺少命令或连接上下文');
@@ -184,16 +163,16 @@ export function useAiChat() {
         throw new Error('工具目标终端已不存在或已切换');
       }
 
-      injectedToolCallsRef.current.add(actionId);
+      aiStreamRuntime.markToolInjected(actionId);
       const resultReporterClient = resolveToolResultReporterClient();
       const executionAbortController = new AbortController();
-      activeToolExecutionsRef.current.set(actionId, executionAbortController);
+      aiStreamRuntime.trackToolExecution(actionId, executionAbortController);
       try {
         const result = await executeInTerminal({
           toolCallId: actionId,
           connectionId: tc.targetConnectionId,
           terminalId: tc.targetTerminalId,
-          executionTarget: tc.executionTarget,
+          executionTarget: tc.executionTarget!,
           command,
           signal: executionAbortController.signal,
         });
@@ -229,7 +208,7 @@ export function useAiChat() {
         if (err instanceof Error && err.name === 'AbortError') {
           return;
         }
-        injectedToolCallsRef.current.delete(actionId);
+        aiStreamRuntime.unmarkToolInjected(actionId);
         if (tc.status === 'cancelled') return;
         const message = err instanceof Error ? err.message : String(err);
         tc.status = 'error';
@@ -244,17 +223,26 @@ export function useAiChat() {
           })
           .catch(() => {});
       } finally {
-        activeToolExecutionsRef.current.delete(actionId);
+        aiStreamRuntime.untrackToolExecution(actionId);
       }
     },
     [updateMessage]
+  );
+
+  const startClientTerminalTool = useCallback(
+    (tc: ToolCall, sessionId: string, aiMessageId: string, toolCalls: ToolCall[]) => {
+      if (!isClientTerminalTool(tc)) return;
+      if (tc.status === 'cancelled' || tc.status === 'rejected') return;
+      executeClientTerminalTool(tc, sessionId, aiMessageId, toolCalls).catch(() => {});
+    },
+    [executeClientTerminalTool]
   );
 
   /** 处理工具审批（用户点击 Allow / Reject） */
   const handleToolAction = useCallback(
     (toolCallId: string, action: ToolConfirmAction) => {
       const state = useAiStore.getState();
-      const streamCtx = streamCtxRef.current;
+      const streamCtx = aiStreamRuntime.getContext();
       let aiMessageId = streamCtx?.aiMessageId;
       let toolCalls = streamCtx?.toolCalls;
       const sessionId = streamCtx?.sessionId ?? state.activeSessionId ?? undefined;
@@ -280,18 +268,16 @@ export function useAiChat() {
         return;
       }
 
-      // 更新本地状态
       if (action === 'approve') {
         tc.status = 'running';
       } else if (action === 'cancel') {
         tc.status = 'cancelled';
-        activeToolExecutionsRef.current.get(actionId)?.abort();
+        aiStreamRuntime.abortToolExecution(actionId);
       } else {
         tc.status = 'rejected';
       }
       updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
 
-      // 提交工具动作
       const resultReporterClient = resolveToolResultReporterClient();
       resultReporterClient
         .postAction({
@@ -299,20 +285,20 @@ export function useAiChat() {
           toolCallId: actionId,
           action,
         })
-        .then(() => {})
+        .then(() => {
+          // 批准成功后由客户端直接执行，不依赖后续 SSE tool_status。
+          if (action === 'approve' && aiMessageId && toolCalls && tc) {
+            startClientTerminalTool(tc, sessionId, aiMessageId, toolCalls);
+          }
+        })
         .catch((err: Error) => {
           if (tc.status === 'cancelled') {
             return;
           }
-          // API 调用失败，回退状态
           tc.status = 'error';
           tc.result = `工具请求失败: ${err.message}`;
           updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
-          if (
-            action === 'approve' &&
-            tc.executionTarget &&
-            CLIENT_TERMINAL_TARGETS.has(tc.executionTarget)
-          ) {
+          if (action === 'approve' && isClientTerminalTool(tc)) {
             resultReporterClient
               .postResult({
                 sessionId,
@@ -324,7 +310,7 @@ export function useAiChat() {
           }
         });
     },
-    [updateMessage]
+    [startClientTerminalTool, updateMessage]
   );
 
   /** 发送消息并启动流式接收 */
@@ -333,10 +319,8 @@ export function useAiChat() {
       if (useAiStore.getState().isStreaming) return;
 
       const sessionId = activeSessionId || undefined;
-      const abortController = new AbortController();
-      abortControllerRef.current = abortController;
+      const abortController = aiStreamRuntime.beginStream();
 
-      // 用户消息
       const userMessage: AiMessage = {
         id: crypto.randomUUID(),
         role: 'user',
@@ -346,7 +330,6 @@ export function useAiChat() {
       };
       addMessage(userMessage);
 
-      // AI 回复占位
       const aiMessageId = crypto.randomUUID();
       const aiMessage: AiMessage = {
         id: aiMessageId,
@@ -362,15 +345,14 @@ export function useAiChat() {
       let fullThinking = '';
       let orderIdx = 0;
       const toolCalls: ToolCall[] = [];
-      streamCtxRef.current = { aiMessageId, toolCalls, sessionId };
+      aiStreamRuntime.setContext({ aiMessageId, toolCalls, sessionId });
 
-      /** 流完成时的收尾逻辑 */
       const onDone = (doneSessionId?: string) => {
-        const resolvedSessionId = doneSessionId ?? streamCtxRef.current?.sessionId;
+        const ctx = aiStreamRuntime.getContext();
+        const resolvedSessionId = doneSessionId ?? ctx?.sessionId;
         updateMessage(aiMessageId, { status: 'done' });
         setStreaming(false);
 
-        // 首次对话创建会话
         if (!sessionId && resolvedSessionId) {
           addSession({
             sessionId: resolvedSessionId,
@@ -380,16 +362,18 @@ export function useAiChat() {
             updatedAt: new Date().toISOString(),
           });
           initSession(resolvedSessionId);
-          if (streamCtxRef.current) {
-            streamCtxRef.current.sessionId = resolvedSessionId;
+          if (ctx) {
+            ctx.sessionId = resolvedSessionId;
           }
         }
-        clearStreamCtx();
+        // 保留 streamCtx 到工具执行完成前也可，但 done 后清空引用的 abort；
+        // tool 审批可能依赖 messages 中的 toolCalls，streamCtx 仅作加速路径。
+        aiStreamRuntime.setContext(ctx ? { ...ctx, sessionId: resolvedSessionId } : null);
+        // 流结束后不再持有 AbortController。
       };
 
       const requestTerminal = getActiveTerminalSnapshot();
 
-      // 自动注入连接上下文（有终端连接时）
       const context = requestTerminal
         ? {
             connectionId: requestTerminal.connectionId,
@@ -413,11 +397,20 @@ export function useAiChat() {
           context,
         },
         (rawChunk: AiStreamChunk) => {
-          const chunk = normalizeStreamChunk(rawChunk);
+          // 已被替换/中止的流：忽略迟到 chunk。
+          if (aiStreamRuntime.getAbortSignal() !== abortController.signal) {
+            return;
+          }
 
-          // 后端在每个 chunk 都带 sessionId，新会话时用它更新 ref
-          if (chunk.sessionId && streamCtxRef.current && !streamCtxRef.current.sessionId) {
-            streamCtxRef.current.sessionId = chunk.sessionId;
+          const chunk = normalizeStreamChunk(rawChunk);
+          const streamCtx = aiStreamRuntime.getContext();
+
+          if (chunk.sessionId && streamCtx) {
+            if (!streamCtx.sessionId) {
+              streamCtx.sessionId = chunk.sessionId;
+            }
+            // 尽早绑定会话：中途点「新建」后仍能把半截回复缓存到该 session 下回看。
+            ensureSessionBound(chunk.sessionId, text);
           }
 
           if (chunk.type === 'thinking' && chunk.content) {
@@ -460,6 +453,14 @@ export function useAiChat() {
             };
             toolCalls.push(tc);
             updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
+
+            // auto-approve：客户端目标立即执行，不单等 tool_status。
+            if (!requiresApproval) {
+              const currentSessionId = streamCtx?.sessionId ?? sessionId;
+              if (currentSessionId) {
+                startClientTerminalTool(tc, currentSessionId, aiMessageId, toolCalls);
+              }
+            }
           } else if (chunk.type === 'tool_status' && chunk.toolCallId) {
             const tc = toolCalls.find(
               (t) => t.toolCallId === chunk.toolCallId || t.id === chunk.toolCallId
@@ -467,11 +468,9 @@ export function useAiChat() {
             if (tc && chunk.status) {
               tc.status = chunk.status;
               updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
-              const currentSessionId = streamCtxRef.current?.sessionId;
+              const currentSessionId = streamCtx?.sessionId ?? sessionId;
               if (chunk.status === 'running' && currentSessionId) {
-                executeClientTerminalTool(tc, currentSessionId, aiMessageId, toolCalls).catch(
-                  () => {}
-                );
+                startClientTerminalTool(tc, currentSessionId, aiMessageId, toolCalls);
               }
             }
           } else if (chunk.type === 'tool_output' && chunk.toolCallId) {
@@ -484,7 +483,6 @@ export function useAiChat() {
               updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
             }
           } else if (chunk.type === 'tool_result' && chunk.toolCallId) {
-            // 根据 toolCallId 匹配工具调用
             const tc = toolCalls.find(
               (t) => t.toolCallId === chunk.toolCallId || t.id === chunk.toolCallId
             );
@@ -509,17 +507,28 @@ export function useAiChat() {
         abortController.signal
       )
         .then(() => {
-          // 流正常结束但没收到 done 事件
-          if (useAiStore.getState().isStreaming) {
+          if (
+            aiStreamRuntime.getAbortSignal() === abortController.signal &&
+            useAiStore.getState().isStreaming
+          ) {
             onDone();
           }
         })
         .catch((err: Error) => {
           if (err.name === 'AbortError') {
-            handleStreamAbort();
+            // 被新流替换：忽略；用户停止/切会话：runtime 已 finalize。
+            const currentSignal = aiStreamRuntime.getAbortSignal();
+            if (currentSignal && currentSignal !== abortController.signal) {
+              return;
+            }
+            if (useAiStore.getState().isStreaming) {
+              aiStreamRuntime.abortActive({ finalize: true, reason: 'stop' });
+            }
             return;
           }
-          handleStreamError(aiMessageId, err.message || '请求失败');
+          if (aiStreamRuntime.getAbortSignal() === abortController.signal) {
+            handleStreamError(aiMessageId, err.message || '请求失败');
+          }
         });
     },
     [
@@ -530,10 +539,9 @@ export function useAiChat() {
       setStreaming,
       addSession,
       initSession,
-      clearStreamCtx,
+      ensureSessionBound,
       handleStreamError,
-      handleStreamAbort,
-      executeClientTerminalTool,
+      startClientTerminalTool,
     ]
   );
 
@@ -544,7 +552,6 @@ export function useAiChat() {
     isStreaming,
     activeSessionId,
     model,
-    // 当前连接上下文（供 ContextBanner 展示）
     activeConnection: activeTerminal
       ? {
           connectionId: activeTerminal.connectionId,

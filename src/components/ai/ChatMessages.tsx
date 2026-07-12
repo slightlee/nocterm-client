@@ -158,6 +158,7 @@ const MessageItem = memo(function MessageItem({
 /** 消息列表 */
 function ChatMessages({ onToolAction }: ChatMessagesProps) {
   const messages = useAiStore((s) => s.messages);
+  const sessionDetailError = useAiStore((s) => s.sessionDetailError);
   const containerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -192,10 +193,16 @@ function ChatMessages({ onToolAction }: ChatMessagesProps) {
 
   return (
     <div ref={containerRef} className={styles.container}>
-      {messages.length === 0 && (
+      {messages.length === 0 && !sessionDetailError && (
         <div className={styles.empty}>
           <div className={styles.emptyIcon}>✦</div>
           <div className={styles.emptyText}>向 Nocterm 提问</div>
+        </div>
+      )}
+      {messages.length === 0 && sessionDetailError && (
+        <div className={styles.empty}>
+          <div className={styles.emptyIcon}>⚠</div>
+          <div className={styles.emptyText}>{sessionDetailError}</div>
         </div>
       )}
       {messages.map((msg) => (
