@@ -8,9 +8,7 @@ export type Theme = 'light' | 'dark' | 'system';
 interface AppState {
   // Appearance
   theme: Theme;
-  terminalFont: string;
   setTheme: (theme: Theme) => void;
-  setTerminalFont: (terminalFont: string) => void;
 
   // Panel collapse
   sidebarCollapsed: boolean;
@@ -30,9 +28,7 @@ export const useAppStore = create<AppState>()(
     (set) => ({
       // Appearance
       theme: 'system',
-      terminalFont: 'SF Mono',
       setTheme: (theme) => set({ theme }),
-      setTerminalFont: (terminalFont) => set({ terminalFont }),
 
       // Panel collapse
       sidebarCollapsed: false,
@@ -50,7 +46,6 @@ export const useAppStore = create<AppState>()(
       name: 'app-storage',
       partialize: (state) => ({
         theme: state.theme,
-        terminalFont: state.terminalFont,
         sidebarCollapsed: state.sidebarCollapsed,
         aiPanelCollapsed: state.aiPanelCollapsed,
         sidebarWidth: state.sidebarWidth,

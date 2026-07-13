@@ -33,7 +33,7 @@ interface Category {
 }
 
 const CATEGORIES: Category[] = [
-  { id: 'appearance', name: '外观', desc: '主题、终端字体' },
+  { id: 'appearance', name: '外观', desc: '主题显示' },
   { id: 'ai', name: 'AI 与模型', desc: '平台模型与自定义端点' },
   { id: 'about', name: '关于', desc: '产品、版本' },
 ];
@@ -973,8 +973,6 @@ function SettingsView() {
   const [activeCategory, setActiveCategory] = useState<CategoryId>('appearance');
   const theme = useAppStore((state) => state.theme);
   const setTheme = useAppStore((state) => state.setTheme);
-  const terminalFont = useAppStore((state) => state.terminalFont);
-  const setTerminalFont = useAppStore((state) => state.setTerminalFont);
   const meta = CATEGORY_META[activeCategory];
 
   return (
@@ -1010,18 +1008,6 @@ function SettingsView() {
           <SettingSection>
             <SettingRow name="主题" desc="设置应用界面的明暗模式。">
               <ThemeSegment value={theme} onChange={setTheme} />
-            </SettingRow>
-            <SettingRow name="终端字体" desc="设置终端会话内容使用的等宽字体。">
-              <SelectControl
-                value={terminalFont}
-                ariaLabel="终端字体"
-                onChange={setTerminalFont}
-                options={[
-                  { value: 'SF Mono', label: 'SF Mono' },
-                  { value: 'JetBrains Mono', label: 'JetBrains Mono' },
-                  { value: 'Fira Code', label: 'Fira Code' },
-                ]}
-              />
             </SettingRow>
           </SettingSection>
         )}
