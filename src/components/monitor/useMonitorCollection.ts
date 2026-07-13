@@ -13,6 +13,10 @@ const MONITOR_REFRESH_SECONDS = DEFAULT_MONITOR_SETTINGS.refreshSeconds;
 const MONITOR_FAILURE_RETRY_SECONDS = DEFAULT_MONITOR_SETTINGS.failureRetrySeconds;
 const MONITOR_COLLECT_CONCURRENCY = DEFAULT_MONITOR_SETTINGS.collectConcurrency;
 const MONITOR_INITIAL_COLLECT_DELAY = DEFAULT_MONITOR_SETTINGS.initialCollectDelayMs;
+const MONITOR_COLLECT_STAGGER_MS = DEFAULT_MONITOR_SETTINGS.collectStaggerMs;
+const MONITOR_IDLE_COLLECT_TIMEOUT = 2_000;
+
+type IdleHandle = number;
 
 function getLatestCollectedAt(collections: Record<string, MetricCollectionState>) {
   return Object.values(collections).reduce((latest, state) => {
@@ -51,14 +55,22 @@ export function getNextRefreshSecondsLeft(lastCollectedAt: number, lastFailedAt:
   return Math.max(getRefreshSecondsLeft(lastCollectedAt), getRetrySecondsLeft(lastFailedAt));
 }
 
+function wait(ms: number) {
+  return new Promise<void>((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
+}
+
 interface UseMonitorCollectionOptions {
   collectableConnections: ServerConnection[];
   scopeInitialized: boolean;
+  autoCollectEnabled?: boolean;
 }
 
 export function useMonitorCollection({
   collectableConnections,
   scopeInitialized,
+  autoCollectEnabled = true,
 }: UseMonitorCollectionOptions) {
   const initialMetricCollections = useMemo(() => readMetricsCache(), []);
   const [metricCollections, setMetricCollections] =
@@ -70,9 +82,26 @@ export function useMonitorCollection({
   const [refreshing, setRefreshing] = useState(false);
   const collectingRef = useRef(false);
   const initialCollectTimerRef = useRef<number | null>(null);
+  const idleCollectHandleRef = useRef<IdleHandle | null>(null);
+  const disposedRef = useRef(false);
+
+  useEffect(() => {
+    disposedRef.current = false;
+    return () => {
+      disposedRef.current = true;
+      if (initialCollectTimerRef.current !== null) {
+        window.clearTimeout(initialCollectTimerRef.current);
+        initialCollectTimerRef.current = null;
+      }
+      if (idleCollectHandleRef.current !== null && 'cancelIdleCallback' in window) {
+        window.cancelIdleCallback(idleCollectHandleRef.current);
+        idleCollectHandleRef.current = null;
+      }
+    };
+  }, []);
 
   const runCollection = useCallback(async () => {
-    if (collectingRef.current) return;
+    if (collectingRef.current || disposedRef.current) return;
 
     collectingRef.current = true;
     setRefreshing(true);
@@ -81,21 +110,23 @@ export function useMonitorCollection({
     try {
       if (!isMonitorMetricsAvailable() || collectableConnections.length === 0) return;
 
-      setMetricCollections((current) => {
-        const next = { ...current };
-        for (const connection of collectableConnections) {
-          const connectionId = connection.connectionId;
-          next[connectionId] = { ...next[connectionId], collecting: true };
-        }
-        return next;
-      });
-
       for (
         let index = 0;
         index < collectableConnections.length;
         index += MONITOR_COLLECT_CONCURRENCY
       ) {
+        if (disposedRef.current) break;
+
         const batch = collectableConnections.slice(index, index + MONITOR_COLLECT_CONCURRENCY);
+        setMetricCollections((current) => {
+          const next = { ...current };
+          for (const connection of batch) {
+            const connectionId = connection.connectionId;
+            next[connectionId] = { ...next[connectionId], collecting: true };
+          }
+          return next;
+        });
+
         const results = await Promise.all(
           batch.map(async (connection) => {
             const connectionId = connection.connectionId;
@@ -107,6 +138,7 @@ export function useMonitorCollection({
             }
           })
         );
+        if (disposedRef.current) break;
         hasSuccessfulResult ||= results.some((result) => 'data' in result);
 
         setMetricCollections((current) => {
@@ -130,20 +162,28 @@ export function useMonitorCollection({
           scheduleMetricsCacheWrite(next);
           return next;
         });
+
+        if (index + MONITOR_COLLECT_CONCURRENCY < collectableConnections.length) {
+          await wait(MONITOR_COLLECT_STAGGER_MS);
+        }
       }
     } finally {
-      if (!hasSuccessfulResult) {
-        setLastFailedAt(Date.now());
-      } else {
-        setLastFailedAt(0);
-      }
       collectingRef.current = false;
-      setRefreshing(false);
+      if (!disposedRef.current) {
+        if (!hasSuccessfulResult) {
+          setLastFailedAt(Date.now());
+        } else {
+          setLastFailedAt(0);
+        }
+        setRefreshing(false);
+      }
     }
   }, [collectableConnections]);
 
   useEffect(() => {
+    if (!autoCollectEnabled) return;
     if (!scopeInitialized || collectableConnections.length === 0) return;
+
     const needsCollection = hasPendingCollection(collectableConnections, metricCollections);
     if (!needsCollection && getNextRefreshSecondsLeft(lastCollectedAt, lastFailedAt) > 0) return;
 
@@ -153,6 +193,16 @@ export function useMonitorCollection({
 
     initialCollectTimerRef.current = window.setTimeout(() => {
       initialCollectTimerRef.current = null;
+      if ('requestIdleCallback' in window) {
+        idleCollectHandleRef.current = window.requestIdleCallback(
+          () => {
+            idleCollectHandleRef.current = null;
+            void runCollection();
+          },
+          { timeout: MONITOR_IDLE_COLLECT_TIMEOUT }
+        );
+        return;
+      }
       void runCollection();
     }, MONITOR_INITIAL_COLLECT_DELAY);
 
@@ -161,10 +211,15 @@ export function useMonitorCollection({
         window.clearTimeout(initialCollectTimerRef.current);
         initialCollectTimerRef.current = null;
       }
+      if (idleCollectHandleRef.current !== null && 'cancelIdleCallback' in window) {
+        window.cancelIdleCallback(idleCollectHandleRef.current);
+        idleCollectHandleRef.current = null;
+      }
     };
   }, [
     collectableConnections,
     collectableConnections.length,
+    autoCollectEnabled,
     lastCollectedAt,
     lastFailedAt,
     metricCollections,

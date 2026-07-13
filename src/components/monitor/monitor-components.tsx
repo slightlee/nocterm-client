@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { getConnectionIconOption } from '../connection/connection-icons';
 import {
@@ -150,17 +150,46 @@ function MetricBar({ metric, offline }: { metric: Metric; offline: boolean }) {
   );
 }
 
-export function ServerCard({
-  server,
-  selected,
-  onSelect,
-  onDetails,
-}: {
+interface ServerCardProps {
   server: MonitorServer;
   selected: boolean;
   onSelect: () => void;
   onDetails: () => void;
-}) {
+}
+
+function isSameMetric(left: Metric, right: Metric) {
+  return (
+    left.label === right.label &&
+    left.value === right.value &&
+    left.suffix === right.suffix &&
+    left.tone === right.tone
+  );
+}
+
+function isSameMetrics(left: Metric[], right: Metric[]) {
+  return (
+    left.length === right.length &&
+    left.every((metric, index) => isSameMetric(metric, right[index]))
+  );
+}
+
+function isSameServerCardProps(prev: ServerCardProps, next: ServerCardProps) {
+  return (
+    prev.selected === next.selected &&
+    prev.server.id === next.server.id &&
+    prev.server.name === next.server.name &&
+    prev.server.host === next.server.host &&
+    prev.server.icon === next.server.icon &&
+    prev.server.status === next.server.status &&
+    prev.server.alert === next.server.alert &&
+    prev.server.lastSeen === next.server.lastSeen &&
+    prev.server.uptime === next.server.uptime &&
+    prev.server.metricsReady === next.server.metricsReady &&
+    isSameMetrics(prev.server.metrics, next.server.metrics)
+  );
+}
+
+function ServerCardComponent({ server, selected, onSelect, onDetails }: ServerCardProps) {
   const meta = statusMeta[server.status];
   const iconOption = getConnectionIconOption(server.icon);
   const isOffline = server.status === 'offline';
@@ -223,6 +252,8 @@ export function ServerCard({
     </article>
   );
 }
+
+export const ServerCard = memo(ServerCardComponent, isSameServerCardProps);
 
 function DetailRow({ label, value }: { label: string; value?: string }) {
   return (
@@ -319,11 +350,13 @@ export function RefreshCountdown({
   lastCollectedAt,
   lastFailedAt,
   refreshing,
+  autoRefreshEnabled = true,
   onDue,
 }: {
   lastCollectedAt: number;
   lastFailedAt: number;
   refreshing: boolean;
+  autoRefreshEnabled?: boolean;
   onDue: () => void;
 }) {
   const [secondsLeft, setSecondsLeft] = useState(() =>
@@ -340,7 +373,7 @@ export function RefreshCountdown({
       const nextSecondsLeft = getNextRefreshSecondsLeft(lastCollectedAt, lastFailedAt);
       setSecondsLeft((current) => (current === nextSecondsLeft ? current : nextSecondsLeft));
 
-      if (!refreshing && nextSecondsLeft <= 0) {
+      if (autoRefreshEnabled && !refreshing && nextSecondsLeft <= 0) {
         void onDueRef.current();
       }
     };
@@ -348,14 +381,16 @@ export function RefreshCountdown({
     tick();
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
-  }, [lastCollectedAt, lastFailedAt, refreshing]);
+  }, [autoRefreshEnabled, lastCollectedAt, lastFailedAt, refreshing]);
 
   if (refreshing) return <b>刷新中</b>;
+  if (lastCollectedAt <= 0 && lastFailedAt <= 0) return <b>未刷新</b>;
+  if (!autoRefreshEnabled && secondsLeft <= 0) return <b>可刷新</b>;
 
   return (
     <>
       <b>{secondsLeft}s</b>
-      <span>后刷新</span>
+      <span>{autoRefreshEnabled ? '后刷新' : '后可刷新'}</span>
     </>
   );
 }
@@ -535,9 +570,12 @@ export function MonitorScopeModal({
     if (!nextOpen) onClose();
   };
 
-  const handleSave = async () => {
-    await onSave(draftIds);
+  const handleSave = () => {
+    const selectedIds = [...draftIds];
     onClose();
+    window.setTimeout(() => {
+      void Promise.resolve(onSave(selectedIds)).catch(() => undefined);
+    }, 0);
   };
 
   return (
@@ -684,11 +722,7 @@ export function MonitorScopeModal({
             </span>
             <div>
               <Dialog.Close className={styles.scopeGhost}>取消</Dialog.Close>
-              <button
-                className={styles.scopePrimary}
-                type="button"
-                onClick={() => void handleSave()}
-              >
+              <button className={styles.scopePrimary} type="button" onClick={handleSave}>
                 保存
               </button>
             </div>

@@ -29,8 +29,9 @@ export const DEFAULT_TERMINAL_EXECUTION = {
 export const DEFAULT_MONITOR_SETTINGS = {
   refreshSeconds: 60,
   failureRetrySeconds: 30,
-  collectConcurrency: 2,
-  initialCollectDelayMs: 900,
+  collectConcurrency: 1,
+  initialCollectDelayMs: 1500,
+  collectStaggerMs: 1500,
   metricsCacheMaxAgeMs: 10 * 60 * 1000,
 } as const;
 

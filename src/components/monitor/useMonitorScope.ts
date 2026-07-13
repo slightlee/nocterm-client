@@ -7,12 +7,18 @@ interface UseMonitorScopeOptions {
   loading: boolean;
 }
 
+function isSameSelection(left: string[] | null, right: string[]) {
+  if (!left || left.length !== right.length) return false;
+  return left.every((id, index) => id === right[index]);
+}
+
 export function useMonitorScope({ connections, loading }: UseMonitorScopeOptions) {
   const [scopeSelection, setScopeSelection] = useState<string[]>([]);
   const [scopeInitialized, setScopeInitialized] = useState(false);
   const [scopeConfigLoaded, setScopeConfigLoaded] = useState(false);
   const [persistedScopeSelection, setPersistedScopeSelection] = useState<string[] | null>(null);
   const previousConnectionIdsRef = useRef<string[] | null>(null);
+  const lastSavedSelectionRef = useRef<string[] | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -20,7 +26,9 @@ export function useMonitorScope({ connections, loading }: UseMonitorScopeOptions
     readMonitorScopeConfig()
       .then((config) => {
         if (cancelled) return;
-        setPersistedScopeSelection(config?.selectedConnectionIds ?? null);
+        const selectedIds = config?.selectedConnectionIds ?? null;
+        setPersistedScopeSelection(selectedIds);
+        lastSavedSelectionRef.current = selectedIds;
       })
       .catch(() => {
         if (cancelled) return;
@@ -56,7 +64,7 @@ export function useMonitorScope({ connections, loading }: UseMonitorScopeOptions
         if (persistedScopeSelection) {
           return persistedScopeSelection.filter((id) => connectionIdSet.has(id));
         }
-        return connectionIds;
+        return [];
       }
 
       const previousConnectionIds = previousConnectionIdsRef.current ?? [];
@@ -86,11 +94,15 @@ export function useMonitorScope({ connections, loading }: UseMonitorScopeOptions
 
   useEffect(() => {
     if (!scopeConfigLoaded || !scopeInitialized || loading) return;
+    if (isSameSelection(lastSavedSelectionRef.current, scopeSelection)) return;
+
+    lastSavedSelectionRef.current = scopeSelection;
     void saveMonitorScopeConfig(scopeSelection);
   }, [loading, scopeConfigLoaded, scopeInitialized, scopeSelection]);
 
   const saveScopeSelection = useCallback(async (selectedIds: string[]) => {
     setScopeSelection(selectedIds);
+    lastSavedSelectionRef.current = selectedIds;
     await saveMonitorScopeConfig(selectedIds);
   }, []);
 

@@ -23,6 +23,19 @@ import {
 } from '../components/monitor/monitor-components';
 import styles from '../components/monitor/Monitor.module.css';
 
+function buildHeaderStats(servers: ReturnType<typeof toMonitorServer>[]) {
+  return {
+    onlineCount: servers.filter(
+      (server) =>
+        server.status === 'online' || server.status === 'warning' || server.status === 'risk'
+    ).length,
+    warningCount: servers.filter(
+      (server) => server.status === 'warning' || server.status === 'risk'
+    ).length,
+    offlineCount: servers.filter((server) => server.status === 'offline').length,
+  };
+}
+
 function MonitorView() {
   const { connections, groups, loading, loadError, loadConnections } = useConnectionStore();
   const [scopeModalOpen, setScopeModalOpen] = useState(false);
@@ -64,7 +77,10 @@ function MonitorView() {
         ),
     [connections, metricCollections, scopeSelection]
   );
-  const summaryItems = useMemo(() => buildSummaryItems(servers), [servers]);
+  const liveSummaryItems = useMemo(() => buildSummaryItems(servers), [servers]);
+  const liveHeaderStats = useMemo(() => buildHeaderStats(servers), [servers]);
+  const [summaryItems, setSummaryItems] = useState(liveSummaryItems);
+  const [headerStats, setHeaderStats] = useState(liveHeaderStats);
   const groupFilterOptions = useMemo(
     () =>
       Array.from(new Set(servers.map((server) => server.env)))
@@ -111,14 +127,11 @@ function MonitorView() {
     }
   }, [groupFilter, groupFilterOptions]);
 
-  const onlineCount = servers.filter(
-    (server) =>
-      server.status === 'online' || server.status === 'warning' || server.status === 'risk'
-  ).length;
-  const warningCount = servers.filter(
-    (server) => server.status === 'warning' || server.status === 'risk'
-  ).length;
-  const offlineCount = servers.filter((server) => server.status === 'offline').length;
+  useEffect(() => {
+    if (refreshing) return;
+    setSummaryItems(liveSummaryItems);
+    setHeaderStats(liveHeaderStats);
+  }, [liveHeaderStats, liveSummaryItems, refreshing]);
 
   return (
     <main className={styles.monitorView}>
@@ -131,15 +144,15 @@ function MonitorView() {
             </span>
             <span className={styles.headerMeta}>
               <StatusDot className={styles.dotGreen} />
-              <b>{onlineCount}</b> 在线
+              <b>{headerStats.onlineCount}</b> 在线
             </span>
             <span className={styles.headerMeta}>
               <StatusDot className={styles.dotOrange} />
-              <b>{warningCount}</b> 告警
+              <b>{headerStats.warningCount}</b> 告警
             </span>
             <span className={styles.headerMeta}>
               <StatusDot className={styles.dotNeutral} />
-              <b>{offlineCount}</b> 离线
+              <b>{headerStats.offlineCount}</b> 离线
             </span>
           </div>
 

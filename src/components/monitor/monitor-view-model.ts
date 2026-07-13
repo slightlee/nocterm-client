@@ -84,9 +84,8 @@ function getServerStatus(
   return 'checking';
 }
 
-function getServerAlert(connection: ServerConnection, collection?: MetricCollectionState) {
+function getServerAlert(collection?: MetricCollectionState) {
   if (collection?.error) return `采集失败：${collection.error}`;
-  if (collection?.collecting || isConnectionOnline(connection)) return '正在采集监控指标';
   if (!collection?.data) return undefined;
   return getMetricAlert(collection.data);
 }
@@ -208,7 +207,7 @@ export function toMonitorServer(
     load: formatLoad(collection?.data?.load),
     sampleWindowSeconds: collection?.data?.sampleWindowSeconds ?? null,
     uptime: formatUptime(collection?.data?.uptimeDays),
-    alert: getServerAlert(connection, collection),
+    alert: getServerAlert(collection),
     lastSeen,
     metrics: getMetrics(collection?.data),
     metricsReady: Boolean(collection?.data),
@@ -340,6 +339,10 @@ function getServerMetricValue(server: MonitorServer, label: string) {
 }
 
 export function compareServers(a: MonitorServer, b: MonitorServer, sortKey: SortKey) {
+  if (sortKey === 'default') {
+    return 0;
+  }
+
   if (sortKey === 'name') {
     return a.name.localeCompare(b.name, 'zh-Hans-CN');
   }
