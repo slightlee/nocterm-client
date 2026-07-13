@@ -101,6 +101,7 @@ interface AiState {
   setModel: (model: string) => void;
   loadPlatformModels: () => Promise<void>;
   loadCustomModels: () => Promise<void>;
+  markAiServiceUnavailable: (message: string) => void;
   clearSessionDetailError: () => void;
 }
 
@@ -546,6 +547,13 @@ export const useAiStore = create<AiState>()((set, get) => ({
       const message = error instanceof Error ? error.message : '加载自定义模型失败';
       set({ customModelsLoaded: true, customModelsError: message });
     }
+  },
+
+  markAiServiceUnavailable: (message) => {
+    set({
+      platformModelsLoaded: true,
+      platformModelsError: message,
+    });
   },
 
   clearSessionDetailError: () => set({ sessionDetailError: null }),

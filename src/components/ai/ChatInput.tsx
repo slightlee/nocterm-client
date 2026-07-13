@@ -24,9 +24,19 @@ interface ChatInputProps {
   onStop: () => void;
   /** 是否正在流式输出 */
   isStreaming: boolean;
+  /** 输入区是否禁用 */
+  disabled?: boolean;
+  /** 禁用原因 */
+  disabledReason?: string;
 }
 
-function ChatInput({ onSend, onStop, isStreaming }: ChatInputProps) {
+function ChatInput({
+  onSend,
+  onStop,
+  isStreaming,
+  disabled = false,
+  disabledReason,
+}: ChatInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [references, setReferences] = useState<TerminalReference[]>([]);
   const sessions = useTerminalStore((s) => s.sessions);
@@ -63,6 +73,8 @@ function ChatInput({ onSend, onStop, isStreaming }: ChatInputProps) {
   }, []);
 
   const handleSubmit = useCallback(() => {
+    if (disabled) return;
+
     const userInput = textareaRef.current?.value.trim();
     if (!userInput && references.length === 0) return;
 
@@ -82,24 +94,25 @@ function ChatInput({ onSend, onStop, isStreaming }: ChatInputProps) {
       textareaRef.current.style.height = 'auto';
     }
     setReferences([]);
-  }, [onSend, references]);
+  }, [disabled, onSend, references]);
 
   const handlePrimaryAction = useCallback(() => {
     if (isStreaming) {
       onStop();
       return;
     }
+    if (disabled) return;
     handleSubmit();
-  }, [handleSubmit, isStreaming, onStop]);
+  }, [disabled, handleSubmit, isStreaming, onStop]);
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-      if (e.key === 'Enter' && !e.shiftKey && !isStreaming) {
+      if (e.key === 'Enter' && !e.shiftKey && !isStreaming && !disabled) {
         e.preventDefault();
         handleSubmit();
       }
     },
-    [handleSubmit, isStreaming]
+    [disabled, handleSubmit, isStreaming]
   );
 
   /** 自动调整高度 */
@@ -136,8 +149,9 @@ function ChatInput({ onSend, onStop, isStreaming }: ChatInputProps) {
         <textarea
           ref={textareaRef}
           className={styles.input}
-          placeholder="询问 Nocterm..."
+          placeholder={disabled ? (disabledReason ?? 'AI 服务不可用') : '询问 Nocterm...'}
           rows={1}
+          disabled={disabled}
           onKeyDown={handleKeyDown}
           onInput={handleInput}
         />
@@ -149,7 +163,10 @@ function ChatInput({ onSend, onStop, isStreaming }: ChatInputProps) {
           <button
             className={styles.sendBtn}
             onClick={handlePrimaryAction}
-            title={isStreaming ? '停止生成' : '发送'}
+            disabled={disabled && !isStreaming}
+            title={
+              isStreaming ? '停止生成' : disabled ? (disabledReason ?? 'AI 服务不可用') : '发送'
+            }
           >
             {isStreaming ? (
               <span className={styles.stopIcon} aria-hidden="true" />

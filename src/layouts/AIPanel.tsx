@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useResize } from '../shared/hooks/useResize';
 import ResizeHandle from '../shared/components/ResizeHandle';
 import ChatMessages from '../components/ai/ChatMessages';
@@ -7,6 +7,7 @@ import SessionHistory from '../components/ai/SessionHistory';
 import ContextBanner from '../components/ai/ContextBanner';
 import { useAiChat } from '../components/ai/useAiChat';
 import { useAiStore } from '../components/ai/ai-store';
+import { BASE_URL } from '../shared/api/http-client';
 import styles from './AIPanel.module.css';
 
 interface AIPanelProps {
@@ -32,6 +33,20 @@ function AIPanel({
 
   const [showHistory, setShowHistory] = useState(false);
   const { handleSend, handleStop, handleToolAction, isStreaming, activeConnection } = useAiChat();
+  const platformModelsLoaded = useAiStore((s) => s.platformModelsLoaded);
+  const platformModelsError = useAiStore((s) => s.platformModelsError);
+  const loadPlatformModels = useAiStore((s) => s.loadPlatformModels);
+  const loadCustomModels = useAiStore((s) => s.loadCustomModels);
+
+  const serviceUnavailable = useMemo(
+    () => platformModelsLoaded && !!platformModelsError,
+    [platformModelsLoaded, platformModelsError]
+  );
+
+  const handleRetryService = useCallback(() => {
+    void loadPlatformModels();
+    void loadCustomModels();
+  }, [loadPlatformModels, loadCustomModels]);
 
   const handleNewChat = useCallback(() => {
     useAiStore.getState().setActiveSession(null);
@@ -71,13 +86,35 @@ function AIPanel({
         {/* Context Banner */}
         <ContextBanner connection={activeConnection} />
 
+        {serviceUnavailable && (
+          <div className={styles.serviceNotice} role="status">
+            <div className={styles.serviceNoticeText}>
+              <strong>AI 功能暂不可用</strong>
+              <span>
+                终端、连接和文件管理可正常使用。若要使用 AI 对话，请启动本地 AI
+                服务，或在设置中配置服务地址。
+              </span>
+              <span className={styles.serviceEndpoint}>当前服务地址：{BASE_URL}</span>
+            </div>
+            <button className={styles.serviceRetryBtn} type="button" onClick={handleRetryService}>
+              重新检测
+            </button>
+          </div>
+        )}
+
         {/* Content: History or Chat */}
         {showHistory ? (
           <SessionHistory onClose={() => setShowHistory(false)} />
         ) : (
           <>
             <ChatMessages onToolAction={handleToolAction} />
-            <ChatInput onSend={handleSend} onStop={handleStop} isStreaming={isStreaming} />
+            <ChatInput
+              onSend={handleSend}
+              onStop={handleStop}
+              isStreaming={isStreaming}
+              disabled={serviceUnavailable}
+              disabledReason="AI 功能暂不可用，连接服务后可使用 AI 对话"
+            />
           </>
         )}
       </div>

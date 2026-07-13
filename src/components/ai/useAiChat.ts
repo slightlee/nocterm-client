@@ -7,6 +7,7 @@ import { aiStreamRuntime } from './ai-stream-runtime';
 import { resolveToolResultReporterClient } from './tool-result-reporter-client';
 import { executeInTerminal } from '../terminal/terminal-execution-bridge';
 import { resolveTerminalEnvironment } from '../terminal/terminal-environment';
+import { BASE_URL, isNetworkApiError } from '../../shared/api/http-client';
 import type { TerminalSession } from '../terminal/terminal-types';
 import type {
   AiContextDraft,
@@ -18,6 +19,7 @@ import type {
 
 const CLIENT_TERMINAL_TARGETS = new Set(['remote_terminal', 'local_terminal']);
 const EMPTY_TERMINAL_RESULT = '命令执行完成，未采集到可见输出。';
+const AI_SERVICE_UNAVAILABLE_MESSAGE = `AI 服务连接失败（${BASE_URL}）。终端、连接和文件管理仍可正常使用；若要使用 AI 对话，请启动本地 AI 服务或检查服务地址`;
 
 type AiStreamChunkWire = AiStreamChunk & {
   session_id?: string;
@@ -120,6 +122,7 @@ export function useAiChat() {
   const addSession = useAiStore((s) => s.addSession);
   const initSession = useAiStore((s) => s.initSession);
   const ensureSessionBound = useAiStore((s) => s.ensureSessionBound);
+  const markAiServiceUnavailable = useAiStore((s) => s.markAiServiceUnavailable);
 
   // 面板卸载时中止流与工具，避免孤儿 SSE。
   useEffect(() => {
@@ -559,7 +562,13 @@ export function useAiChat() {
           return;
         }
         if (aiStreamRuntime.getAbortSignal() === abortController.signal) {
-          handleStreamError(aiMessageId, err.message || '请求失败');
+          const errorMessage = isNetworkApiError(err)
+            ? AI_SERVICE_UNAVAILABLE_MESSAGE
+            : err.message || '请求失败';
+          if (isNetworkApiError(err)) {
+            markAiServiceUnavailable(errorMessage);
+          }
+          handleStreamError(aiMessageId, errorMessage);
         }
       });
     },
@@ -573,6 +582,7 @@ export function useAiChat() {
       initSession,
       ensureSessionBound,
       handleStreamError,
+      markAiServiceUnavailable,
       startClientTerminalTool,
     ]
   );

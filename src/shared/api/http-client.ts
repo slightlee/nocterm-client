@@ -10,6 +10,7 @@ export const BASE_URL = resolveApiBaseUrl();
 
 /** 后端统一成功响应码 */
 const SUCCESS_CODE = '000000';
+const SERVICE_NETWORK_ERROR_MESSAGE = `服务连接失败（${BASE_URL}）。请确认服务已启动，或检查服务地址`;
 
 /** API 请求失败时抛出的统一错误。 */
 export class ApiError extends Error {
@@ -64,22 +65,31 @@ function toUserFacingError(err: unknown, fallback: string): Error {
         '接口不存在（404）。请确认已重启最新后端，并包含 /api/v1/ai/models/discover'
       );
     }
-    if (err.code === '0' || err.message.includes('Failed to fetch')) {
-      return new ApiError('NETWORK', `无法连接后端（${BASE_URL}）。请确认 nocterm-server 已启动`);
+    if (
+      err.code === '0' ||
+      err.message.includes('Failed to fetch') ||
+      err.message.includes('Load failed')
+    ) {
+      return new ApiError('NETWORK', SERVICE_NETWORK_ERROR_MESSAGE);
     }
     return err;
   }
   if (err instanceof TypeError) {
-    // 浏览器网络失败常见为 TypeError: Failed to fetch（中文环境也可能显示为「类型错误」）
-    const detail = err.message?.trim() || '网络请求失败';
-    return new Error(
-      `无法连接后端（${BASE_URL}）：${detail}。请确认 nocterm-server 已启动且地址正确`
-    );
+    // 浏览器/Tauri 网络失败常见为 Failed to fetch 或 Load failed。
+    return new ApiError('NETWORK', SERVICE_NETWORK_ERROR_MESSAGE);
   }
   if (err instanceof Error && err.message.trim()) {
     return err;
   }
   return new Error(fallback);
+}
+
+function isAbortError(err: unknown): boolean {
+  return err instanceof DOMException && err.name === 'AbortError';
+}
+
+export function isNetworkApiError(err: unknown): boolean {
+  return err instanceof ApiError && err.code === 'NETWORK';
 }
 
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
@@ -144,15 +154,21 @@ export async function postEventStream(
   signal?: AbortSignal,
   extraHeaders?: Record<string, string>
 ): Promise<void> {
-  const res = await fetch(`${BASE_URL}${url}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...extraHeaders,
-    },
-    body: JSON.stringify(body),
-    signal,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}${url}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...extraHeaders,
+      },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (err) {
+    if (isAbortError(err)) throw err;
+    throw toUserFacingError(err, 'AI 服务连接失败');
+  }
 
   if (!res.ok) {
     throw new ApiError(String(res.status), await extractResponseErrorMessage(res));
@@ -192,6 +208,9 @@ export async function postEventStream(
       const data = line.slice(5).trim();
       if (data && data !== '[DONE]') onData(data);
     }
+  } catch (err) {
+    if (isAbortError(err)) throw err;
+    throw toUserFacingError(err, 'AI 服务连接中断');
   } finally {
     reader.releaseLock();
   }
