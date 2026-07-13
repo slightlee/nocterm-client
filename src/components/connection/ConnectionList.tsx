@@ -465,7 +465,7 @@ function ConnectionList({ mode = 'terminal' }: ConnectionListProps) {
           <input
             className={styles.searchInput}
             type="text"
-            placeholder="主机IP或user@host:port"
+            placeholder="搜索名称、主机或用户"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
