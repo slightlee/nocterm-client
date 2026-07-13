@@ -1,8 +1,8 @@
 [package]
 name = "nocterm-client"
-version = "0.1.0"
-description = "Nocterm Client"
-authors = ["you"]
+version = "0.1.0-beta.1"
+description = "AI driven desktop terminal client"
+authors = ["Nocterm"]
 edition = "2021"
 
 [lib]

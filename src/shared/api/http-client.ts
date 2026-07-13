@@ -1,7 +1,12 @@
 import type { ApiResponse } from '../types';
 import { DEFAULT_API_BASE_URL } from '../config/runtime-defaults';
 
-export const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? DEFAULT_API_BASE_URL;
+function resolveApiBaseUrl(): string {
+  const configuredUrl = import.meta.env.VITE_API_BASE_URL?.trim();
+  return configuredUrl || DEFAULT_API_BASE_URL;
+}
+
+export const BASE_URL = resolveApiBaseUrl();
 
 /** 后端统一成功响应码 */
 const SUCCESS_CODE = '000000';
@@ -38,7 +43,12 @@ async function extractResponseErrorMessage(res: Response): Promise<string> {
 
   try {
     const text = await res.text();
-    if (text.trim()) return text.trim();
+    const detail = text.trim();
+    if (!detail) return '';
+    if (detail.startsWith('<!DOCTYPE html') || detail.startsWith('<html')) {
+      return `后端地址配置异常，当前请求落到了前端页面（${BASE_URL}）。请确认 API 地址指向 nocterm-server`;
+    }
+    return detail;
   } catch {
     // 读取失败时回退到 HTTP 状态。
   }

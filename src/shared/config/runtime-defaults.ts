@@ -1,5 +1,5 @@
 /** 前端运行时默认值集中入口。环境变量和用户配置应优先于这些兜底值。 */
-export const DEFAULT_API_BASE_URL = 'http://localhost:8080';
+export const DEFAULT_API_BASE_URL = 'http://localhost:8091';
 
 /**
  * 平台模型兜底 model_key（极端情况下目录拉取失败时使用）。
