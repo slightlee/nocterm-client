@@ -18,12 +18,14 @@ mod local_db;
 mod monitor_metrics;
 
 use local_db::{
-    ConnectionGroup, ConnectionProfile, CredentialBinding, DeviceIdentity, LocalDbState,
-    MonitorScopeConfig,
+    AiModelProfile, ConnectionGroup, ConnectionProfile, CredentialBinding, DeviceIdentity,
+    LocalDbState, MonitorScopeConfig,
 };
 use monitor_metrics::{parse_server_metrics_snapshot, ServerMetrics};
 
 const CREDENTIAL_SERVICE: &str = "nocterm.ssh";
+/// 自定义 AI 模型 API Key 使用独立 Keychain service，与 SSH 凭据隔离
+const AI_CREDENTIAL_SERVICE: &str = "nocterm.ai";
 
 #[derive(Serialize)]
 struct AppInfo {
@@ -2335,6 +2337,206 @@ fn delete_system_secret(_connection_id: &str, _credential_kind: &str) -> Result<
     Ok(())
 }
 
+fn ai_model_secret_account(profile_id: &str) -> String {
+    format!("ai-model:{profile_id}")
+}
+
+fn ai_model_secret_ref(profile_id: &str) -> String {
+    format!(
+        "keychain://{AI_CREDENTIAL_SERVICE}/{}",
+        ai_model_secret_account(profile_id)
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn store_ai_model_secret(profile_id: &str, secret: &str) -> Result<(), String> {
+    if secret.is_empty() {
+        return Err("API Key 不能为空".to_string());
+    }
+    let account = ai_model_secret_account(profile_id);
+    let output = Command::new("security")
+        .args([
+            "add-generic-password",
+            "-U",
+            "-s",
+            AI_CREDENTIAL_SERVICE,
+            "-a",
+            &account,
+            "-w",
+            secret,
+        ])
+        .output()
+        .map_err(|err| format!("写入 AI 模型 Keychain 失败: {err}"))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    Err(String::from_utf8_lossy(&output.stderr).trim().to_string())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn store_ai_model_secret(_profile_id: &str, _secret: &str) -> Result<(), String> {
+    Err("当前平台暂未接入系统凭据存储".to_string())
+}
+
+#[cfg(target_os = "macos")]
+fn read_ai_model_secret(profile_id: &str) -> Result<String, String> {
+    let account = ai_model_secret_account(profile_id);
+    let output = Command::new("security")
+        .args([
+            "find-generic-password",
+            "-s",
+            AI_CREDENTIAL_SERVICE,
+            "-a",
+            &account,
+            "-w",
+        ])
+        .output()
+        .map_err(|err| format!("读取 AI 模型 Keychain 失败: {err}"))?;
+    if output.status.success() {
+        let secret = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        if secret.is_empty() {
+            return Err("API Key 为空，请重新保存".to_string());
+        }
+        return Ok(secret);
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    if stderr.contains("could not be found") || stderr.contains("specified item could not be found")
+    {
+        return Err("未找到该模型的 API Key，请在设置中重新填写".to_string());
+    }
+    Err(stderr.trim().to_string())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn read_ai_model_secret(_profile_id: &str) -> Result<String, String> {
+    Err("当前平台暂未接入系统凭据读取".to_string())
+}
+
+#[cfg(target_os = "macos")]
+fn delete_ai_model_secret(profile_id: &str) -> Result<(), String> {
+    let account = ai_model_secret_account(profile_id);
+    let output = Command::new("security")
+        .args([
+            "delete-generic-password",
+            "-s",
+            AI_CREDENTIAL_SERVICE,
+            "-a",
+            &account,
+        ])
+        .output()
+        .map_err(|err| format!("删除 AI 模型 Keychain 失败: {err}"))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    if stderr.contains("could not be found") {
+        return Ok(());
+    }
+    Err(stderr.trim().to_string())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn delete_ai_model_secret(_profile_id: &str) -> Result<(), String> {
+    Ok(())
+}
+
+fn validate_ai_model_profile(profile: &AiModelProfile) -> Result<(), String> {
+    if profile.profile_id.trim().is_empty() {
+        return Err("profileId 不能为空".to_string());
+    }
+    if profile.display_name.trim().is_empty() {
+        return Err("显示名称不能为空".to_string());
+    }
+    if profile.base_url.trim().is_empty() {
+        return Err("Base URL 不能为空".to_string());
+    }
+    if profile.model_id.trim().is_empty() {
+        return Err("Model ID 不能为空".to_string());
+    }
+    match profile.protocol.as_str() {
+        "openai_compatible" | "anthropic" => Ok(()),
+        _ => Err("协议仅支持 openai_compatible 或 anthropic".to_string()),
+    }
+}
+
+#[tauri::command]
+fn list_ai_model_profiles(db: State<LocalDbState>) -> Result<Vec<AiModelProfile>, String> {
+    db.list_ai_model_profiles()
+}
+
+#[tauri::command]
+fn upsert_ai_model_profile(
+    db: State<LocalDbState>,
+    profile: AiModelProfile,
+    api_key: Option<String>,
+) -> Result<AiModelProfile, String> {
+    validate_ai_model_profile(&profile)?;
+    let now = chrono_like_now();
+    let existing = db.get_ai_model_profile(&profile.profile_id)?;
+    let created_at = existing
+        .as_ref()
+        .map(|p| p.created_at.clone())
+        .unwrap_or_else(|| now.clone());
+
+    let mut secret_ref = existing.and_then(|p| p.secret_ref);
+    if let Some(key) = api_key {
+        let trimmed = key.trim();
+        if !trimmed.is_empty() {
+            store_ai_model_secret(&profile.profile_id, trimmed)?;
+            secret_ref = Some(ai_model_secret_ref(&profile.profile_id));
+        }
+    }
+
+    let saved = AiModelProfile {
+        profile_id: profile.profile_id.trim().to_string(),
+        display_name: profile.display_name.trim().to_string(),
+        protocol: profile.protocol.trim().to_string(),
+        base_url: profile.base_url.trim().trim_end_matches('/').to_string(),
+        model_id: profile.model_id.trim().to_string(),
+        supports_tools: if profile.supports_tools == 0 { 0 } else { 1 },
+        secret_ref: secret_ref.clone(),
+        sort_order: profile.sort_order,
+        created_at,
+        updated_at: now,
+        last_tested_at: profile.last_tested_at,
+        last_test_status: profile.last_test_status,
+        has_api_key: secret_ref.as_ref().map(|r| !r.is_empty()).unwrap_or(false),
+    };
+    db.upsert_ai_model_profile(&saved)?;
+    Ok(saved)
+}
+
+#[tauri::command]
+fn delete_ai_model_profile(db: State<LocalDbState>, profile_id: String) -> Result<(), String> {
+    // 以 DB 为准：记录删成功即业务成功；钥匙串清理失败只告警（最多残留废密钥）
+    db.delete_ai_model_profile(&profile_id)?;
+    if let Err(err) = delete_ai_model_secret(&profile_id) {
+        eprintln!("[nocterm] clear AI model keychain after profile delete: {err}");
+    }
+    Ok(())
+}
+
+/// 读取自定义模型 API Key（仅供 renderer 构造本地后端请求 Header；不落库、不写日志）
+#[tauri::command]
+fn get_ai_model_api_key(db: State<LocalDbState>, profile_id: String) -> Result<String, String> {
+    let profile = db
+        .get_ai_model_profile(&profile_id)?
+        .ok_or_else(|| "自定义模型不存在".to_string())?;
+    if profile.secret_ref.is_none() {
+        return Err("该模型尚未配置 API Key".to_string());
+    }
+    read_ai_model_secret(&profile_id)
+}
+
+fn chrono_like_now() -> String {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    // Unix 秒字符串即可；前端可按需格式化
+    format!("{secs}")
+}
+
 #[tauri::command]
 fn get_device_identity(db: State<LocalDbState>) -> Result<DeviceIdentity, String> {
     db.get_or_create_device_identity()
@@ -2895,6 +3097,10 @@ pub fn run() {
             list_connection_groups,
             upsert_connection_group,
             delete_connection_group,
+            list_ai_model_profiles,
+            upsert_ai_model_profile,
+            delete_ai_model_profile,
+            get_ai_model_api_key,
             get_monitor_scope_config,
             save_monitor_scope_config,
             list_credential_bindings,

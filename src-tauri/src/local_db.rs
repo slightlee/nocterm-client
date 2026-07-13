@@ -20,6 +20,7 @@
 //! | `credential_binding` | 凭据绑定元数据 |
 //! | `device_identity` | 本机设备标识（单例） |
 //! | `monitor_scope_item` | 监控范围中的连接 |
+//! | `ai_model_profile` | 用户自定义 AI 模型配置（无 Key 明文） |
 
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -30,7 +31,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 
 /// 当前 schema 版本（开发期整库重建；正式迭代再引入升级脚本）
-const SCHEMA_VERSION: i32 = 1;
+const SCHEMA_VERSION: i32 = 2;
 
 /// schema 版本键（schema_meta.meta_key）
 const META_SCHEMA_VERSION: &str = "schema_version";
@@ -95,6 +96,29 @@ pub struct DeviceIdentity {
 pub struct MonitorScopeConfig {
     pub selected_connection_ids: Vec<String>,
     pub updated_at: u64,
+}
+
+/// 用户自定义 AI 模型配置（API Key 仅在 Keychain，库内存 secret_ref）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiModelProfile {
+    pub profile_id: String,
+    pub display_name: String,
+    /// openai_compatible | anthropic
+    pub protocol: String,
+    pub base_url: String,
+    pub model_id: String,
+    /// 0/1
+    pub supports_tools: i32,
+    pub secret_ref: Option<String>,
+    pub sort_order: Option<f64>,
+    pub created_at: String,
+    pub updated_at: String,
+    pub last_tested_at: Option<String>,
+    pub last_test_status: Option<String>,
+    /// 是否已绑定 Key（前端展示用，非库字段时可推导）
+    #[serde(default)]
+    pub has_api_key: bool,
 }
 
 // ---------------------------------------------------------------------------
@@ -217,6 +241,27 @@ impl LocalDbState {
                     sort_order    INTEGER NOT NULL DEFAULT 0, -- 展示顺序
                     updated_at    INTEGER NOT NULL            -- 写入时间 Unix 毫秒
                 );
+
+                -- ============================================================
+                -- ai_model_profile：用户自定义模型（不含 API Key 明文）
+                -- ============================================================
+                CREATE TABLE IF NOT EXISTS ai_model_profile (
+                    profile_id        TEXT PRIMARY KEY NOT NULL,
+                    display_name      TEXT NOT NULL,
+                    protocol          TEXT NOT NULL,
+                    base_url          TEXT NOT NULL,
+                    model_id          TEXT NOT NULL,
+                    supports_tools    INTEGER NOT NULL DEFAULT 1,
+                    secret_ref        TEXT,
+                    sort_order        REAL,
+                    created_at        TEXT NOT NULL,
+                    updated_at        TEXT NOT NULL,
+                    last_tested_at    TEXT,
+                    last_test_status  TEXT
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_ai_model_profile_sort_order
+                    ON ai_model_profile (sort_order);
                 "#,
             )
             .map_err(|err| format!("创建数据库表结构失败: {err}"))?;
@@ -622,6 +667,123 @@ impl LocalDbState {
         })
     }
 
+    // -----------------------------------------------------------------------
+    // ai_model_profile
+    // -----------------------------------------------------------------------
+
+    pub fn list_ai_model_profiles(&self) -> Result<Vec<AiModelProfile>, String> {
+        self.with_conn(|conn| {
+            let mut stmt = conn
+                .prepare(
+                    r#"
+                    SELECT profile_id, display_name, protocol, base_url, model_id,
+                           supports_tools, secret_ref, sort_order, created_at, updated_at,
+                           last_tested_at, last_test_status
+                    FROM ai_model_profile
+                    ORDER BY (sort_order IS NULL), sort_order ASC, updated_at DESC
+                    "#,
+                )
+                .map_err(|err| format!("查询自定义模型失败: {err}"))?;
+
+            let rows = stmt
+                .query_map([], map_ai_model_profile_row)
+                .map_err(|err| format!("读取自定义模型失败: {err}"))?;
+
+            let mut list = Vec::new();
+            for row in rows {
+                let mut profile = row.map_err(|err| format!("解析自定义模型失败: {err}"))?;
+                profile.has_api_key = profile
+                    .secret_ref
+                    .as_ref()
+                    .map(|r| !r.is_empty())
+                    .unwrap_or(false);
+                list.push(profile);
+            }
+            Ok(list)
+        })
+    }
+
+    pub fn get_ai_model_profile(&self, profile_id: &str) -> Result<Option<AiModelProfile>, String> {
+        self.with_conn(|conn| {
+            let result = conn
+                .query_row(
+                    r#"
+                    SELECT profile_id, display_name, protocol, base_url, model_id,
+                           supports_tools, secret_ref, sort_order, created_at, updated_at,
+                           last_tested_at, last_test_status
+                    FROM ai_model_profile
+                    WHERE profile_id = ?1
+                    "#,
+                    params![profile_id],
+                    map_ai_model_profile_row,
+                )
+                .optional()
+                .map_err(|err| format!("读取自定义模型失败: {err}"))?;
+
+            Ok(result.map(|mut profile| {
+                profile.has_api_key = profile
+                    .secret_ref
+                    .as_ref()
+                    .map(|r| !r.is_empty())
+                    .unwrap_or(false);
+                profile
+            }))
+        })
+    }
+
+    pub fn upsert_ai_model_profile(&self, profile: &AiModelProfile) -> Result<(), String> {
+        self.with_conn(|conn| {
+            conn.execute(
+                r#"
+                INSERT INTO ai_model_profile (
+                    profile_id, display_name, protocol, base_url, model_id,
+                    supports_tools, secret_ref, sort_order, created_at, updated_at,
+                    last_tested_at, last_test_status
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+                ON CONFLICT(profile_id) DO UPDATE SET
+                    display_name = excluded.display_name,
+                    protocol = excluded.protocol,
+                    base_url = excluded.base_url,
+                    model_id = excluded.model_id,
+                    supports_tools = excluded.supports_tools,
+                    secret_ref = excluded.secret_ref,
+                    sort_order = excluded.sort_order,
+                    created_at = excluded.created_at,
+                    updated_at = excluded.updated_at,
+                    last_tested_at = excluded.last_tested_at,
+                    last_test_status = excluded.last_test_status
+                "#,
+                params![
+                    profile.profile_id,
+                    profile.display_name,
+                    profile.protocol,
+                    profile.base_url,
+                    profile.model_id,
+                    profile.supports_tools,
+                    profile.secret_ref,
+                    profile.sort_order,
+                    profile.created_at,
+                    profile.updated_at,
+                    profile.last_tested_at,
+                    profile.last_test_status,
+                ],
+            )
+            .map_err(|err| format!("保存自定义模型失败: {err}"))?;
+            Ok(())
+        })
+    }
+
+    pub fn delete_ai_model_profile(&self, profile_id: &str) -> Result<(), String> {
+        self.with_conn(|conn| {
+            conn.execute(
+                "DELETE FROM ai_model_profile WHERE profile_id = ?1",
+                params![profile_id],
+            )
+            .map_err(|err| format!("删除自定义模型失败: {err}"))?;
+            Ok(())
+        })
+    }
+
     pub fn save_monitor_scope(
         &self,
         selected_connection_ids: Vec<String>,
@@ -674,6 +836,24 @@ fn now_millis() -> u64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
+}
+
+fn map_ai_model_profile_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<AiModelProfile> {
+    Ok(AiModelProfile {
+        profile_id: row.get(0)?,
+        display_name: row.get(1)?,
+        protocol: row.get(2)?,
+        base_url: row.get(3)?,
+        model_id: row.get(4)?,
+        supports_tools: row.get(5)?,
+        secret_ref: row.get(6)?,
+        sort_order: row.get(7)?,
+        created_at: row.get(8)?,
+        updated_at: row.get(9)?,
+        last_tested_at: row.get(10)?,
+        last_test_status: row.get(11)?,
+        has_api_key: false,
+    })
 }
 
 fn map_profile_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ConnectionProfile> {

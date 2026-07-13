@@ -4,9 +4,58 @@ import type {
   AiSessionDetail,
   AiStreamChunk,
   ChatRequest,
+  PlatformAiModel,
   ToolActionRequest,
   ToolResultRequest,
 } from './ai-types';
+
+/** 获取平台模型目录 */
+export function getPlatformModels(): Promise<PlatformAiModel[]> {
+  return get<PlatformAiModel[]>('/api/v1/ai/models');
+}
+
+/** 测试自定义模型连通性（Key 走本地后端 Header，不进入请求体；modelId 可选） */
+export function testCustomModel(params: {
+  protocol: string;
+  baseUrl: string;
+  modelId?: string;
+  apiKey: string;
+}): Promise<{ ok: boolean; message: string }> {
+  return post<{ ok: boolean; message: string }>(
+    '/api/v1/ai/models/test',
+    {
+      protocol: params.protocol,
+      baseUrl: params.baseUrl,
+      modelId: params.modelId,
+    },
+    { 'X-Nocterm-Upstream-Api-Key': params.apiKey }
+  );
+}
+
+export interface DiscoveredUpstreamModel {
+  id: string;
+  name?: string;
+}
+
+/** 从自定义上游拉取可用模型列表（Key 走本地后端 Header，不进入请求体） */
+export function discoverCustomModels(params: {
+  protocol: string;
+  baseUrl: string;
+  apiKey: string;
+}): Promise<{
+  ok: boolean;
+  message: string;
+  models: DiscoveredUpstreamModel[];
+}> {
+  return post(
+    '/api/v1/ai/models/discover',
+    {
+      protocol: params.protocol,
+      baseUrl: params.baseUrl,
+    },
+    { 'X-Nocterm-Upstream-Api-Key': params.apiKey }
+  );
+}
 
 /** 发送消息，返回 SSE 流 */
 export async function chatStream(
@@ -14,9 +63,14 @@ export async function chatStream(
   onChunk: (chunk: AiStreamChunk) => void,
   signal?: AbortSignal
 ): Promise<void> {
+  const { upstreamApiKey, ...body } = request;
+  const headers: Record<string, string> = {};
+  if (upstreamApiKey) {
+    headers['X-Nocterm-Upstream-Api-Key'] = upstreamApiKey;
+  }
   return postEventStream(
     '/api/v1/ai/chat',
-    request,
+    body,
     (data) => {
       try {
         onChunk(JSON.parse(data) as AiStreamChunk);
@@ -24,7 +78,8 @@ export async function chatStream(
         // 忽略无法解析的 SSE 数据行。
       }
     },
-    signal
+    signal,
+    headers
   );
 }
 

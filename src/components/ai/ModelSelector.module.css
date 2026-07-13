@@ -1,0 +1,136 @@
+.root {
+  position: relative;
+  min-width: 0;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 160px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border-secondary);
+  border-radius: var(--radius-md);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast),
+    color var(--dur-fast),
+    background var(--dur-fast);
+}
+
+.trigger:hover:not(:disabled) {
+  border-color: var(--border-primary);
+  color: var(--text-primary);
+  background: var(--bg-tertiary);
+}
+
+.trigger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.triggerOpen {
+  border-color: var(--border-focus);
+  color: var(--text-primary);
+}
+
+.triggerLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* portal 到 body：fixed 定位，不被输入框 overflow 裁切 */
+.menu {
+  position: fixed;
+  z-index: calc(var(--z-modal, 400) + 30);
+  min-width: 220px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border: 1px solid var(--border-primary);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated, var(--bg-primary));
+  box-shadow: var(--shadow-lg, var(--shadow-md));
+}
+
+.groupLabel {
+  padding: 4px 8px 6px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* 与连接列表 ConnectionItem 选中/悬停语义一致 */
+.option:hover:not(:disabled) {
+  background: var(--sidebar-item-hover);
+}
+
+.optionActive {
+  background: var(--sidebar-item-selected);
+}
+
+.optionActive:hover:not(:disabled) {
+  background: var(--sidebar-item-selected);
+}
+
+.optionDisabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.optionName {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.optionDesc {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  line-height: 1.35;
+}
+
+.optionTag {
+  margin-top: 2px;
+  font-size: 10px;
+  color: var(--text-tertiary);
+}
+
+.empty {
+  padding: 10px 8px;
+  font-size: 12px;
+  color: var(--text-tertiary);
+}

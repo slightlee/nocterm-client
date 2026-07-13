@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'react';
-import { useAiStore } from './ai-store';
+import { customProfileIdFromSelection, isCustomModelSelection, useAiStore } from './ai-store';
+import { getAiModelApiKey } from './ai-model-profile-api';
 import { useTerminalStore } from '../terminal/terminal-store';
 import { chatStream } from './ai-api';
 import { aiStreamRuntime } from './ai-stream-runtime';
@@ -389,147 +390,178 @@ export function useAiChat() {
           ? contextDraft
           : undefined;
 
-      chatStream(
-        {
-          sessionId,
-          message: text,
-          model,
-          context,
-        },
-        (rawChunk: AiStreamChunk) => {
-          // 已被替换/中止的流：忽略迟到 chunk。
-          if (aiStreamRuntime.getAbortSignal() !== abortController.signal) {
-            return;
-          }
+      const runStream = async () => {
+        const customModels = useAiStore.getState().customModels;
+        let chatModel = model;
+        let modelSource: 'platform' | 'custom' = 'platform';
+        let protocol: string | undefined;
+        let baseUrl: string | undefined;
+        let profileId: string | undefined;
+        let upstreamApiKey: string | undefined;
 
-          const chunk = normalizeStreamChunk(rawChunk);
-          const streamCtx = aiStreamRuntime.getContext();
-
-          if (chunk.sessionId && streamCtx) {
-            if (!streamCtx.sessionId) {
-              streamCtx.sessionId = chunk.sessionId;
-            }
-            // 尽早绑定会话：中途点「新建」后仍能把半截回复缓存到该 session 下回看。
-            ensureSessionBound(chunk.sessionId, text);
+        if (isCustomModelSelection(model)) {
+          profileId = customProfileIdFromSelection(model) ?? undefined;
+          const profile = customModels.find((item) => item.profileId === profileId);
+          if (!profile) {
+            throw new Error('所选自定义模型不存在，请在设置中重新添加');
           }
-
-          if (chunk.type === 'thinking' && chunk.content) {
-            fullThinking += chunk.content;
-            updateMessage(aiMessageId, { thinking: fullThinking });
-          } else if (chunk.type === 'text' && chunk.content) {
-            fullText += chunk.content;
-            const currentOrder = orderIdx++;
-            updateMessage(aiMessageId, (prev) => {
-              const chunks = [
-                ...(prev.streamChunks ?? []),
-                { text: chunk.content!, order: currentOrder },
-              ];
-              return {
-                content: [{ type: 'text', text: fullText }],
-                streamChunks: chunks,
-              };
-            });
-          } else if (chunk.type === 'tool_call' && chunk.toolName) {
-            const requiresApproval = chunk.requiresApproval ?? true;
-            const tc: ToolCall = {
-              id: crypto.randomUUID(),
-              toolCallId: chunk.toolCallId,
-              name: chunk.toolName,
-              arguments: chunk.content ?? '',
-              description: chunk.description ?? '',
-              riskLevel: chunk.riskLevel ?? 'medium',
-              requiresApproval,
-              expectedMode: chunk.expectedMode,
-              approvalStrength: chunk.approvalStrength,
-              policySummary: chunk.policySummary,
-              executionTarget: chunk.executionTarget ?? requestTerminal?.executionTarget,
-              targetConnectionId: requestTerminal?.connectionId,
-              targetTerminalId: requestTerminal?.terminalId ?? undefined,
-              targetConnectionName: chunk.targetConnectionName ?? requestTerminal?.connectionName,
-              targetHost: chunk.targetHost ?? requestTerminal?.host,
-              targetCwd: chunk.targetCwd ?? requestTerminal?.cwd,
-              status: requiresApproval ? 'pending' : 'running',
-              order: orderIdx++,
-            };
-            toolCalls.push(tc);
-            updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
-
-            // auto-approve：客户端目标立即执行，不单等 tool_status。
-            if (!requiresApproval) {
-              const currentSessionId = streamCtx?.sessionId ?? sessionId;
-              if (currentSessionId) {
-                startClientTerminalTool(tc, currentSessionId, aiMessageId, toolCalls);
-              }
-            }
-          } else if (chunk.type === 'tool_status' && chunk.toolCallId) {
-            const tc = toolCalls.find(
-              (t) => t.toolCallId === chunk.toolCallId || t.id === chunk.toolCallId
-            );
-            if (tc && chunk.status) {
-              tc.status = chunk.status;
-              updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
-              const currentSessionId = streamCtx?.sessionId ?? sessionId;
-              if (chunk.status === 'running' && currentSessionId) {
-                startClientTerminalTool(tc, currentSessionId, aiMessageId, toolCalls);
-              }
-            }
-          } else if (chunk.type === 'tool_output' && chunk.toolCallId) {
-            const tc = toolCalls.find(
-              (t) => t.toolCallId === chunk.toolCallId || t.id === chunk.toolCallId
-            );
-            if (tc && chunk.content) {
-              tc.status = chunk.status ?? 'running';
-              tc.result = `${tc.result ?? ''}${chunk.content}`;
-              updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
-            }
-          } else if (chunk.type === 'tool_result' && chunk.toolCallId) {
-            const tc = toolCalls.find(
-              (t) => t.toolCallId === chunk.toolCallId || t.id === chunk.toolCallId
-            );
-            if (tc) {
-              tc.status = chunk.status ?? 'success';
-              if (chunk.toolResult !== undefined) tc.result = chunk.toolResult;
-              if (chunk.exitCode !== undefined) tc.exitCode = chunk.exitCode;
-              if (chunk.durationMs !== undefined) tc.durationMs = chunk.durationMs;
-              if (chunk.truncated !== undefined) tc.truncated = chunk.truncated;
-              if (chunk.redacted !== undefined) tc.redacted = chunk.redacted;
-              if (chunk.timedOut !== undefined) tc.timedOut = chunk.timedOut;
-              if (chunk.degraded !== undefined) tc.degraded = chunk.degraded;
-              if (chunk.protocolVersion !== undefined) tc.protocolVersion = chunk.protocolVersion;
-              updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
-            }
-          } else if (chunk.type === 'done') {
-            onDone(chunk.sessionId);
-          } else if (chunk.type === 'error') {
-            handleStreamError(aiMessageId, chunk.content ?? '请求失败');
+          if (!profile.hasApiKey) {
+            throw new Error('该自定义模型未配置 API Key，请在设置中填写');
           }
-        },
-        abortController.signal
-      )
-        .then(() => {
-          if (
-            aiStreamRuntime.getAbortSignal() === abortController.signal &&
-            useAiStore.getState().isStreaming
-          ) {
-            onDone();
-          }
-        })
-        .catch((err: Error) => {
-          if (err.name === 'AbortError') {
-            // 被新流替换：忽略；用户停止/切会话：runtime 已 finalize。
-            const currentSignal = aiStreamRuntime.getAbortSignal();
-            if (currentSignal && currentSignal !== abortController.signal) {
+          modelSource = 'custom';
+          chatModel = profile.modelId;
+          protocol = profile.protocol;
+          baseUrl = profile.baseUrl;
+          upstreamApiKey = await getAiModelApiKey(profile.profileId);
+        }
+
+        await chatStream(
+          {
+            sessionId,
+            message: text,
+            model: chatModel,
+            modelSource,
+            protocol,
+            baseUrl,
+            profileId,
+            upstreamApiKey,
+            context,
+          },
+          (rawChunk: AiStreamChunk) => {
+            // 已被替换/中止的流：忽略迟到 chunk。
+            if (aiStreamRuntime.getAbortSignal() !== abortController.signal) {
               return;
             }
-            if (useAiStore.getState().isStreaming) {
-              aiStreamRuntime.abortActive({ finalize: true, reason: 'stop' });
+
+            const chunk = normalizeStreamChunk(rawChunk);
+            const streamCtx = aiStreamRuntime.getContext();
+
+            if (chunk.sessionId && streamCtx) {
+              if (!streamCtx.sessionId) {
+                streamCtx.sessionId = chunk.sessionId;
+              }
+              // 尽早绑定会话：中途点「新建」后仍能把半截回复缓存到该 session 下回看。
+              ensureSessionBound(chunk.sessionId, text);
             }
+
+            if (chunk.type === 'thinking' && chunk.content) {
+              fullThinking += chunk.content;
+              updateMessage(aiMessageId, { thinking: fullThinking });
+            } else if (chunk.type === 'text' && chunk.content) {
+              fullText += chunk.content;
+              const currentOrder = orderIdx++;
+              updateMessage(aiMessageId, (prev) => {
+                const chunks = [
+                  ...(prev.streamChunks ?? []),
+                  { text: chunk.content!, order: currentOrder },
+                ];
+                return {
+                  content: [{ type: 'text', text: fullText }],
+                  streamChunks: chunks,
+                };
+              });
+            } else if (chunk.type === 'tool_call' && chunk.toolName) {
+              const requiresApproval = chunk.requiresApproval ?? true;
+              const tc: ToolCall = {
+                id: crypto.randomUUID(),
+                toolCallId: chunk.toolCallId,
+                name: chunk.toolName,
+                arguments: chunk.content ?? '',
+                description: chunk.description ?? '',
+                riskLevel: chunk.riskLevel ?? 'medium',
+                requiresApproval,
+                expectedMode: chunk.expectedMode,
+                approvalStrength: chunk.approvalStrength,
+                policySummary: chunk.policySummary,
+                executionTarget: chunk.executionTarget ?? requestTerminal?.executionTarget,
+                targetConnectionId: requestTerminal?.connectionId,
+                targetTerminalId: requestTerminal?.terminalId ?? undefined,
+                targetConnectionName: chunk.targetConnectionName ?? requestTerminal?.connectionName,
+                targetHost: chunk.targetHost ?? requestTerminal?.host,
+                targetCwd: chunk.targetCwd ?? requestTerminal?.cwd,
+                status: requiresApproval ? 'pending' : 'running',
+                order: orderIdx++,
+              };
+              toolCalls.push(tc);
+              updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
+
+              // auto-approve：客户端目标立即执行，不单等 tool_status。
+              if (!requiresApproval) {
+                const currentSessionId = streamCtx?.sessionId ?? sessionId;
+                if (currentSessionId) {
+                  startClientTerminalTool(tc, currentSessionId, aiMessageId, toolCalls);
+                }
+              }
+            } else if (chunk.type === 'tool_status' && chunk.toolCallId) {
+              const tc = toolCalls.find(
+                (t) => t.toolCallId === chunk.toolCallId || t.id === chunk.toolCallId
+              );
+              if (tc && chunk.status) {
+                tc.status = chunk.status;
+                updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
+                const currentSessionId = streamCtx?.sessionId ?? sessionId;
+                if (chunk.status === 'running' && currentSessionId) {
+                  startClientTerminalTool(tc, currentSessionId, aiMessageId, toolCalls);
+                }
+              }
+            } else if (chunk.type === 'tool_output' && chunk.toolCallId) {
+              const tc = toolCalls.find(
+                (t) => t.toolCallId === chunk.toolCallId || t.id === chunk.toolCallId
+              );
+              if (tc && chunk.content) {
+                tc.status = chunk.status ?? 'running';
+                tc.result = `${tc.result ?? ''}${chunk.content}`;
+                updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
+              }
+            } else if (chunk.type === 'tool_result' && chunk.toolCallId) {
+              const tc = toolCalls.find(
+                (t) => t.toolCallId === chunk.toolCallId || t.id === chunk.toolCallId
+              );
+              if (tc) {
+                tc.status = chunk.status ?? 'success';
+                if (chunk.toolResult !== undefined) tc.result = chunk.toolResult;
+                if (chunk.exitCode !== undefined) tc.exitCode = chunk.exitCode;
+                if (chunk.durationMs !== undefined) tc.durationMs = chunk.durationMs;
+                if (chunk.truncated !== undefined) tc.truncated = chunk.truncated;
+                if (chunk.redacted !== undefined) tc.redacted = chunk.redacted;
+                if (chunk.timedOut !== undefined) tc.timedOut = chunk.timedOut;
+                if (chunk.degraded !== undefined) tc.degraded = chunk.degraded;
+                if (chunk.protocolVersion !== undefined) tc.protocolVersion = chunk.protocolVersion;
+                updateMessage(aiMessageId, { toolCalls: [...toolCalls] });
+              }
+            } else if (chunk.type === 'done') {
+              onDone(chunk.sessionId);
+            } else if (chunk.type === 'error') {
+              handleStreamError(aiMessageId, chunk.content ?? '请求失败');
+            }
+          },
+          abortController.signal
+        );
+
+        if (
+          aiStreamRuntime.getAbortSignal() === abortController.signal &&
+          useAiStore.getState().isStreaming
+        ) {
+          onDone();
+        }
+      };
+
+      void runStream().catch((err: Error) => {
+        if (err.name === 'AbortError') {
+          // 被新流替换：忽略；用户停止/切会话：runtime 已 finalize。
+          const currentSignal = aiStreamRuntime.getAbortSignal();
+          if (currentSignal && currentSignal !== abortController.signal) {
             return;
           }
-          if (aiStreamRuntime.getAbortSignal() === abortController.signal) {
-            handleStreamError(aiMessageId, err.message || '请求失败');
+          if (useAiStore.getState().isStreaming) {
+            aiStreamRuntime.abortActive({ finalize: true, reason: 'stop' });
           }
-        });
+          return;
+        }
+        if (aiStreamRuntime.getAbortSignal() === abortController.signal) {
+          handleStreamError(aiMessageId, err.message || '请求失败');
+        }
+      });
     },
     [
       activeSessionId,

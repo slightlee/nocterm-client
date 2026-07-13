@@ -1,8 +1,51 @@
 import { create } from 'zustand';
-import type { AiMessage, AiSession, SessionMessage, SessionToolCall, ToolCall } from './ai-types';
-import { getSessionDetail } from './ai-api';
-import { DEFAULT_AI_MODEL } from '../../shared/config/runtime-defaults';
+import type {
+  AiMessage,
+  AiSession,
+  PlatformAiModel,
+  SessionMessage,
+  SessionToolCall,
+  ToolCall,
+} from './ai-types';
+import { getPlatformModels, getSessionDetail } from './ai-api';
+import { listAiModelProfiles, type AiModelProfile } from './ai-model-profile-api';
+import {
+  AI_SELECTED_MODEL_STORAGE_KEY,
+  DEFAULT_AI_MODEL,
+} from '../../shared/config/runtime-defaults';
 import { aiStreamRuntime } from './ai-stream-runtime';
+
+/** 选中值：平台 model_key，或 custom:{profileId} */
+export function isCustomModelSelection(model: string): boolean {
+  return model.startsWith('custom:');
+}
+
+export function customProfileIdFromSelection(model: string): string | null {
+  if (!isCustomModelSelection(model)) return null;
+  return model.slice('custom:'.length) || null;
+}
+
+export function toCustomModelSelection(profileId: string): string {
+  return `custom:${profileId}`;
+}
+
+function readStoredModelKey(): string {
+  try {
+    const value = localStorage.getItem(AI_SELECTED_MODEL_STORAGE_KEY);
+    if (value && value.trim()) return value.trim();
+  } catch {
+    // 忽略无 localStorage 环境
+  }
+  return DEFAULT_AI_MODEL;
+}
+
+function persistModelKey(modelKey: string): void {
+  try {
+    localStorage.setItem(AI_SELECTED_MODEL_STORAGE_KEY, modelKey);
+  } catch {
+    // 忽略无 localStorage 环境
+  }
+}
 
 interface AiState {
   /** 所有会话列表 */
@@ -13,8 +56,20 @@ interface AiState {
   messages: AiMessage[];
   /** 是否正在等待 AI 响应 */
   isStreaming: boolean;
-  /** 当前选择的模型标识 */
+  /** 当前选择：平台 model_key 或 custom:{profileId} */
   model: string;
+  /** 平台模型目录 */
+  platformModels: PlatformAiModel[];
+  /** 平台模型目录是否已加载过 */
+  platformModelsLoaded: boolean;
+  /** 平台模型目录加载错误 */
+  platformModelsError: string | null;
+  /** 本地自定义模型 */
+  customModels: AiModelProfile[];
+  /** 本地自定义模型是否已加载过（成功或失败均会置 true） */
+  customModelsLoaded: boolean;
+  /** 本地自定义模型加载错误；失败时不覆盖已有列表 */
+  customModelsError: string | null;
   /** 会话详情加载错误（空消息 + 错误提示） */
   sessionDetailError: string | null;
   /**
@@ -44,6 +99,8 @@ interface AiState {
   // ---- 流式状态 ----
   setStreaming: (streaming: boolean) => void;
   setModel: (model: string) => void;
+  loadPlatformModels: () => Promise<void>;
+  loadCustomModels: () => Promise<void>;
   clearSessionDetailError: () => void;
 }
 
@@ -227,7 +284,13 @@ export const useAiStore = create<AiState>()((set, get) => ({
   activeSessionId: null,
   messages: [],
   isStreaming: false,
-  model: DEFAULT_AI_MODEL,
+  model: readStoredModelKey(),
+  platformModels: [],
+  platformModelsLoaded: false,
+  platformModelsError: null,
+  customModels: [],
+  customModelsLoaded: false,
+  customModelsError: null,
   sessionDetailError: null,
   sessionMessagesCache: {},
 
@@ -417,7 +480,73 @@ export const useAiStore = create<AiState>()((set, get) => ({
 
   setStreaming: (isStreaming) => set({ isStreaming }),
 
-  setModel: (model) => set({ model }),
+  setModel: (model) => {
+    persistModelKey(model);
+    set({ model });
+  },
+
+  loadPlatformModels: async () => {
+    try {
+      const items = await getPlatformModels();
+      const list = Array.isArray(items) ? items : [];
+      const current = get().model;
+      const customModels = get().customModels;
+      const customPending = isCustomModelSelection(current) && !get().customModelsLoaded;
+      const customOk =
+        isCustomModelSelection(current) &&
+        customModels.some((item) => item.profileId === customProfileIdFromSelection(current));
+      const stillValid =
+        list.some((item) => item.modelKey === current) || customOk || customPending;
+      const defaultModel =
+        list.find((item) => item.isDefault)?.modelKey ?? list[0]?.modelKey ?? DEFAULT_AI_MODEL;
+      const nextModel = stillValid ? current : defaultModel;
+      if (nextModel !== current) {
+        persistModelKey(nextModel);
+      }
+      set({
+        platformModels: list,
+        platformModelsLoaded: true,
+        platformModelsError: null,
+        model: nextModel,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '加载平台模型失败';
+      set({
+        platformModelsLoaded: true,
+        platformModelsError: message,
+      });
+    }
+  },
+
+  loadCustomModels: async () => {
+    try {
+      const list = await listAiModelProfiles();
+      const current = get().model;
+      let nextModel = current;
+      if (isCustomModelSelection(current)) {
+        const profileId = customProfileIdFromSelection(current);
+        const exists = list.some((item) => item.profileId === profileId);
+        if (!exists) {
+          const fallback =
+            get().platformModels.find((item) => item.isDefault)?.modelKey ??
+            get().platformModels[0]?.modelKey ??
+            DEFAULT_AI_MODEL;
+          nextModel = fallback;
+          persistModelKey(nextModel);
+        }
+      }
+      set({
+        customModels: list,
+        customModelsLoaded: true,
+        customModelsError: null,
+        model: nextModel,
+      });
+    } catch (error) {
+      // 失败不覆盖已有列表，避免瞬时错误清空自定义模型选择
+      const message = error instanceof Error ? error.message : '加载自定义模型失败';
+      set({ customModelsLoaded: true, customModelsError: message });
+    }
+  },
 
   clearSessionDetailError: () => set({ sessionDetailError: null }),
 }));

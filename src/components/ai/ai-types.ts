@@ -233,6 +233,16 @@ export interface AiContext {
   contextMaxChars?: number;
 }
 
+/** 平台模型目录项（对应后端 AiPlatformModelDTO，不含上游真实 model id） */
+export interface PlatformAiModel {
+  modelKey: string;
+  displayName: string;
+  description?: string;
+  provider?: string;
+  supportsTools?: boolean;
+  isDefault?: boolean;
+}
+
 /** 发送消息请求（对应后端 AiChatReqDTO） */
 export interface ChatRequest {
   /** 会话 ID（可选，不传则新建会话） */
@@ -241,8 +251,23 @@ export interface ChatRequest {
   message: string;
   /** 对话上下文 */
   context?: AiContext;
-  /** 模型标识，格式 provider/model */
+  /**
+   * 模型标识：
+   * - 平台：model_key（如 nocterm-default）
+   * - 自定义：上游 modelId
+   * - 兼容：provider/model
+   */
   model: string;
+  /** platform | custom，缺省按平台解析 */
+  modelSource?: 'platform' | 'custom';
+  /** 自定义协议：openai_compatible | anthropic */
+  protocol?: string;
+  /** 自定义上游 base URL */
+  baseUrl?: string;
+  /** 自定义 profile 本地 id（审计展示用，服务端可不落库） */
+  profileId?: string;
+  /** 仅内存传递：上游 API Key，由 http-client 写入 Header，不进 body */
+  upstreamApiKey?: string;
 }
 
 export interface AiContextDraft {

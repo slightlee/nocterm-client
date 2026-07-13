@@ -46,32 +46,79 @@ async function extractResponseErrorMessage(res: Response): Promise<string> {
   return `HTTP ${res.status}`;
 }
 
-async function request<T>(url: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE_URL}${url}`, {
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    ...options,
-  });
+function toUserFacingError(err: unknown, fallback: string): Error {
+  if (err instanceof ApiError) {
+    if (err.code === '404') {
+      return new ApiError(
+        err.code,
+        '接口不存在（404）。请确认已重启最新后端，并包含 /api/v1/ai/models/discover'
+      );
+    }
+    if (err.code === '0' || err.message.includes('Failed to fetch')) {
+      return new ApiError('NETWORK', `无法连接后端（${BASE_URL}）。请确认 nocterm-server 已启动`);
+    }
+    return err;
+  }
+  if (err instanceof TypeError) {
+    // 浏览器网络失败常见为 TypeError: Failed to fetch（中文环境也可能显示为「类型错误」）
+    const detail = err.message?.trim() || '网络请求失败';
+    return new Error(
+      `无法连接后端（${BASE_URL}）：${detail}。请确认 nocterm-server 已启动且地址正确`
+    );
+  }
+  if (err instanceof Error && err.message.trim()) {
+    return err;
+  }
+  return new Error(fallback);
+}
 
-  if (!res.ok) {
-    throw new ApiError(String(res.status), `HTTP ${res.status}: ${res.statusText}`);
+async function request<T>(url: string, options?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}${url}`, {
+      ...options,
+      headers: { 'Content-Type': 'application/json', ...options?.headers },
+    });
+  } catch (err) {
+    throw toUserFacingError(err, '网络请求失败');
   }
 
-  const json = (await res.json()) as ApiResponse<T>;
+  if (!res.ok) {
+    const detail = await extractResponseErrorMessage(res);
+    throw new ApiError(String(res.status), detail || `HTTP ${res.status}: ${res.statusText}`);
+  }
+
+  let json: ApiResponse<T>;
+  try {
+    json = (await res.json()) as ApiResponse<T>;
+  } catch {
+    throw new ApiError('INVALID_JSON', '后端返回了无法解析的响应');
+  }
 
   if (json.code !== SUCCESS_CODE) {
-    throw new ApiError(json.code, json.message);
+    throw new ApiError(json.code, json.message || '请求失败');
   }
 
   return json.data;
+}
+
+/** 将任意异常转成可读中文提示（供 UI catch 使用） */
+export function formatApiError(err: unknown, fallback = '请求失败'): string {
+  return toUserFacingError(err, fallback).message;
 }
 
 export function get<T>(url: string): Promise<T> {
   return request<T>(url);
 }
 
-export function post<T>(url: string, body?: unknown): Promise<T> {
+export function post<T>(
+  url: string,
+  body?: unknown,
+  extraHeaders?: Record<string, string>
+): Promise<T> {
   return request<T>(url, {
     method: 'POST',
+    headers: extraHeaders,
     body: body ? JSON.stringify(body) : undefined,
   });
 }
@@ -84,11 +131,15 @@ export async function postEventStream(
   url: string,
   body: unknown,
   onData: (data: string) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  extraHeaders?: Record<string, string>
 ): Promise<void> {
   const res = await fetch(`${BASE_URL}${url}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...extraHeaders,
+    },
     body: JSON.stringify(body),
     signal,
   });

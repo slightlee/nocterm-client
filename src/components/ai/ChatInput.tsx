@@ -3,6 +3,7 @@ import { on, off } from '../../shared/utils/event-bus';
 import { useTerminalStore } from '../terminal/terminal-store';
 import { buildTerminalContext } from './ai-context-safety';
 import type { AiContextDraft } from './ai-types';
+import ModelSelector from './ModelSelector';
 import styles from './ChatInput.module.css';
 
 const SELECTED_CONTEXT_MAX_CHARS = 20000;
@@ -141,7 +142,10 @@ function ChatInput({ onSend, onStop, isStreaming }: ChatInputProps) {
           onInput={handleInput}
         />
         <div className={styles.controls}>
-          <span className={styles.hint}>Enter 发送，Shift+Enter 换行</span>
+          <div className={styles.controlsLeft}>
+            <ModelSelector />
+            <span className={styles.hint}>Enter 发送，Shift+Enter 换行</span>
+          </div>
           <button
             className={styles.sendBtn}
             onClick={handlePrimaryAction}
