@@ -3,6 +3,7 @@ name = "nocterm-client"
 version = "0.1.0-beta.1"
 description = "AI driven desktop terminal client"
 authors = ["Nocterm"]
+license = "Apache-2.0"
 edition = "2021"
 
 [lib]
