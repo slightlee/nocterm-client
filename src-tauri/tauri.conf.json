@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/nickelpack/tauri-apps-tauri/v2/crates/tauri-utils/schema.json",
   "productName": "Nocterm Client",
   "version": "0.1.0",
-  "identifier": "com.nochterm.client",
+  "identifier": "com.nocterm.client",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://127.0.0.1:1420",

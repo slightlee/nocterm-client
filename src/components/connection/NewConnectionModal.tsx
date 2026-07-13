@@ -74,7 +74,6 @@ function NewConnectionModal({
   }, [groups.length, loadConnections, open]);
 
   useEffect(() => {
-    const fallbackGroupId = groups[0]?.groupId ?? '';
     if (editing) {
       setForm({
         connectionId: editing.connectionId,
@@ -90,11 +89,11 @@ function NewConnectionModal({
         icon: editing.icon ?? DEFAULT_CONNECTION_ICON,
         sortOrder: editing.sortOrder ?? undefined,
         password: '',
-        groupId: editing.groupId ?? fallbackGroupId,
+        groupId: editing.groupId ?? '',
         remark: editing.remark || '',
       });
     } else {
-      setForm({ ...DEFAULT_FORM, groupId: fallbackGroupId, ...initialValues });
+      setForm({ ...DEFAULT_FORM, ...initialValues });
     }
     setFieldErrors({});
     setFormError('');

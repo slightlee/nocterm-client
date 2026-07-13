@@ -14,7 +14,8 @@ import { DEFAULT_SSH_CONFIG_IMPORT } from '../../shared/config/runtime-defaults'
 import { isTauriRuntime } from '../../shared/utils/tauri-runtime';
 import { DEFAULT_CONNECTION_ICON, normalizeConnectionIcon } from './connection-icon-meta';
 
-const DEFAULT_GROUP_ID = 'default';
+const LEGACY_DEFAULT_GROUP_ID = 'default';
+const LEGACY_DEFAULT_GROUP_NAME = '默认';
 const BACKUP_SCHEMA = 'nocterm.connection-backup';
 
 function toLocalProfile(
@@ -251,6 +252,38 @@ function toIsoTime(value: number | string | null | undefined): string {
   return new Date().toISOString();
 }
 
+function sortConnectionGroups(groups: ConnectionGroup[]): ConnectionGroup[] {
+  return [...groups].sort((a, b) => {
+    const av = typeof a.sortOrder === 'number' ? a.sortOrder : Number.MAX_SAFE_INTEGER;
+    const bv = typeof b.sortOrder === 'number' ? b.sortOrder : Number.MAX_SAFE_INTEGER;
+    if (av !== bv) return av - bv;
+    return a.groupName.localeCompare(b.groupName, 'zh-Hans-CN');
+  });
+}
+
+async function migrateLegacyDefaultGroup(groups: ConnectionGroup[]): Promise<ConnectionGroup[]> {
+  const legacyGroup = groups.find(
+    (group) =>
+      group.groupId === LEGACY_DEFAULT_GROUP_ID && group.groupName === LEGACY_DEFAULT_GROUP_NAME
+  );
+  if (!legacyGroup) return groups;
+
+  const profiles = await listLocalConnectionProfiles();
+  await Promise.all(
+    profiles
+      .filter((profile) => profile.groupId === LEGACY_DEFAULT_GROUP_ID)
+      .map((profile) =>
+        upsertLocalConnectionProfile({
+          ...profile,
+          groupId: null,
+          updatedAt: Date.now(),
+        })
+      )
+  );
+  await deleteLocalConnectionGroup(LEGACY_DEFAULT_GROUP_ID);
+  return groups.filter((group) => group.groupId !== LEGACY_DEFAULT_GROUP_ID);
+}
+
 function toServerConnection(
   profile: LocalConnectionProfile,
   binding: CredentialBinding | undefined,
@@ -317,28 +350,7 @@ export async function deleteLocalConnectionProfile(connectionId: string): Promis
 export async function listLocalConnectionGroups(): Promise<ConnectionGroup[]> {
   if (!isTauriRuntime()) return [];
   const groups = await invoke<ConnectionGroup[]>('list_connection_groups');
-  if (groups.some((group) => group.groupId === DEFAULT_GROUP_ID)) return groups;
-
-  const now = new Date().toISOString();
-  const minSort = groups.reduce<number | null>((min, group) => {
-    if (typeof group.sortOrder !== 'number') return min;
-    return min === null ? group.sortOrder : Math.min(min, group.sortOrder);
-  }, null);
-  const defaultGroup: ConnectionGroup = {
-    groupId: DEFAULT_GROUP_ID,
-    groupName: '默认',
-    createdAt: now,
-    updatedAt: now,
-    // 默认分组排在最前
-    sortOrder: minSort === null ? 0 : minSort - 1,
-  };
-  await upsertLocalConnectionGroup(defaultGroup);
-  return [defaultGroup, ...groups].sort((a, b) => {
-    const av = typeof a.sortOrder === 'number' ? a.sortOrder : Number.MAX_SAFE_INTEGER;
-    const bv = typeof b.sortOrder === 'number' ? b.sortOrder : Number.MAX_SAFE_INTEGER;
-    if (av !== bv) return av - bv;
-    return a.groupName.localeCompare(b.groupName, 'zh-Hans-CN');
-  });
+  return sortConnectionGroups(await migrateLegacyDefaultGroup(groups));
 }
 
 export async function upsertLocalConnectionGroup(group: ConnectionGroup): Promise<void> {
@@ -469,7 +481,7 @@ export async function listLocalConnections(): Promise<ServerConnection[]> {
 
 export async function saveLocalConnection(dto: ConnectionSaveDTO): Promise<ServerConnection> {
   const connectionId = dto.connectionId || nextLocalId('conn');
-  const groupId = dto.groupId || DEFAULT_GROUP_ID;
+  const groupId = dto.groupId || undefined;
   const existingProfile = dto.connectionId
     ? (await listLocalConnectionProfiles()).find(
         (profile) => profile.connectionId === dto.connectionId
