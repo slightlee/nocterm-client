@@ -1,1 +1,2 @@
+pnpm version:check
 pnpm exec lint-staged

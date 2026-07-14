@@ -157,6 +157,8 @@ pnpm package:mac
 src-tauri/target/release/bundle/
 ```
 
+更多打包、版本升级和发布流程详见 [构建与发布文档](./docs/build-and-release.md)。
+
 ## 配置
 
 开发和生产默认 AI 服务地址通过环境变量配置：
