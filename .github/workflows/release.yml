@@ -1,0 +1,128 @@
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos:
+    name: Build macOS ${{ matrix.label }}
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Apple Silicon
+            target: aarch64-apple-darwin
+            arch: arm64
+          - label: Intel
+            target: x86_64-apple-darwin
+            arch: x64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 8.8.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check frontend
+        run: pnpm check
+
+      - name: Resolve app version
+        id: app-version
+        run: |
+          version="$(node scripts/check-version.mjs --print)"
+          echo "value=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Build macOS bundle
+        run: pnpm tauri build --target ${{ matrix.target }} --bundles app,dmg
+
+      - name: Normalize artifact name
+        run: node scripts/prepare-macos-artifacts.mjs ${{ matrix.target }}
+
+      - name: Upload macOS bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nocterm-${{ steps.app-version.outputs.value }}-macos-${{ matrix.arch }}
+          if-no-files-found: error
+          path: dist-artifacts/*.dmg
+
+  publish-release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    needs: build-macos
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download macOS bundles
+        uses: actions/download-artifact@v4
+        with:
+          pattern: Nocterm-*-macos-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate release notes
+        run: node scripts/generate-release-notes.mjs "${GITHUB_REF_NAME}" release-notes.md
+
+      - name: Generate changelog
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+            -f tag_name="${GITHUB_REF_NAME}" \
+            --jq .body > generated-notes.md
+
+          cat release-notes.md generated-notes.md > release-body.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish release
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#v}"
+          title="Nocterm ${version}"
+          release_flags=()
+
+          if [[ "${version}" =~ -(alpha|beta|rc)(\.|$) ]]; then
+            release_flags+=(--prerelease)
+          fi
+
+          if gh release view "${tag}" >/dev/null 2>&1; then
+            gh release edit "${tag}" \
+              --title "${title}" \
+              --notes-file release-body.md \
+              "${release_flags[@]}"
+            gh release upload "${tag}" release-assets/*.dmg --clobber
+          else
+            gh release create "${tag}" release-assets/*.dmg \
+              --title "${title}" \
+              --notes-file release-body.md \
+              "${release_flags[@]}"
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
