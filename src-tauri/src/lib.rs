@@ -3061,7 +3061,15 @@ fn close_local_terminal(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    #[cfg(not(debug_assertions))]
+    let builder = tauri::Builder::default().append_invoke_initialization_script(
+        "window.addEventListener('contextmenu', function (event) { event.preventDefault(); }, true);",
+    );
+
+    #[cfg(debug_assertions)]
+    let builder = tauri::Builder::default();
+
+    builder
         .manage(LocalTerminalState::default())
         .manage(TauriSshTerminalState::default())
         .manage(FileTransferState::default())
