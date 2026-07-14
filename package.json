@@ -10,6 +10,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
+    "tauri:before-build": "pnpm build && node scripts/clean-tauri-bundle.mjs",
     "package": "tauri build",
     "package:debug": "tauri build --debug",
     "package:mac": "tauri build --bundles app,dmg",
